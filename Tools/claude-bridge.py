@@ -1,0 +1,251 @@
+#!/usr/bin/env python3
+"""Lets a Debug build of Huushold use Claude on this Mac instead of OpenAI.
+
+Huushold's assistant speaks the OpenAI Responses API. This bridge answers the two
+calls it makes (GET /v1/models and POST /v1/responses) by running the `claude`
+command line on this Mac, so it uses whatever account `claude` is signed in to.
+
+Each request becomes one `claude -p` run with no built-in tools. The app's tools
+are described in the system prompt and Claude answers with structured output:
+the tool calls to make now, or the reply. The app runs the calls on its board
+and sends the results back in the next request, exactly as with OpenAI.
+
+    python3 Tools/claude-bridge.py                 # http://127.0.0.1:8787
+    python3 Tools/claude-bridge.py --model opus    # a different model
+    python3 Tools/claude-bridge.py --host 0.0.0.0  # reachable from an iPhone on the same Wi-Fi
+
+Then turn on Settings → Developer → "Use Claude on this Mac" in the app.
+"""
+
+import argparse
+import base64
+import json
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+import uuid
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+ARGS = None
+# Photos sent with a question are written here so Claude can look at them with Read.
+PHOTOS = Path(tempfile.mkdtemp(prefix="huushold-bridge-"))
+# Claude runs from an empty folder so no project instructions or settings leak in.
+WORKDIR = Path(tempfile.mkdtemp(prefix="huushold-bridge-cwd-"))
+
+TOOL_RULES = """
+
+## How to answer
+
+You act through the app's tools, listed below as JSON schemas. You can't call them directly:
+answer only with the structured output.
+
+- To act, put the calls to make now in `tool_calls`, in order, each with the tool `name` and an
+  `arguments` object that matches that tool's parameters. Leave `reply` empty. The app runs them
+  and sends you the results in the next turn, so you can use refs from the results then.
+- When everything is done, or nothing needs doing, leave `tool_calls` empty and put your answer
+  to the person in `reply`. Refs like t3 or l2.5 are for tools only: never show them in `reply`.
+
+## Tools
+
+"""
+
+
+def log(*parts):
+    print(time.strftime("%H:%M:%S"), *parts, flush=True)
+
+
+def transcript(items, photos):
+    """The Responses `input` as plain text, one turn per block."""
+    if isinstance(items, str):
+        return "USER:\n" + items
+    blocks = []
+    for item in items:
+        kind = item.get("type") or "message"
+        if kind == "message":
+            role = item.get("role", "user")
+            content = item.get("content", "")
+            text = []
+            if isinstance(content, str):
+                text.append(content)
+            else:
+                for part in content:
+                    if part.get("type") in ("input_text", "output_text", "text"):
+                        text.append(part.get("text", ""))
+                    elif part.get("type") == "input_image":
+                        path = save_photo(part.get("image_url", ""))
+                        if path:
+                            photos.append(path)
+                            text.append(f"[Photo attached: {path} — look at it with the Read tool]")
+            who = "YOU (earlier)" if role == "assistant" else role.upper()
+            blocks.append(f"{who}:\n" + "\n".join(text))
+        elif kind == "function_call":
+            blocks.append(f"YOU CALLED {item.get('name')} {item.get('arguments', '{}')}")
+        elif kind == "function_call_output":
+            blocks.append(f"RESULT:\n{item.get('output', '')}")
+    return "\n\n".join(blocks)
+
+
+def save_photo(url):
+    prefix = "data:image/jpeg;base64,"
+    if not url.startswith(prefix):
+        return None
+    path = PHOTOS / f"{uuid.uuid4()}.jpg"
+    path.write_bytes(base64.b64decode(url[len(prefix):]))
+    return str(path)
+
+
+def call_schema(tools):
+    """One `tool_calls` entry per tool, so the arguments are checked against that tool."""
+    options = [
+        {
+            "type": "object",
+            "properties": {"name": {"const": tool["name"]}, "arguments": tool.get("parameters", {"type": "object"})},
+            "required": ["name", "arguments"],
+            "additionalProperties": False,
+        }
+        for tool in tools
+        if tool.get("type") == "function"
+    ]
+    return {
+        "type": "object",
+        "properties": {"tool_calls": {"type": "array", "items": {"anyOf": options}}, "reply": {"type": "string"}},
+        "required": ["tool_calls", "reply"],
+        "additionalProperties": False,
+    }
+
+
+def run_claude(system, prompt, schema, photos):
+    command = [
+        ARGS.claude, "-p", "--output-format", "json", "--no-session-persistence",
+        "--strict-mcp-config", "--setting-sources", "", "--model", ARGS.model,
+        "--system-prompt", system,
+    ]
+    if photos:
+        command += ["--tools", "Read", "--allowedTools", "Read", "--add-dir", str(PHOTOS)]
+    else:
+        command += ["--tools", ""]
+    if schema is not None:
+        command += ["--json-schema", json.dumps(schema)]
+    done = subprocess.run(command, input=prompt, capture_output=True, text=True, cwd=WORKDIR, timeout=ARGS.timeout)
+    try:
+        result = json.loads(done.stdout)
+    except json.JSONDecodeError:
+        raise RuntimeError((done.stderr or done.stdout or "claude printed nothing").strip()[:500])
+    if result.get("is_error"):
+        raise RuntimeError(str(result.get("result") or result.get("subtype"))[:500])
+    return result
+
+
+def message(text):
+    return {
+        "type": "message", "id": f"msg_{uuid.uuid4().hex}", "role": "assistant", "status": "completed",
+        "content": [{"type": "output_text", "text": text, "annotations": []}],
+    }
+
+
+def respond(body):
+    photos = []
+    system = body.get("instructions") or "You are a helpful assistant."
+    prompt = transcript(body.get("input", []), photos)
+    tools = body.get("tools") or []
+    fmt = (body.get("text") or {}).get("format") or {}
+
+    if tools:
+        system += TOOL_RULES + json.dumps(tools, indent=1)
+        result = run_claude(system, prompt, call_schema(tools), photos)
+        answer = result.get("structured_output") or json.loads(result.get("result") or "{}")
+        calls = answer.get("tool_calls") or []
+        if calls:
+            for call in calls:
+                log("  →", call["name"], json.dumps(call.get("arguments", {}), ensure_ascii=False)[:160])
+            output = [
+                {
+                    "type": "function_call", "id": f"fc_{uuid.uuid4().hex}", "call_id": f"call_{uuid.uuid4().hex}",
+                    "name": call["name"], "arguments": json.dumps(call.get("arguments", {})), "status": "completed",
+                }
+                for call in calls
+            ]
+        else:
+            log("  ✓", (answer.get("reply") or "")[:160])
+            output = [message(answer.get("reply") or "")]
+    elif fmt.get("type") == "json_schema":
+        result = run_claude(system, prompt, fmt.get("schema"), photos)
+        structured = result.get("structured_output")
+        output = [message(json.dumps(structured) if structured is not None else result.get("result", ""))]
+        log("  ✓ structured", fmt.get("name", ""))
+    else:
+        result = run_claude(system, prompt, None, photos)
+        output = [message(result.get("result", ""))]
+        log("  ✓ text")
+
+    for path in photos:
+        Path(path).unlink(missing_ok=True)
+    return {
+        "id": f"resp_{uuid.uuid4().hex}", "object": "response", "created_at": int(time.time()),
+        "status": "completed", "model": f"claude-{ARGS.model}", "output": output,
+    }
+
+
+class Handler(BaseHTTPRequestHandler):
+    def send_json(self, status, payload):
+        data = json.dumps(payload).encode()
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def do_GET(self):
+        if self.path.rstrip("/").endswith("/models"):
+            self.send_json(200, {"object": "list", "data": [{"id": f"claude-{ARGS.model}", "object": "model"}]})
+        else:
+            self.send_json(200, {"ok": True, "model": ARGS.model})
+
+    def do_POST(self):
+        if not self.path.rstrip("/").endswith("/responses"):
+            return self.send_json(404, {"error": {"message": "Only /v1/responses is bridged."}})
+        body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
+        started = time.time()
+        log("request", f"{len(body.get('input') or [])} input items,", f"{len(body.get('tools') or [])} tools")
+        try:
+            payload = respond(body)
+        except subprocess.TimeoutExpired:
+            log("  ✗ timed out")
+            return self.send_json(504, {"error": {"message": "Claude took too long."}})
+        except Exception as error:  # Report any failure to the app instead of dropping the connection.
+            log("  ✗", error)
+            return self.send_json(502, {"error": {"message": f"Claude bridge: {error}"}})
+        log(f"  {time.time() - started:.1f}s")
+        self.send_json(200, payload)
+
+    def log_message(self, *_):
+        pass
+
+
+def main():
+    global ARGS
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--host", default="127.0.0.1")
+    parser.add_argument("--port", type=int, default=8787)
+    parser.add_argument("--model", default="sonnet", help="A claude model alias or name (default: sonnet).")
+    parser.add_argument("--timeout", type=int, default=120, help="Seconds to wait for one claude run.")
+    parser.add_argument("--claude", default=shutil.which("claude") or "claude", help="Path to the claude command.")
+    ARGS = parser.parse_args()
+    if not Path(ARGS.claude).exists() and not shutil.which(ARGS.claude):
+        sys.exit("Couldn't find the claude command. Install Claude Code or pass --claude /path/to/claude.")
+    server = ThreadingHTTPServer((ARGS.host, ARGS.port), Handler)
+    log(f"Huushold ↔ Claude bridge on http://{ARGS.host}:{ARGS.port}/v1 using {ARGS.model}. Ctrl-C to stop.")
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        shutil.rmtree(PHOTOS, ignore_errors=True)
+        shutil.rmtree(WORKDIR, ignore_errors=True)
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,347 @@
+import Foundation
+
+/// Builds the change history from local saves and restores earlier versions.
+///
+/// Entries are written on the device that made the change and then sync like
+/// any other record, so both partners see the same household history. Private
+/// changes produce private entries that stay in the member's own zone.
+enum History {
+    /// Edits to the same record by the same person within this window become one entry.
+    static let window: TimeInterval = 120
+    /// Entries older than this are removed.
+    static let retention: TimeInterval = 180 * 24 * 3600
+    static let limit = 1000
+    /// Larger records are described but not kept for restoring.
+    static let maxPayload = 64_000
+    /// Earlier versions are kept for restoring this long, and up to `snapshotBudget`
+    /// bytes in all. Older entries keep only their description, so History stays small in iCloud.
+    static let snapshotLife: TimeInterval = 30 * 24 * 3600
+    static let snapshotBudget = 2_000_000
+
+    static func record(
+        from previous: [SyncRow], to updated: [SyncRow], board: Board, author: String, now: Date = .now
+    ) -> [HistoryEntry] {
+        let old = Dictionary(previous.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        var history = board.history
+        // A deleted list gives one entry that carries its items, not one per item.
+        var removedLists = Set<UUID>()
+        for row in updated where row.payload == nil {
+            if case .list(let list)? = decode(old[row.id]?.payload) { removedLists.insert(list.id) }
+        }
+        for row in updated where tracked(row.id) {
+            var before = old[row.id]?.payload
+            let after = row.payload
+            if after == nil, case .item(let list, _, _, _)? = decode(before), removedLists.contains(list) { continue }
+            if after == nil, case .list(var list)? = decode(before) {
+                list.items = previous.compactMap { other -> (Double, ListItem)? in
+                    guard case .item(let owner, let item, let position, _)? = decode(other.payload), owner == list.id
+                    else { return nil }
+                    return (position, item)
+                }.sorted { $0.0 < $1.0 }.map(\.1)
+                let encoder = JSONEncoder()
+                encoder.outputFormatting = .sortedKeys
+                before = (try? encoder.encode(BoardCodec.Piece.list(list))) ?? before
+            }
+            guard before != after, let piece = decode(after) ?? decode(before) else { continue }
+            if case .history = piece { continue }
+            if case .message = piece { continue }
+            let kind: HistoryEntry.Kind = before == nil ? .added : (after == nil ? .removed : .edited)
+            if case .household = piece, kind == .added { continue }  // Creating the household isn't a change.
+
+            if let index = history.firstIndex(where: { $0.record == row.id }),
+                history[index].author == author, now.timeIntervalSince(history[index].at) < window,
+                history[index].kind != .removed, kind != .removed,
+                history[index].clash != true, history[index].personal == row.personal
+            {
+                // A removal always gets its own entry, so it can be restored.
+                var entry = history.remove(at: index)
+                if entry.kind != .added { entry.kind = kind }
+                entry.after = keep(after)
+                entry.at = now
+                entry.summary = describe(
+                    entry.kind, before: decode(entry.before), after: decode(after), board: board, previous: old)
+                history.insert(entry, at: 0)
+                continue
+            }
+            let entry = HistoryEntry(
+                at: now, author: author, record: row.id, kind: kind,
+                summary: describe(kind, before: decode(before), after: decode(after), board: board, previous: old),
+                before: keep(before), after: keep(after), personal: row.personal)
+            history.insert(entry, at: 0)
+        }
+        return trim(history, now: now)
+    }
+
+    /// Apply the retention, count and snapshot limits. `history` is newest first.
+    static func trim(_ history: [HistoryEntry], now: Date = .now) -> [HistoryEntry] {
+        var used = 0
+        return history.filter { now.timeIntervalSince($0.at) < retention }.prefix(limit).map { entry in
+            var entry = entry
+            let size = (entry.before?.count ?? 0) + (entry.after?.count ?? 0)
+            if now.timeIntervalSince(entry.at) > snapshotLife || used + size > snapshotBudget {
+                entry.before = nil
+                entry.after = nil
+            } else {
+                used += size
+            }
+            return entry
+        }
+    }
+
+    /// An entry and a notice for a change both partners made at once. The
+    /// entry's earlier version is the one that wasn't kept, so restoring puts it
+    /// back. It stays private: it describes what happened on this device.
+    static func clash(_ clash: BoardCodec.Clash, merged: SyncRow, me: String, partner: String, now: Date = .now)
+        -> (entry: HistoryEntry, notice: String)?
+    {
+        guard tracked(clash.record), let piece = decode(merged.payload) ?? decode(clash.dropped),
+            let name = name(of: piece)
+        else { return nil }
+        let fields = names(of: clash.fields)
+        let what = fields.isEmpty || fields == ["it"] ? "" : " (\(fields.joined(separator: ", ")))"
+        let kept = clash.keptMine ? "your version was kept" : "\(partner)’s version was kept"
+        let entry = HistoryEntry(
+            at: now, author: me, record: clash.record, kind: .edited,
+            summary: "and \(partner) changed \(name) at the same time\(what), \(kept)",
+            before: keep(clash.dropped), after: keep(merged.payload), personal: true, clash: true,
+            fields: clash.fields)
+        // A private record is only ever edited on this person's own devices.
+        if clash.record.hasPrefix("private-") {
+            var own = entry
+            own.summary = "changed \(name) on two devices at the same time\(what), the newer change was kept"
+            return (own, "You changed \(name) on two devices at the same time\(what). The newer change was kept; the other is in History.")
+        }
+        let other = clash.keptMine ? "\(partner)’s" : "Yours"
+        let notice = "You and \(partner) both changed \(name)\(what). "
+            + (clash.keptMine ? "Your version was kept; \(other) is in History." : "\(partner)’s version was kept. \(other) is in History.")
+        return (entry, notice)
+    }
+
+    /// How a record is named in a sentence, for example `the task “Tires”`.
+    static func name(of piece: BoardCodec.Piece) -> String? {
+        switch piece {
+        case .task(let t): "the task \(quoted(t.title))"
+        case .item(_, let i, _, _): quoted(i.title)
+        case .list(let l): "the list \(quoted(l.title))"
+        case .routine(let r): "the routine \(quoted(r.title))"
+        case .memory(let m): "the memory \(quoted(m.text))"
+        case .area(let a): "the area \(quoted(a.title))"
+        case .household: "the household settings"
+        case .message, .history: nil
+        }
+    }
+
+    /// Readable, unique names for clash paths, for example `["title", "due date"]`.
+    static func names(of paths: [String]) -> [String] {
+        paths.map(fieldName).reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }
+    }
+
+    private static func fieldName(_ path: String) -> String {
+        let key = path.split(separator: ".").last { !$0.hasPrefix("_") }
+            .map { String($0.prefix { $0 != "[" }) } ?? "record"
+        switch key {
+        case "record": return "it"
+        case "due": return "due date"
+        case "checked": return "tick"
+        case "lastDone": return "last done"
+        case "text": return "text"
+        default: return key.lowercased()
+        }
+    }
+
+    private static func tracked(_ id: String) -> Bool {
+        !id.contains("-chat-") && !id.contains("-history-")
+    }
+
+    private static func keep(_ data: Data?) -> Data? {
+        guard let data, data.count <= maxPayload else { return nil }
+        return data
+    }
+
+    static func decode(_ data: Data?) -> BoardCodec.Piece? {
+        guard let data else { return nil }
+        return try? JSONDecoder().decode(BoardCodec.Piece.self, from: data)
+    }
+
+    // MARK: Describing a change
+
+    private static func quoted(_ text: String) -> String {
+        let short = text.count > 60 ? String(text.prefix(57)) + "…" : text
+        return "“\(short)”"
+    }
+
+    private static func listTitle(_ id: UUID, board: Board, previous: [String: SyncRow]) -> String {
+        if let list = board.lists.first(where: { $0.id == id }) { return quoted(list.title) }
+        for key in ["home-list-\(id)", "private-list-\(id)"] {
+            if case .list(let list)? = decode(previous[key]?.payload) { return quoted(list.title) }
+        }
+        return "a list"
+    }
+
+    static func describe(
+        _ kind: HistoryEntry.Kind, before: BoardCodec.Piece?, after: BoardCodec.Piece?, board: Board,
+        previous: [String: SyncRow] = [:]
+    ) -> String {
+        switch (before, after) {
+        case (.task(let b)?, .task(let a)?):
+            if b.completed == nil, a.completed != nil { return "completed \(quoted(a.title))" }
+            if b.completed != nil, a.completed == nil { return "reopened \(quoted(a.title))" }
+            if b.title != a.title { return "renamed the task \(quoted(b.title)) to \(quoted(a.title))" }
+            if b.owner != a.owner { return "gave \(quoted(a.title)) to \(a.owner)" }
+            if b.due != a.due { return "changed the due date of \(quoted(a.title))" }
+            if b.thankedBy == nil, a.thankedBy != nil { return "said thanks for \(quoted(a.title))" }
+            if b.steps != a.steps { return "updated the steps of \(quoted(a.title))" }
+            if (a.comments ?? []).count > (b.comments ?? []).count { return "commented on \(quoted(a.title))" }
+            if b.comments != a.comments { return "edited the comments on \(quoted(a.title))" }
+            if b.notes != a.notes { return "edited the notes of \(quoted(a.title))" }
+            return "edited the task \(quoted(a.title))"
+        case (.item(let list, let b, let bp, _)?, .item(_, let a, let ap, _)?):
+            let name = listTitle(list, board: board, previous: previous)
+            if !b.checked, a.checked { return "ticked \(quoted(a.title)) in \(name)" }
+            if b.checked, !a.checked { return "unticked \(quoted(a.title)) in \(name)" }
+            if b.title != a.title { return "renamed \(quoted(b.title)) to \(quoted(a.title)) in \(name)" }
+            if bp != ap, b == a { return "moved \(quoted(a.title)) in \(name)" }
+            return "edited \(quoted(a.title)) in \(name)"
+        case (.list(let b)?, .list(let a)?):
+            if b.title != a.title { return "renamed the list \(quoted(b.title)) to \(quoted(a.title))" }
+            return "changed the list \(quoted(a.title))"
+        case (.routine(let b)?, .routine(let a)?):
+            if b.lastDone != a.lastDone, a.lastDone != nil { return "did \(quoted(a.title))" }
+            return "edited the routine \(quoted(a.title))"
+        case (.memory(let b)?, .memory(let a)?):
+            return b.text == a.text ? "changed who sees a memory" : "edited the memory \(quoted(a.text))"
+        case (.area(let b)?, .area(let a)?):
+            if b.offeredTo == nil, let to = a.offeredTo { return "offered the area \(quoted(a.title)) to \(to)" }
+            if b.owner != a.owner { return "handed the area \(quoted(a.title)) to \(a.owner)" }
+            return "edited the area \(quoted(a.title))"
+        case (.household?, .household?):
+            return "changed the household settings"
+        default:
+            break
+        }
+        let added = kind == .added
+        switch after ?? before {
+        case .task(let t)?: return added ? "added the task \(quoted(t.title))" : "deleted the task \(quoted(t.title))"
+        case .item(let list, let i, _, _)?:
+            let name = listTitle(list, board: board, previous: previous)
+            return added ? "added \(quoted(i.title)) to \(name)" : "removed \(quoted(i.title)) from \(name)"
+        case .list(let l)?: return added ? "created the list \(quoted(l.title))" : "deleted the list \(quoted(l.title))"
+        case .routine(let r)?:
+            return added ? "added the routine \(quoted(r.title))" : "deleted the routine \(quoted(r.title))"
+        case .memory(let m)?: return added ? "saved the memory \(quoted(m.text))" : "forgot \(quoted(m.text))"
+        case .area(let a)?: return added ? "added the area \(quoted(a.title))" : "removed the area \(quoted(a.title))"
+        default: return "changed the household"
+        }
+    }
+
+    // MARK: Restoring
+
+    /// Whether `restore` can act on this entry.
+    static func canRestore(_ entry: HistoryEntry) -> Bool {
+        switch decode(entry.kind == .added ? entry.after : entry.before) {
+        case .task?, .routine?, .memory?, .area?, .list?, .item?, .household?: true
+        default: false
+        }
+    }
+
+    /// For a clash, the record as it is now with only the clashing fields put
+    /// back to the version that wasn't kept. Everything else either partner
+    /// changed since stays. Nil when the whole version should come back: the
+    /// clash was an edit against a deletion, or the record is gone now.
+    static func clashVersion(_ entry: HistoryEntry, board: Board) -> Data? {
+        guard entry.clash == true, let fields = entry.fields, !fields.isEmpty, !fields.contains("record"),
+            let dropped = entry.before,
+            let current = (try? BoardCodec.encode(board, previous: []))?.first(where: { $0.id == entry.record })?.payload,
+            let old = try? JSONSerialization.jsonObject(with: dropped),
+            var now = try? JSONSerialization.jsonObject(with: current)
+        else { return nil }
+        for field in fields {
+            let parts = field.split(separator: ".").map { part -> (key: String, id: String?) in
+                guard let open = part.firstIndex(of: "["), part.hasSuffix("]") else { return (String(part), nil) }
+                return (String(part[..<open]), String(part[part.index(after: open)..<part.index(before: part.endIndex)]))
+            }
+            now = copy(parts[...], from: old, into: now) ?? now
+        }
+        guard let json = try? JSONSerialization.data(withJSONObject: now),
+            let piece = try? JSONDecoder().decode(BoardCodec.Piece.self, from: json)
+        else { return nil }
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        return try? encoder.encode(piece)
+    }
+
+    /// Copy the value at `parts` from `source` into `target`. A missing source value removes it.
+    private static func copy(_ parts: ArraySlice<(key: String, id: String?)>, from source: Any?, into target: Any?) -> Any? {
+        guard let part = parts.first else { return source }
+        guard var object = target as? [String: Any] else { return target }
+        let inner = (source as? [String: Any])?[part.key]
+        if let id = part.id {
+            func matches(_ element: Any) -> Bool { (element as? [String: Any])?["id"] as? String == id }
+            // The element was removed since: nothing to put back into.
+            guard var array = object[part.key] as? [Any], let index = array.firstIndex(where: matches) else { return target }
+            let element = (inner as? [Any])?.first(where: matches)
+            if let value = copy(parts.dropFirst(), from: element, into: array[index]) {
+                array[index] = value
+            } else {
+                array.remove(at: index)
+            }
+            object[part.key] = array
+        } else {
+            object[part.key] = copy(parts.dropFirst(), from: inner, into: object[part.key])
+        }
+        return object
+    }
+
+    /// Put back the version from before this change. For an addition, remove it again.
+    /// The restore is itself a change, so it appears in the history and can be undone.
+    @discardableResult
+    static func restore(_ entry: HistoryEntry, in board: inout Board) -> Bool {
+        if let version = clashVersion(entry, board: board) {
+            var partial = entry
+            partial.before = version
+            partial.clash = nil
+            return restore(partial, in: &board)
+        }
+        if entry.kind == .added {
+            switch decode(entry.after) {
+            case .task(let t)?: board.tasks[id: t.id] = nil
+            case .routine(let r)?: board.routines[id: r.id] = nil
+            case .memory(let m)?: board.memories[id: m.id] = nil
+            case .area(let a)?: board.areas[id: a.id] = nil
+            case .list(let l)?: board.lists[id: l.id] = nil
+            case .item(let list, let item, _, _)?:
+                guard let index = board.lists.firstIndex(where: { $0.id == list }) else { return false }
+                board.lists[index].items[id: item.id] = nil
+            default: return false
+            }
+            return true
+        }
+        switch decode(entry.before) {
+        case .task(let t)?: board.tasks[id: t.id] = t
+        case .routine(let r)?: board.routines[id: r.id] = r
+        case .memory(let m)?: board.memories[id: m.id] = m
+        case .area(let a)?: board.areas[id: a.id] = a
+        case .household(let h)?: board.household = h
+        case .list(var l)?:
+            if let current = board.lists.first(where: { $0.id == l.id }) {
+                l.items = current.items
+            } else if l.items.isEmpty {
+                // A deleted list: bring back the items removed together with it.
+                l.items = board.history
+                    .filter { $0.kind == .removed && abs($0.at.timeIntervalSince(entry.at)) < 10 }
+                    .compactMap { other -> (Double, ListItem)? in
+                        guard case .item(let list, let item, let position, _)? = decode(other.before), list == l.id
+                        else { return nil }
+                        return (position, item)
+                    }
+                    .sorted { $0.0 < $1.0 }.map(\.1)
+            }
+            board.lists[id: l.id] = l
+        case .item(let list, let item, _, _)?:
+            guard let index = board.lists.firstIndex(where: { $0.id == list }) else { return false }
+            board.lists[index].items[id: item.id] = item
+        default: return false
+        }
+        return true
+    }
+}

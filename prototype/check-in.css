@@ -1,0 +1,33 @@
+.review-agenda {grid-area:1 / 2;gap:4px;padding:20px}
+.review-agenda .between {padding:2px 8px 14px}
+.review-agenda h2 {font-size:21px}
+.review-agenda button {display:flex;align-items:center;text-align:left;gap:12px;padding:12px;border-radius:14px}
+.review-agenda button:hover {background:var(--shade)}
+.review-agenda button[aria-current] {background:var(--accent-soft);color:var(--accent-deep)}
+.review-agenda button span {display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--shade);font-weight:680}
+.review-agenda button[aria-current] span {color:var(--on-primary);background:var(--primary)}
+.review-agenda button span:has(svg) {background:var(--accent-soft);color:var(--accent-deep)}
+.review-agenda button b {font-weight:650;flex:1}
+.review-step {grid-area:1 / 1;padding:clamp(22px,3vw,36px);min-width:0}
+.review-step>small {color:var(--accent-deep);font-weight:700}
+.review-step h2 {font-size:clamp(24px,2.4vw,32px);margin:10px 0;outline:none}
+.review-step>p {color:var(--text-2);margin-bottom:20px}
+.review-step .task-list {border:0;box-shadow:none;padding:0}
+.review-controls {margin-top:24px;padding-top:22px;border-top:1px solid var(--line)}
+.review-controls .primary {margin-left:auto}
+.review-note {display:grid;gap:10px}
+.review-note label {font-size:14px;font-weight:650}
+.review-note :is(textarea,select) {border:1px solid var(--line-strong);background:var(--surface);padding:12px;border-radius:12px;min-width:0;font-size:16px;font-weight:500;max-width:100%}
+.review-note textarea {resize:vertical;width:100%}
+.review-note select {flex:1}
+.review-step .review-streak {font-weight:670;color:var(--accent-deep)}
+@media(max-width:850px) {
+  .review {gap:12px}
+  .review-agenda {grid-template-columns:repeat(4,1fr);padding:0;box-shadow:none;background:none;border:none}
+  .review-agenda .between,.review-agenda button :is(b,small) {display:none}
+  .review-agenda button {justify-content:center;padding:6px;border-radius:28px}
+  .review-agenda button span {background:var(--surface)}
+  .review-step {padding:20px}
+  .review-step>p {font-size:14px}
+  .review-controls {margin-top:16px;padding-top:16px}
+}

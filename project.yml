@@ -1,0 +1,75 @@
+name: Huushold
+options:
+  deploymentTarget:
+    iOS: "18.0"
+  createIntermediateGroups: true
+  groupSortPosition: top
+  xcodeVersion: "16.0"
+  generateEmptyDirectories: true
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    TARGETED_DEVICE_FAMILY: "1"
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+    GENERATE_INFOPLIST_FILE: YES
+configs:
+  Debug: debug
+  Release: release
+targets:
+  Huushold:
+    type: application
+    platform: iOS
+    sources:
+      - path: Huushold
+        excludes: ["*.md", "**/*.md"]
+    dependencies:
+      # Linked explicitly so the build extracts App Intents metadata for Siri and Shortcuts.
+      - sdk: AppIntents.framework
+    configFiles:
+      Debug: Config/Huushold.xcconfig
+      Release: Config/Huushold.xcconfig
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(HUUSHOLD_BUNDLE_ID)
+        TARGETED_DEVICE_FAMILY: "1"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        CURRENT_PROJECT_VERSION: 1
+        MARKETING_VERSION: 0.1.0
+        SUPPORTS_MACCATALYST: NO
+        CODE_SIGN_STYLE: Automatic
+        CODE_SIGN_ENTITLEMENTS: Config/Huushold.entitlements
+        INFOPLIST_FILE: Config/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        SWIFT_EMIT_LOC_STRINGS: YES
+        INFOPLIST_KEY_UIUserInterfaceStyle: Dark
+  HuusholdTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [HuusholdTests]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.huushold.tests
+    dependencies:
+      - target: Huushold
+  HuusholdUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [HuusholdUITests]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.huushold.uitests
+        TEST_TARGET_NAME: Huushold
+    dependencies:
+      - target: Huushold
+schemes:
+  Huushold:
+    build:
+      targets:
+        Huushold: all
+    test:
+      targets: [HuusholdTests, HuusholdUITests]
+      gatherCoverageData: false
+    run:
+      config: Debug
+    archive:
+      config: Release

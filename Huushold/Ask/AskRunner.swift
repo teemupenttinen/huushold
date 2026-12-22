@@ -1,0 +1,66 @@
+import Foundation
+import UIKit
+
+/// Runs one request through OpenAI with tools and records it in the chat:
+/// the question, then the reply with the list of changes and Undo. Used by
+/// Ask Huushold and by Quick capture.
+@MainActor
+enum AskRunner {
+    enum Outcome {
+        /// The reply line in the chat.
+        case answered(UUID)
+        /// Nothing changed and there was no reply. The question was taken back out of the chat.
+        case failed(String?)
+    }
+
+    static func run(
+        _ text: String, images: [Data] = [], capture: Bool = false, personal: Bool, list: UUID? = nil,
+        task: UUID? = nil, store: NestStore, route: OpenAIRoute, progress: @escaping ([String]) -> Void
+    ) async -> Outcome {
+        let run = AgentRun(store: store, personal: personal)
+        let notes = run.context(question: text, attachedList: list, attachedTask: task)
+        var shown = text.trimmed
+        if capture { shown = "Quick capture: " + shown }
+        if !images.isEmpty {
+            shown += (shown.isEmpty ? "" : "\n") + "📷 \(images.count) photo\(images.count == 1 ? "" : "s")"
+        }
+        let question = ChatLine(author: store.me, text: shown, personal: personal)
+        store.board.messages.append(question)
+        var reply: String?
+        var failure: Error?
+        do {
+            let request = text.trimmed.isEmpty ? "Handle what the photos ask for." : text.trimmed
+            reply = try await ChatGPTClient.act(
+                request, images: images, capture: capture, run: run, context: notes, route: route
+            ) { _ in progress(run.lines) }.text
+        } catch {
+            failure = error
+        }
+        let log = run.log()
+        if log == nil && reply == nil {
+            store.board.messages[id: question.id] = nil
+            return .failed(Task.isCancelled ? nil : failure?.localizedDescription)
+        }
+        var answer = reply ?? (Task.isCancelled ? "Stopped." : "I couldn’t finish.")
+        if reply == nil, !Task.isCancelled, let failure { answer += " " + failure.localizedDescription }
+        let line = ChatLine(
+            author: "Huushold", text: answer, personal: personal, assistant: true, via: route.via, actions: log)
+        store.board.messages.append(line)
+        return .answered(line.id)
+    }
+
+    /// Photos go to OpenAI as JPEG at most 1600 points on the long side: sharp
+    /// enough to read a letter, small enough to send quickly.
+    nonisolated static func prepare(_ data: Data) -> Data? {
+        guard let image = UIImage(data: data) else { return nil }
+        let longest = max(image.size.width, image.size.height)
+        let scale = min(1, 1600 / max(longest, 1))
+        let size = CGSize(width: (image.size.width * scale).rounded(), height: (image.size.height * scale).rounded())
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let resized = UIGraphicsImageRenderer(size: size, format: format).image { _ in
+            image.draw(in: CGRect(origin: .zero, size: size))
+        }
+        return resized.jpegData(compressionQuality: 0.7)
+    }
+}

@@ -1,0 +1,521 @@
+import CloudKit
+import Observation
+import UIKit
+
+enum Tab: String, CaseIterable {
+    case today = "Today"
+    case tasks = "Tasks"
+    case lists = "Lists"
+    case home = "Home"
+    var symbol: String {
+        switch self {
+        case .today: "sun.max"
+        case .tasks: "checkmark.circle"
+        case .lists: "list.bullet"
+        case .home: "house"
+        }
+    }
+}
+
+enum Route: Hashable {
+    case list(UUID)
+    case task(UUID)
+    case packing, memory, areas
+    case event(DayEvent)
+    case calendar
+}
+
+struct ChatContext: Identifiable {
+    var id = UUID()
+    var list: UUID?
+    var task: UUID?
+    var prompt: String = ""
+}
+
+@MainActor @Observable
+final class NestStore: CloudReplica {
+    static let shared = NestStore()
+    let cloud = CloudService()
+    var tab = Tab.today
+    var path: [Route] = []
+    var chat: ChatContext?
+    var showSettings = false
+    var showCapture = false
+    var showWeekly = false
+    var finished: NestTask?
+    var message: String?
+    /// A short, dismissible note, for example when both partners changed the same thing.
+    var notice: String?
+    var incoming: CKShare.Metadata?
+    var showConnection = false
+    /// Set when the chat opens a routine, area or memory; the screen showing it picks it up.
+    var focusRoutine: UUID?
+    var showBriefing = false
+    /// The last briefing, kept while the app runs so reopening it is free.
+    var briefing: Briefing?
+    var focusArea: UUID?
+    var focusMemory: UUID?
+    private(set) var demo = false
+    private(set) var started = false
+    private(set) var syncing = false
+    private(set) var syncEnabled = false
+    private(set) var loadError: String?
+    var me: String { cloud.isParticipant ? board.household.second : board.household.first }
+    var partner: String { cloud.isParticipant ? board.household.first : board.household.second }
+    /// Set while the AI changes the board, so History shows who made the change.
+    var actor: String?
+    var board = Board() {
+        didSet {
+            if !restoring && board != oldValue { save() }
+        }
+    }
+
+    @ObservationIgnored private var disk: LocalStore?
+    @ObservationIgnored private var rows: [SyncRow] = []
+    @ObservationIgnored private var restoring = false
+    private let ephemeral: Bool
+
+    init(ephemeral: Bool = ProcessInfo.processInfo.arguments.contains("-uitest")) {
+        self.ephemeral = ephemeral
+        if !ephemeral { Self.removeOldRecoveryCopies() }
+        do {
+            let storage = try LocalStore(memoryOnly: ephemeral)
+            disk = storage
+            rows = try storage.read()
+            if !ephemeral && cloud.isJoining { syncEnabled = true }
+            if !rows.isEmpty && !hasHousehold {
+                // Only private items: relaunched while a joined household was
+                // downloading, or after leaving one. Keep them and wait.
+                syncEnabled = !ephemeral && (UserDefaults.standard.bool(forKey: "syncEnabled") || cloud.isJoining)
+            } else if !rows.isEmpty {
+                restoring = true
+                board = try BoardCodec.decode(rows)
+                restoring = false
+                demo = !ephemeral && UserDefaults.standard.bool(forKey: "exampleBoard")
+                started = true
+                syncEnabled =
+                    !demo && !ephemeral && (UserDefaults.standard.bool(forKey: "syncEnabled") || cloud.isJoining)
+            } else if ephemeral {
+                start(.example(), demo: true)
+                #if DEBUG
+                    if ProcessInfo.processInfo.arguments.contains("-uitestClash") { simulateClash() }
+                    if ProcessInfo.processInfo.arguments.contains("-uitestActions") { simulateActions() }
+                #endif
+            }
+        } catch {
+            loadError =
+                "Huushold couldn’t open the local household. Your stored data hasn’t been replaced. \(error.localizedDescription)"
+        }
+    }
+
+    /// Recovery copies written before joining a household are kept for 30 days.
+    private static func removeOldRecoveryCopies() {
+        let folder = URL.applicationSupportDirectory
+        guard
+            let files = try? FileManager.default.contentsOfDirectory(
+                at: folder, includingPropertiesForKeys: [.creationDateKey])
+        else { return }
+        let limit = Date().addingTimeInterval(-30 * 24 * 3600)
+        for file in files where file.lastPathComponent.hasPrefix("Household-before-join-") {
+            let created = (try? file.resourceValues(forKeys: [.creationDateKey]))?.creationDate ?? .distantPast
+            if created < limit { try? FileManager.default.removeItem(at: file) }
+        }
+    }
+
+    func start(_ newBoard: Board, demo: Bool) {
+        guard !started, !syncing, let disk else { return }
+        do {
+            var board = newBoard
+            var initial = try BoardCodec.encode(newBoard, previous: [])
+            // Private items already here (kept after leaving a household) join the new one.
+            let kept = demo ? [] : rows.filter { row in row.personal && !initial.contains { $0.id == row.id } }
+            if !kept.isEmpty {
+                initial += kept
+                board = try BoardCodec.decode(initial)
+            }
+            try disk.commit(initial)
+            self.demo = demo
+            if !ephemeral { UserDefaults.standard.set(demo, forKey: "exampleBoard") }
+            replace(with: board, rows: initial)
+            started = true
+            showConnection = !demo
+        } catch { message = error.localizedDescription }
+    }
+
+    func restore() async {
+        guard !started, !syncing, !ephemeral, cloud.isConfigured else { return }
+        // Download everything from the start: earlier downloads may have been discarded.
+        cloud.stop(forget: true)
+        syncEnabled = true
+        let ok = await refresh()
+        if ok, hasHousehold, let household = try? BoardCodec.decode(rows) {
+            replace(with: household, rows: rows)
+            started = true
+            UserDefaults.standard.set(false, forKey: "exampleBoard")
+            setCloud(true)
+        } else {
+            syncEnabled = false
+            cloud.stop(forget: true)
+            if ok {
+                message =
+                    "No household was found in this iCloud account. Create one here or open your partner’s invitation."
+            }
+        }
+    }
+
+    private var hasHousehold: Bool { rows.contains { $0.id == "home-settings" && $0.payload != nil } }
+
+    func leaveDemo() {
+        guard demo, !syncing, let disk else { return }
+        do {
+            try disk.commit([])
+            rows = []
+            started = false
+            demo = false
+            path = []
+            tab = .today
+            showSettings = false
+            if !ephemeral { UserDefaults.standard.removeObject(forKey: "exampleBoard") }
+        } catch { message = error.localizedDescription }
+    }
+
+    private func replace(with value: Board, rows: [SyncRow]) {
+        restoring = true
+        self.rows = rows
+        board = value
+        restoring = false
+    }
+
+    private func save() {
+        guard let disk, started else { return }
+        do {
+            var updated = try BoardCodec.encode(board, previous: rows)
+            // Record who changed what. History entries are records too, so encode again.
+            let history = History.record(from: rows, to: updated, board: board, author: actor ?? me)
+            if history != board.history {
+                restoring = true
+                board.history = history
+                restoring = false
+                updated = try BoardCodec.encode(board, previous: rows)
+            }
+            try disk.commit(updated)
+            let before = Dictionary(rows.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+            rows = updated
+            if syncEnabled { cloud.queue(updated.filter { before[$0.id] != $0 }) }
+        } catch {
+            if let previous = try? BoardCodec.decode(rows) { replace(with: previous, rows: rows) }
+            message = "Couldn’t save this change. \(error.localizedDescription)"
+        }
+    }
+
+    func ask(list: UUID? = nil, task: UUID? = nil, prompt: String = "") {
+        chat = ChatContext(list: list, task: task, prompt: prompt)
+    }
+
+    func askHere() {
+        switch path.last {
+        case .list(let id): ask(list: id)
+        case .task(let id): ask(task: id)
+        default: ask()
+        }
+    }
+
+    func complete(_ task: NestTask) {
+        guard var current = board.tasks[id: task.id], current.completed == nil else { return }
+        current.completed = .now
+        current.autoDone = current.steps.filter { !$0.done }.map(\.id)
+        for index in current.steps.indices { current.steps[index].done = true }
+        board.tasks[id: task.id] = current
+        finished = task
+    }
+
+    /// Reopen a task and untick the steps that completing it ticked. Works on the
+    /// current version of the task, so a partner's later edits are kept.
+    /// Put back the version from before a change (or remove an addition).
+    func restore(_ entry: HistoryEntry) {
+        var next = board
+        if History.restore(entry, in: &next) {
+            board = next
+        } else {
+            message = "This version can’t be restored."
+        }
+    }
+
+    /// Whether a change in the chat still has something to open.
+    func exists(_ link: AgentLog.Link) -> Bool {
+        switch link.kind {
+        case .task: board.tasks[id: link.id] != nil
+        case .list: board.lists[id: link.id] != nil
+        case .memory: board.memories[id: link.id] != nil
+        case .routine: board.routines[id: link.id] != nil
+        case .area: board.areas[id: link.id] != nil
+        }
+    }
+
+    /// Go from a change in the chat to the item: close the sheet, then show it.
+    func open(_ link: AgentLog.Link) {
+        guard exists(link) else { return }
+        chat = nil
+        showCapture = false
+        showBriefing = false
+        Task {
+            // Let the sheet finish closing before showing another one.
+            try? await Task.sleep(for: .milliseconds(450))
+            switch link.kind {
+            case .task: path = [.task(link.id)]
+            case .list: path = [.list(link.id)]
+            case .memory:
+                focusMemory = link.id
+                path = [.memory]
+            case .routine:
+                path = []
+                tab = .home
+                focusRoutine = link.id
+            case .area:
+                tab = .home
+                path = [.areas]
+                focusArea = link.id
+            }
+        }
+    }
+
+    /// Undo everything one AI reply changed. Records edited again since are kept.
+    func undoActions(of messageID: UUID) {
+        guard let log = board.messages[id: messageID]?.actions, log.undone != true else { return }
+        var next = board
+        var kept = 0
+        for change in log.changes.reversed() where !AgentLog.revert(change, in: &next) { kept += 1 }
+        next.messages[id: messageID]?.actions?.undone = true
+        board = next
+        if kept > 0 {
+            message = kept == 1
+                ? "One item was changed again since, so it was left as it is."
+                : "\(kept) items were changed again since, so they were left as they are."
+        }
+    }
+
+    func reopen(_ id: UUID) {
+        guard var current = board.tasks[id: id], current.completed != nil else { return }
+        let ticked = Set(current.autoDone ?? [])
+        for index in current.steps.indices where ticked.contains(current.steps[index].id) {
+            current.steps[index].done = false
+        }
+        current.completed = nil
+        current.autoDone = nil
+        board.tasks[id: id] = current
+    }
+
+    func finishRoutine(_ routine: Routine) {
+        var changed = routine
+        changed.lastDone = Date()
+        if changed.alternating { changed.owner = changed.owner == me ? partner : me }
+        board.routines[id: routine.id] = changed
+    }
+
+    func setCloud(_ enabled: Bool) {
+        guard !demo, !ephemeral, cloud.isConfigured else { return }
+        syncEnabled = enabled
+        UserDefaults.standard.set(enabled, forKey: "syncEnabled")
+        if enabled {
+            UIApplication.shared.registerForRemoteNotifications()
+            Task { await refresh() }
+        } else {
+            cloud.stop()
+        }
+    }
+
+    /// Start iCloud sync if needed, download what changed and upload what's waiting.
+    /// The engine also syncs by itself after edits and on push notifications.
+    @discardableResult
+    func refresh() async -> Bool {
+        guard disk != nil, syncEnabled, !demo, cloud.isConfigured, !ephemeral else { return false }
+        if syncing { return false }
+        syncing = true
+        defer { syncing = false }
+        do {
+            try await cloud.start(self)
+            try await cloud.refresh()
+            removeExpiredMarkers()
+            // A joined household appears with its first download.
+            if !started, hasHousehold, let household = try? BoardCodec.decode(rows) {
+                replace(with: household, rows: rows)
+                path = []
+                chat = nil
+                finished = nil
+                started = true
+                cloud.finishJoining()
+            }
+            return true
+        } catch {
+            if !Task.isCancelled && (cloud.isJoining || showSettings) { message = error.localizedDescription }
+            return false
+        }
+    }
+
+    // MARK: CloudReplica
+
+    func cloudPaused(_ reason: String) {
+        syncEnabled = false
+        UserDefaults.standard.set(false, forKey: "syncEnabled")
+        message = reason
+    }
+
+    var cloudRows: [SyncRow] { rows }
+
+    func cloudChanged(_ changes: [String: SyncRow?], clashes: [BoardCodec.Clash]) {
+        guard let disk else { return }
+        var byID = Dictionary(rows.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        for (id, row) in changes { byID[id] = row }
+        let next = Array(byID.values)
+        do {
+            try disk.commit(next)
+            // Before a joined or restored household has arrived there is nothing to show yet.
+            guard started, let updated = try? BoardCodec.decode(next) else {
+                rows = next
+                return
+            }
+            replace(with: updated, rows: next)
+            note(clashes)
+        } catch {
+            message = "Couldn’t save changes from iCloud. \(error.localizedDescription)"
+        }
+    }
+
+    /// Both partners changed the same field: say so, and keep the version that
+    /// wasn't kept in History so it can be put back.
+    private func note(_ clashes: [BoardCodec.Clash]) {
+        var found = [(entry: HistoryEntry, notice: String)]()
+        for clash in clashes {
+            guard let row = rows.first(where: { $0.id == clash.record }),
+                let result = History.clash(clash, merged: row, me: me, partner: partner)
+            else { continue }
+            found.append(result)
+        }
+        guard !found.isEmpty else { return }
+        board.history.insert(contentsOf: found.map(\.entry), at: 0)  // Saved and synced like any change.
+        notice = found.count == 1
+            ? found[0].notice
+            : "You and \(partner) changed \(found.count) things at the same time. The versions that weren’t kept are in History."
+    }
+
+    #if DEBUG
+    /// UI tests: the partner renames the first task while this device renames it too.
+    /// An AI reply as if OpenAI had made changes, for UI tests without a network.
+    private func simulateActions() {
+        let run = AgentRun(store: self, personal: false)
+        _ = run.context(question: "", attachedList: nil, attachedTask: nil)
+        _ = run.perform("create_task", arguments: #"{"title":"Book winter tyres"}"#)
+        _ = run.perform("remember", arguments: #"{"text":"Tyres are stored at the shop","topic":"Car"}"#)
+        _ = run.perform("create_routine", arguments: #"{"title":"Descale kettle","room":"Kitchen"}"#)
+        board.messages.append(
+            ChatLine(author: me, text: "Sort out the tyres", personal: false))
+        board.messages.append(
+            ChatLine(
+                author: "Huushold", text: "Done.", personal: false, assistant: true, via: "Via your OpenAI key",
+                actions: run.log()))
+    }
+
+    private func simulateClash() {
+        guard let original = board.tasks.first else { return }
+        board.tasks[0].title = "Pick up the skis"
+        var theirs = board
+        theirs.tasks[0] = original
+        theirs.tasks[0].title = "Return the skis"
+        guard
+            let server = try? BoardCodec.encode(theirs, previous: [], now: .now.addingTimeInterval(5))
+                .first(where: { $0.id == "home-task-\(original.id)" }),
+            let local = rows.first(where: { $0.id == server.id })
+        else { return }
+        let (row, clash) = RowSync.receive(server, cloud: Data([1]), local: local)
+        cloudChanged([row.id: row], clashes: clash.map { [$0] } ?? [])
+    }
+    #endif
+
+    /// Deletion markers every device has seen are deleted from iCloud, so they
+    /// stop taking space and downloading.
+    private func removeExpiredMarkers() {
+        guard let disk else { return }
+        let (delete, drop) = RowSync.expired(rows)
+        guard !drop.isEmpty else { return }
+        let gone = Set(drop)
+        let kept = rows.filter { !gone.contains($0.id) }
+        do {
+            try disk.commit(kept)
+            rows = kept
+            cloud.delete(delete)
+        } catch {}
+    }
+
+    /// Leave the household someone else shares, for example after they stopped
+    /// sharing it. Private items always stay. With `keepCopy`, the household as it
+    /// is on this iPhone becomes this person's own and syncs to their own iCloud;
+    /// without it, it's removed from this iPhone.
+    func leaveHousehold(keepCopy: Bool) async {
+        guard cloud.isParticipant, !syncing, let disk else { return }
+        syncing = true
+        defer { syncing = false }
+        // Read before leaving: afterwards this person counts as the owner.
+        let (me, partner) = (self.me, self.partner)
+        do {
+            try await cloud.leave()
+            if keepCopy {
+                let (household, copy) = try BoardCodec.ownCopy(of: rows, me: me, partner: partner)
+                try disk.commit(copy)
+                replace(with: household, rows: copy)
+            } else {
+                let personal = rows.filter(\.personal)
+                try disk.commit(personal)
+                rows = personal
+                started = false
+                path = []
+                chat = nil
+                finished = nil
+            }
+            showSettings = false
+            if syncEnabled { Task { await refresh() } }
+        } catch {
+            message = "Couldn’t leave the household. \(error.localizedDescription)"
+        }
+    }
+
+    func join(_ metadata: CKShare.Metadata) async {
+        guard !syncing, let disk, !ephemeral else { return }
+        syncing = true
+        defer { syncing = false }
+        do {
+            // Keep a local recovery copy before switching households.
+            // It holds private data, so it stays out of device backups and is
+            // removed after 30 days (see `removeOldRecoveryCopies`).
+            if started && !demo {
+                var url = URL.applicationSupportDirectory.appending(path: "Household-before-join-\(UUID()).json")
+                try JSONEncoder().encode(board).write(to: url, options: [.atomic, .completeFileProtection])
+                var values = URLResourceValues()
+                values.isExcludedFromBackup = true
+                try url.setResourceValues(values)
+            }
+            try await cloud.accept(metadata)
+            // The previous household stays in the recovery copy, never in the new one.
+            // Only personal rows are kept; the new household downloads in full.
+            let personal = rows.filter(\.personal)
+            try disk.commit(demo ? [] : personal)
+            rows = demo ? [] : personal
+            started = false
+            cloud.stop(forget: true)
+            if demo {
+                // Clear the sample from the screen too. Otherwise an edit before the
+                // first sync saves the sample board, and its private "Gift ideas"
+                // list would be uploaded to the real Personal zone.
+                try disk.commit([])
+                replace(with: Board(), rows: [])
+                started = false
+                demo = false
+                path = []
+                chat = nil
+                UserDefaults.standard.set(false, forKey: "exampleBoard")
+            }
+            showSettings = false
+            incoming = nil
+            setCloud(true)
+        } catch { message = error.localizedDescription }
+    }
+}
