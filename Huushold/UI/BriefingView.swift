@@ -16,14 +16,14 @@ struct BriefingView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
+            VStack(alignment: .leading, spacing: .sectionGap) {
                 SheetTop(title: "What should we do?")
                 if let briefing = store.briefing {
                     content(briefing)
                 } else {
                     ProgressView("Looking at your household…").frame(maxWidth: .infinity).padding(.vertical, 40)
                 }
-            }.page()
+            }.page().padding(.top, 18)
         }
         .background(Color.snow)
         .task {
@@ -40,21 +40,21 @@ struct BriefingView: View {
             Button("Cancel", role: .cancel) {}
         } message: {
             Text(
-                "Huushold sends your tasks, lists, routines, areas and memory to OpenAI to write the briefing. Your private items are included, and the briefing is only shown to you."
+                "Huushold sends your tasks, notes, routines, areas and memory to OpenAI to write the briefing. Your private items are included, and the briefing is only shown to you."
             )
         }
     }
 
     @ViewBuilder private func content(_ briefing: Briefing) -> some View {
-        Text(briefing.intro).font(.display(22))
+        Text(briefing.intro).font(.nest(17, .regular)).foregroundStyle(Color.muted)
         if loading != nil {
             HStack(spacing: 8) {
                 ProgressView()
                 Text("Updating…").font(.nest(14)).foregroundStyle(Color.muted)
             }
         }
-        if !briefing.should.isEmpty { section("Should do today", icon: "flag", briefing.should, color: .butter) }
-        if !briefing.could.isEmpty { section("Could do soon", icon: "sparkles", briefing.could, color: .mist) }
+        if !briefing.should.isEmpty { section("Should do today", briefing.should) }
+        if !briefing.could.isEmpty { section("Could do soon", briefing.could) }
         if let note { Text(note).font(.nest(13)).foregroundStyle(Color.muted) }
         HStack {
             Text("\(briefing.via) · \(briefing.made.formatted(date: .omitted, time: .shortened))")
@@ -71,15 +71,12 @@ struct BriefingView: View {
         }
     }
 
-    private func section(_ title: String, icon: String, _ items: [Briefing.Item], color: Color) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Label(title, systemImage: icon).font(.nest(15, .bold)).foregroundStyle(Color.violet).padding(.bottom, 6)
-            ForEach(items) { item in
-                row(item)
-                if item.id != items.last?.id { Divider().opacity(0.6) }
-            }
+    private func section(_ title: String, _ items: [Briefing.Item]) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            NestHeading(title) { EmptyView() }
+            ForEach(items) { item in row(item) }
         }
-        .frame(maxWidth: .infinity, alignment: .leading).panel(color)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .contain).accessibilityIdentifier("briefing.\(title)")
     }
 
@@ -91,15 +88,15 @@ struct BriefingView: View {
             } label: {
                 HStack(alignment: .firstTextBaseline) {
                     VStack(alignment: .leading, spacing: 3) {
-                        Text(item.title).font(.nest(16, .semibold)).multilineTextAlignment(.leading)
+                        Text(item.title).font(.nest(17, .regular)).multilineTextAlignment(.leading)
                         if !item.why.isEmpty {
                             Text(item.why).font(.nest(13)).foregroundStyle(Color.muted).multilineTextAlignment(.leading)
                         }
                     }
                     Spacer(minLength: 8)
                     if opens {
-                        Image(systemName: "chevron.right").font(.system(size: 12, weight: .semibold))
-                            .foregroundStyle(Color.violet)
+                        Image(systemName: "chevron.right").font(.system(size: 12, weight: .medium))
+                            .foregroundStyle(Color.faint)
                     }
                 }.contentShape(Rectangle())
             }

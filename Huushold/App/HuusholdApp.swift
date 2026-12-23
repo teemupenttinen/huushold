@@ -1,5 +1,6 @@
 import CloudKit
 import SwiftUI
+import UserNotifications
 
 @main
 struct HuusholdApp: App {
@@ -16,6 +17,7 @@ struct HuusholdApp: App {
                 .environment(store).environment(account).environment(apiKey)
                 .preferredColorScheme(.dark)
                 .task {
+                    Reminders.shared.update(store)
                     if store.syncEnabled {
                         UIApplication.shared.registerForRemoteNotifications()
                         await store.refresh()
@@ -25,6 +27,8 @@ struct HuusholdApp: App {
                     if value == .active {
                         account.load()
                         apiKey.load()
+                        Reminders.shared.update(store)
+                        HuusholdShortcuts.updateAppShortcutParameters()
                         Task { await store.refresh() }
                     }
                 }
@@ -33,6 +37,13 @@ struct HuusholdApp: App {
 }
 
 final class AppDelegate: NSObject, UIApplicationDelegate {
+    func application(
+        _ application: UIApplication, didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]? = nil
+    ) -> Bool {
+        UNUserNotificationCenter.current().delegate = self
+        return true
+    }
+
     func application(
         _ application: UIApplication, configurationForConnecting session: UISceneSession,
         options: UIScene.ConnectionOptions
@@ -48,8 +59,30 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
     ) {
         Task { @MainActor in
             let success = await NestStore.shared.refresh()
+            await Reminders.shared.settle()
             completion(success ? .newData : .noData)
         }
+    }
+}
+
+extension AppDelegate: @preconcurrency UNUserNotificationCenterDelegate {
+    /// Alerts also show while Huushold is open.
+    func userNotificationCenter(
+        _ center: UNUserNotificationCenter, willPresent notification: UNNotification,
+        withCompletionHandler completion: @escaping (UNNotificationPresentationOptions) -> Void
+    ) {
+        completion([.banner, .list, .sound])
+    }
+
+    /// Tapping an alert opens its task.
+    func userNotificationCenter(
+        _ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
+        withCompletionHandler completion: @escaping () -> Void
+    ) {
+        if let task = TaskAlert.task(in: response.notification.request.identifier) {
+            NestStore.shared.open(AgentLog.Link(kind: .task, id: task))
+        }
+        completion()
     }
 }
 
@@ -65,6 +98,8 @@ final class InvitationDelegate: NSObject, UIWindowSceneDelegate {
 
 struct AppRoot: View {
     @Environment(NestStore.self) private var store
+    @State private var typing = false
+    @State private var askVisited = false
     var body: some View {
         @Bindable var store = store
         ZStack {
@@ -83,38 +118,37 @@ struct AppRoot: View {
             } else if store.started {
                 VStack(spacing: 0) {
                     NavigationStack(path: $store.path) {
-                        Group {
+                        ZStack {
                             switch store.tab {
                             case .today: TodayView()
                             case .lists: ListsView()
-                            case .tasks: TasksView()
                             case .home: HomeView()
+                            case .ask: EmptyView()
+                            }
+                            // Once opened, Ask stays loaded: a half-written question, the open chat
+                            // and an answer on its way are still there after a look at another tab.
+                            if askVisited || store.tab == .ask {
+                                ChatView(context: ChatContext(), style: .tab)
                             }
                         }
+                        .onChange(of: store.tab) { if store.tab == .ask { askVisited = true } }
+                        .tabEdges()
                         .background(Color.snow.ignoresSafeArea())
-                        // Names the back button "‹ Today", "‹ Lists"… as in Paper.
+                        // Names the back button "‹ Today", "‹ Notes"… as in Paper.
                         .navigationTitle(store.tab.rawValue)
                         .toolbar(.hidden, for: .navigationBar)
                         .tint(.violet)
-                        .navigationDestination(for: Route.self) { route in
-                            Group {
-                                switch route {
-                                case .list(let id): ListDetailView(id: id)
-                                case .task(let id): TaskDetailView(id: id)
-                                case .memory: MemoryView()
-                                case .packing: PackingListsView()
-                                case .areas: AreasView()
-                                case .event(let event): EventDetailView(event: event)
-                                case .calendar: CalendarMonthView()
-                                }
-                            }
-                            .background(Color.snow.ignoresSafeArea())
-                            .navigationBarTitleDisplayMode(.inline)
-                            .tint(.violet)
-                        }
+                        .navigationDestination(for: Route.self) { RoutePage(route: $0) }
                     }
                     .tint(Color.ink)
-                    NestDock()
+                    if !typing { NestDock() }
+                }
+                // The bar steps aside for the keyboard, so there's room to see what you're adding to.
+                .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
+                    typing = true
+                }
+                .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
+                    typing = false
                 }
                 .sheet(isPresented: $store.showCapture) { CaptureView() }
                 .sheet(isPresented: $store.showBriefing) { BriefingView() }
@@ -197,28 +231,30 @@ struct NoticeBanner: View {
 struct NestDock: View {
     @Environment(NestStore.self) private var store
     var body: some View {
+        // Two on each side, which keeps Quick capture in the middle of the screen.
         HStack(spacing: 0) {
-            ForEach(Tab.allCases, id: \.self) { item in
-                let selected = store.tab == item
-                Button {
-                    store.path = []
-                    store.tab = item
-                } label: {
-                    DockItem(symbol: item.symbol, title: item.rawValue, selected: selected)
-                }
-                .accessibilityAddTraits(selected ? .isSelected : [])
-                .accessibilityIdentifier("tab.\(item.rawValue)")
-            }
-            Button {
-                store.askHere()
-            } label: {
-                DockItem(symbol: "sparkles", title: "Ask", selected: false)
-            }.accessibilityLabel("Ask Huushold").accessibilityIdentifier("ask")
+            tab(.today)
+            tab(.lists)
+            CaptureButton()
+            tab(.home)
+            tab(.ask)
         }
         .buttonStyle(.plain)
-        .padding(.horizontal, 8).padding(.top, 8)
+        // Side margins keep the small items near each other instead of spread to the edges.
+        .padding(.horizontal, 28).padding(.top, 8)
         .background(Color.snow)
-        .overlay(alignment: .top) { Rectangle().fill(Color.hairline).frame(height: 1) }
+    }
+
+    private func tab(_ item: Tab) -> some View {
+        let selected = store.tab == item
+        return Button {
+            store.path = []
+            store.tab = item
+        } label: {
+            DockItem(symbol: item.symbol, title: item.rawValue, selected: selected)
+        }
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityIdentifier("tab.\(item.rawValue)")
     }
 }
 

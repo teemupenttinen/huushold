@@ -20,7 +20,7 @@ struct ChatGPTConnectionView: View {
                         Label(account.email ?? "Signed in on this device", systemImage: "checkmark.circle.fill")
                             .foregroundStyle(Color.violet)
                     } else {
-                        Text("Connecting is optional. Your household and shared lists stay with iCloud.")
+                        Text("Connecting is optional. Your household and shared notes stay with iCloud.")
                     }
                 }
                 if !account.isConfigured {
@@ -78,7 +78,7 @@ struct ChatGPTConnectionView: View {
                 Task { await account.disconnect() }
             }
         } message: {
-            Text("Your household, lists and chats will stay in Huushold. You can also remove Huushold in ChatGPT settings.")
+            Text("Your household, notes and chats will stay in Huushold. You can also remove Huushold in ChatGPT settings.")
         }
     }
 

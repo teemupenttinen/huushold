@@ -95,6 +95,139 @@ final class CollaborationTests: XCTestCase {
         XCTAssertTrue(task.thread.isEmpty)
     }
 
+    // MARK: Chats
+
+    func testEachListAndTaskHasItsOwnChat() throws {
+        var board = Board()
+        let list = NestList(title: "Christmas")
+        let task = NestTask(title: "Book the cabin", owner: "Anna")
+        board.lists = [list]
+        board.tasks = [task]
+        func line(_ text: String, at offset: Double, personal: Bool = false, list: UUID? = nil, task: UUID? = nil) -> ChatLine {
+            ChatLine(
+                author: "Anna", text: text, personal: personal, created: time.addingTimeInterval(offset), listID: list,
+                taskID: task)
+        }
+        board.messages = [
+            line("General", at: 1), line("About the list", at: 2, list: list.id), line("About the task", at: 3, task: task.id),
+            line("Secret about the list", at: 4, personal: true, list: list.id),
+        ]
+        board = try BoardCodec.decode(BoardCodec.encode(board, previous: [], now: time))
+
+        XCTAssertEqual(board.chats(personal: false).map(\.title), ["General", "Book the cabin", "Christmas"])
+        XCTAssertEqual(board.chats(personal: true).map(\.title), ["General", "Christmas"])
+        XCTAssertEqual(board.messages(in: ChatThread(personal: false, list: list.id)).map(\.text), ["About the list"])
+        let scope = AskScope(board: board, personal: false, context: ChatContext(list: list.id))
+        XCTAssertEqual(scope.board.messages.map(\.text), ["About the list"], "Huushold reads only the open chat")
+
+        // Deleting the list keeps its conversation, in the general chat of the same people.
+        board.lists = []
+        XCTAssertEqual(board.messages(in: ChatThread(personal: false)).map(\.text), ["General", "About the list"])
+        XCTAssertEqual(board.messages(in: ChatThread(personal: true)).map(\.text), ["Secret about the list"])
+    }
+
+    func testDeletingAQuestionTakesItsOwnAnswerAndCanBePutBack() throws {
+        let time = Date(timeIntervalSince1970: 1_800_000_000)
+        func line(_ author: String, _ text: String, at offset: Double, answers: UUID? = nil) -> ChatLine {
+            ChatLine(
+                author: author, text: text, personal: false, assistant: author == "Huushold",
+                created: time.addingTimeInterval(offset), replyTo: answers)
+        }
+        var board = Board()
+        let old = line("Anna", "Old question", at: 1), oldAnswer = line("Huushold", "Old answer", at: 2)
+        // Both ask before either answer arrives.
+        let anna = line("Anna", "Shoes?", at: 3), mikko = line("Mikko", "Milk?", at: 4)
+        let shoes = line("Huushold", "Size 27", at: 5, answers: anna.id), milk = line("Huushold", "Yes", at: 6, answers: mikko.id)
+        board.messages = [old, oldAnswer, anna, mikko, shoes, milk]
+        func texts(_ line: ChatLine) -> [String] { board.exchange(of: line).map(\.text) }
+        XCTAssertEqual(texts(anna), ["Shoes?", "Size 27"])
+        XCTAssertEqual(texts(shoes), ["Shoes?", "Size 27"])
+        XCTAssertEqual(texts(mikko), ["Milk?", "Yes"])
+        XCTAssertEqual(texts(oldAnswer), ["Old question", "Old answer"], "messages from before replies named their question")
+
+        let before = try BoardCodec.encode(board, previous: [], now: time)
+        let pair = board.exchange(of: shoes)
+        board.messages.removeAll { pair.contains($0) }
+        XCTAssertEqual(texts(milk), ["Milk?", "Yes"])
+        let gone = try BoardCodec.encode(board, previous: before, now: time.addingTimeInterval(10))
+        XCTAssertNil(gone.first { $0.id == "home-chat-\(anna.id)" }?.payload, "the text leaves the synced record too")
+        XCTAssertEqual(try BoardCodec.decode(gone).messages.map(\.text), ["Old question", "Old answer", "Milk?", "Yes"])
+
+        board.putBack(pair)
+        let back = try BoardCodec.encode(board, previous: gone, now: time.addingTimeInterval(20))
+        XCTAssertEqual(
+            try BoardCodec.decode(back).messages.map(\.text), ["Old question", "Old answer", "Shoes?", "Milk?", "Size 27", "Yes"])
+    }
+
+    func testSharedMessageNeverNamesAPrivateList() {
+        var board = Board()
+        let list = NestList(title: "Gift ideas", personal: true)
+        board.lists = [list]
+        board.messages = [ChatLine(author: "Anna", text: "Hi", personal: false, listID: list.id)]
+        XCTAssertEqual(board.chats(personal: false).map(\.title), ["General"])
+    }
+
+    func testMessageSavedBeforeChatsPerListStillLoads() throws {
+        let json = #"{"id":"\#(UUID())","author":"Anna","text":"Hi","personal":false,"assistant":false,"via":"","created":0}"#
+        let line = try JSONDecoder().decode(ChatLine.self, from: Data(json.utf8))
+        XCTAssertEqual(Board().thread(of: line), ChatThread(personal: false))
+    }
+
+    @MainActor func testMoreGeneralChatsStaySeparate() throws {
+        var board = Board()
+        let shared = ChatThread.new(personal: false), secret = ChatThread.new(personal: true)
+        func say(_ text: String, in chat: ChatThread, at time: TimeInterval, assistant: Bool = false) {
+            board.messages.append(
+                ChatLine(
+                    author: assistant ? "Huushold" : "Anna", text: text, personal: chat.personal, assistant: assistant,
+                    created: Date(timeIntervalSince1970: time), topic: chat.topic))
+        }
+        XCTAssertEqual(board.title(of: shared), "New chat")
+        say("Old question", in: ChatThread(personal: false), at: 1)
+        say("Plan the summer trip\nBy train", in: shared, at: 2)
+        say("Where to?", in: shared, at: 3, assistant: true)
+        say(String(repeating: "Long ", count: 30), in: secret, at: 4)
+
+        XCTAssertEqual(board.messages(in: ChatThread(personal: false)).map(\.text), ["Old question"])
+        XCTAssertEqual(board.messages(in: shared).count, 2)
+        XCTAssertEqual(board.chats(personal: false).map(\.title), ["General", "Plan the summer trip"])
+        XCTAssertEqual(board.chats(personal: true).map(\.thread), [ChatThread(personal: true), secret])
+        XCTAssertLessThanOrEqual(board.title(of: secret).count, 61)
+        XCTAssertEqual(shared.deleteLabel, "Delete chat")
+        XCTAssertEqual(ChatThread(personal: false).deleteLabel, "Clear chat")
+        XCTAssertEqual(board.exchange(of: board.messages[2]).count, 2)
+
+        let saved = try JSONDecoder().decode(ChatLine.self, from: JSONEncoder().encode(board.messages[1]))
+        XCTAssertEqual(saved.topic, shared.topic)
+
+        // A name stays with the chat, whichever of its messages go.
+        board.rename(shared, to: "  Summer  ")
+        XCTAssertEqual(board.title(of: shared), "Summer")
+        let named = board.messages(in: shared)[0]
+        board.remove([named])
+        XCTAssertEqual(board.chats(personal: false).map(\.title), ["General", "Summer"])
+        board.putBack([named])
+        XCTAssertEqual(board.title(of: shared), "Summer")
+        board.rename(shared, to: "")
+        XCTAssertEqual(board.title(of: shared), "Plan the summer trip")
+        XCTAssertFalse(board.messages.contains { $0.chatName != nil })
+        board.rename(ChatThread(personal: false), to: "Everyday")
+        XCTAssertEqual(board.chats(personal: false).map(\.title), ["Everyday", "Plan the summer trip"])
+        board.rename(shared, to: "Summer")
+        board.remove(board.messages(in: shared))
+        XCTAssertEqual(board.chats(personal: false).map(\.title), ["Everyday"])
+        board.putBack([named])
+
+        // Huushold is told only about the chat it's asked in.
+        let store = NestStore(ephemeral: true)
+        store.board.messages = board.messages
+        let run = AgentRun(store: store, personal: false)
+        let context = run.context(question: "", attachedList: nil, attachedTask: nil, topic: shared.topic)
+        XCTAssertTrue(context.contains("Plan the summer trip"))
+        XCTAssertFalse(context.contains("Old question"))
+        XCTAssertFalse(run.context(question: "", attachedList: nil, attachedTask: nil).contains("Plan the summer trip"))
+    }
+
     // MARK: Stable order
 
     func testMovingOneItemRewritesOnlyThatItem() throws {
@@ -201,7 +334,7 @@ final class CollaborationTests: XCTestCase {
         let next = try BoardCodec.encode(board, previous: rows, now: time.addingTimeInterval(1))
         board.history = History.record(from: rows, to: next, board: board, author: "Anna", now: time)
         XCTAssertEqual(board.history.count, 1)
-        XCTAssertEqual(board.history.first?.summary, "deleted the list “Trip”")
+        XCTAssertEqual(board.history.first?.summary, "deleted the note “Trip”")
         XCTAssertTrue(History.restore(try XCTUnwrap(board.history.first), in: &board))
         XCTAssertEqual(board.lists.first?.items.map(\.title), ["Socks", "Hat"])
     }

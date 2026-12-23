@@ -45,6 +45,7 @@ enum History {
             guard before != after, let piece = decode(after) ?? decode(before) else { continue }
             if case .history = piece { continue }
             if case .message = piece { continue }
+            if case .eventComment = piece { continue }
             let kind: HistoryEntry.Kind = before == nil ? .added : (after == nil ? .removed : .edited)
             if case .household = piece, kind == .added { continue }  // Creating the household isn't a change.
 
@@ -121,13 +122,13 @@ enum History {
     static func name(of piece: BoardCodec.Piece) -> String? {
         switch piece {
         case .task(let t): "the task \(quoted(t.title))"
-        case .item(_, let i, _, _): quoted(i.title)
-        case .list(let l): "the list \(quoted(l.title))"
+        case .item(_, let i, _, _): name(i)
+        case .list(let l): "the note \(quoted(l.title))"
         case .routine(let r): "the routine \(quoted(r.title))"
         case .memory(let m): "the memory \(quoted(m.text))"
         case .area(let a): "the area \(quoted(a.title))"
         case .household: "the household settings"
-        case .message, .history: nil
+        case .message, .history, .eventComment: nil
         }
     }
 
@@ -170,12 +171,14 @@ enum History {
         return "“\(short)”"
     }
 
+    private static func name(_ item: ListItem) -> String { item.table != nil ? "a table" : quoted(item.title) }
+
     private static func listTitle(_ id: UUID, board: Board, previous: [String: SyncRow]) -> String {
         if let list = board.lists.first(where: { $0.id == id }) { return quoted(list.title) }
         for key in ["home-list-\(id)", "private-list-\(id)"] {
             if case .list(let list)? = decode(previous[key]?.payload) { return quoted(list.title) }
         }
-        return "a list"
+        return "a note"
     }
 
     static func describe(
@@ -193,18 +196,22 @@ enum History {
             if b.steps != a.steps { return "updated the steps of \(quoted(a.title))" }
             if (a.comments ?? []).count > (b.comments ?? []).count { return "commented on \(quoted(a.title))" }
             if b.comments != a.comments { return "edited the comments on \(quoted(a.title))" }
+            if b.links != a.links {
+                let saved = (a.links ?? []).count > (b.links ?? []).count
+                return saved ? "saved a link to \(quoted(a.title))" : "changed the links of \(quoted(a.title))"
+            }
             if b.notes != a.notes { return "edited the notes of \(quoted(a.title))" }
             return "edited the task \(quoted(a.title))"
         case (.item(let list, let b, let bp, _)?, .item(_, let a, let ap, _)?):
             let name = listTitle(list, board: board, previous: previous)
             if !b.checked, a.checked { return "ticked \(quoted(a.title)) in \(name)" }
             if b.checked, !a.checked { return "unticked \(quoted(a.title)) in \(name)" }
-            if b.title != a.title { return "renamed \(quoted(b.title)) to \(quoted(a.title)) in \(name)" }
-            if bp != ap, b == a { return "moved \(quoted(a.title)) in \(name)" }
-            return "edited \(quoted(a.title)) in \(name)"
+            if bp != ap, b == a { return "moved \(Self.name(a)) in \(name)" }
+            if a.isCheck, b.title != a.title { return "renamed \(quoted(b.title)) to \(quoted(a.title)) in \(name)" }
+            return "edited \(Self.name(a)) in \(name)"
         case (.list(let b)?, .list(let a)?):
-            if b.title != a.title { return "renamed the list \(quoted(b.title)) to \(quoted(a.title))" }
-            return "changed the list \(quoted(a.title))"
+            if b.title != a.title { return "renamed the note \(quoted(b.title)) to \(quoted(a.title))" }
+            return "changed the note \(quoted(a.title))"
         case (.routine(let b)?, .routine(let a)?):
             if b.lastDone != a.lastDone, a.lastDone != nil { return "did \(quoted(a.title))" }
             return "edited the routine \(quoted(a.title))"
@@ -224,8 +231,8 @@ enum History {
         case .task(let t)?: return added ? "added the task \(quoted(t.title))" : "deleted the task \(quoted(t.title))"
         case .item(let list, let i, _, _)?:
             let name = listTitle(list, board: board, previous: previous)
-            return added ? "added \(quoted(i.title)) to \(name)" : "removed \(quoted(i.title)) from \(name)"
-        case .list(let l)?: return added ? "created the list \(quoted(l.title))" : "deleted the list \(quoted(l.title))"
+            return added ? "added \(Self.name(i)) to \(name)" : "removed \(Self.name(i)) from \(name)"
+        case .list(let l)?: return added ? "created the note \(quoted(l.title))" : "deleted the note \(quoted(l.title))"
         case .routine(let r)?:
             return added ? "added the routine \(quoted(r.title))" : "deleted the routine \(quoted(r.title))"
         case .memory(let m)?: return added ? "saved the memory \(quoted(m.text))" : "forgot \(quoted(m.text))"

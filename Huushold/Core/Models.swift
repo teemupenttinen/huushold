@@ -19,7 +19,9 @@ struct NestList: Identifiable, Codable, Hashable {
     /// on a packing list. Optional so lists saved before sections still load.
     var sections: [String]? = nil
 
-    var remaining: Int { items.filter { !$0.checked }.count }
+    /// The entries with a tick. Free text and tables have none.
+    var checks: [ListItem] { items.filter(\.isCheck) }
+    var remaining: Int { checks.filter { !$0.checked }.count }
 
     /// The headings to show for these items: unsectioned first, then the list's
     /// own sections in order, then any heading only an item carries.
@@ -34,7 +36,7 @@ struct NestList: Identifiable, Codable, Hashable {
     var allHeadings: [String] { headings(for: items).filter { !$0.isEmpty } }
     var kindIcon: String {
         switch kind {
-        case .checklist: "checklist"
+        case .checklist: checks.isEmpty ? "note.text" : "checklist"
         case .groceries: "basket"
         case .packing: "suitcase"
         case .schedule: "calendar"
@@ -43,7 +45,9 @@ struct NestList: Identifiable, Codable, Hashable {
     }
 }
 
+/// One piece of a note: a checklist entry, free text or a table. Each syncs as its own record.
 struct ListItem: Identifiable, Codable, Hashable {
+    enum Style: String, Codable { case text }
     var id = UUID()
     var title: String
     var section = ""
@@ -51,6 +55,33 @@ struct ListItem: Identifiable, Codable, Hashable {
     var checked = false
     var source = ""
     var linkedItemID: UUID? = nil
+    /// Nil is a checklist entry. Optional so entries saved before free text still load.
+    var style: Style? = nil
+    var table: NestTable? = nil
+    /// A saved web page.
+    var link: WebLink? = nil
+
+    var isCheck: Bool { style == nil && table == nil && link == nil }
+    /// How the entry is named where only a short text fits.
+    var label: String { table != nil ? "Table" : title }
+
+    static func text(_ text: String, section: String = "") -> ListItem {
+        ListItem(title: text, section: section, style: .text)
+    }
+    static func table(_ table: NestTable, section: String = "") -> ListItem {
+        ListItem(title: "", section: section, table: table)
+    }
+    /// An older version of the app shows the title and detail as an ordinary item.
+    static func link(_ link: WebLink, section: String = "") -> ListItem {
+        ListItem(
+            title: link.title, section: section,
+            detail: [link.price, link.site].filter { !$0.isEmpty }.joined(separator: " · "), link: link)
+    }
+
+    func contains(_ term: String) -> Bool {
+        title.localizedCaseInsensitiveContains(term) || section.localizedCaseInsensitiveContains(term)
+            || table?.texts.contains { $0.contains { $0.localizedCaseInsensitiveContains(term) } } ?? false
+    }
 }
 
 struct Memory: Identifiable, Codable, Hashable {
@@ -81,6 +112,8 @@ struct NestTask: Identifiable, Codable, Hashable {
     var autoDone: [UUID]? = nil
     /// The household's conversation about the task. Optional so tasks saved before comments still load.
     var comments: [TaskComment]? = nil
+    /// Web pages saved for the task, such as things to choose between.
+    var links: [WebLink]? = nil
 
     /// Comments oldest first. Merging two devices' additions can leave them out of order.
     var thread: [TaskComment] { (comments ?? []).sorted { $0.created < $1.created } }
@@ -91,6 +124,14 @@ struct TaskComment: Identifiable, Codable, Hashable {
     var author: String
     var text: String
     var created = Date()
+}
+
+/// A comment on a calendar event. It's kept in Huushold only: nothing is written to the calendar.
+struct EventComment: Identifiable, Codable, Hashable {
+    var id: UUID { comment.id }
+    /// Which event: see `DayEvent.commentKeys`. Not its title, so a private event's name isn't shared.
+    var event: [String]
+    var comment: TaskComment
 }
 
 struct WorkStep: Identifiable, Codable, Hashable {
@@ -157,6 +198,17 @@ struct ChatLine: Identifiable, Codable, Hashable {
     var created = Date()
     /// What the AI changed in this reply, with what it takes to undo it.
     var actions: AgentLog? = nil
+    /// The list or task the chat is about. Neither means the general chat, as in older messages.
+    var listID: UUID? = nil
+    var taskID: UUID? = nil
+    /// Which general chat, when it isn't the first one.
+    var topic: UUID? = nil
+    /// The name someone gave the chat, kept on one of its messages so it syncs and disappears with them.
+    var chatName: String? = nil
+    /// The question this reply answers. Missing in older messages.
+    var replyTo: UUID? = nil
+    /// Web cards in this reply that someone turned down. They aren't shown or suggested again.
+    var hidden: [WebLink]? = nil
 }
 
 /// One change to the board: who did what, when, with the record before and
@@ -197,6 +249,13 @@ struct Board: Codable, Equatable {
     var areas: [Area] = []
     var messages: [ChatLine] = []
     var history: [HistoryEntry] = []
+    var eventComments: [EventComment] = []
+
+    func comments(on event: DayEvent) -> [TaskComment] {
+        guard !eventComments.isEmpty else { return [] }
+        let keys = Set(event.commentKeys)
+        return eventComments.filter { !keys.isDisjoint(with: $0.event) }.map(\.comment).sorted { $0.created < $1.created }
+    }
 
     var useSuggestions: Bool {
         get { household.useSuggestions }

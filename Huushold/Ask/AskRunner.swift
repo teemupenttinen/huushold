@@ -15,16 +15,16 @@ enum AskRunner {
 
     static func run(
         _ text: String, images: [Data] = [], capture: Bool = false, personal: Bool, list: UUID? = nil,
-        task: UUID? = nil, store: NestStore, route: OpenAIRoute, progress: @escaping ([String]) -> Void
+        task: UUID? = nil, topic: UUID? = nil, store: NestStore, route: OpenAIRoute, progress: @escaping ([String]) -> Void
     ) async -> Outcome {
         let run = AgentRun(store: store, personal: personal)
-        let notes = run.context(question: text, attachedList: list, attachedTask: task)
+        let notes = run.context(question: text, attachedList: list, attachedTask: task, topic: topic)
         var shown = text.trimmed
         if capture { shown = "Quick capture: " + shown }
         if !images.isEmpty {
             shown += (shown.isEmpty ? "" : "\n") + "📷 \(images.count) photo\(images.count == 1 ? "" : "s")"
         }
-        let question = ChatLine(author: store.me, text: shown, personal: personal)
+        let question = ChatLine(author: store.me, text: shown, personal: personal, listID: list, taskID: task, topic: topic)
         store.board.messages.append(question)
         var reply: String?
         var failure: Error?
@@ -32,7 +32,9 @@ enum AskRunner {
             let request = text.trimmed.isEmpty ? "Handle what the photos ask for." : text.trimmed
             reply = try await ChatGPTClient.act(
                 request, images: images, capture: capture, run: run, context: notes, route: route
-            ) { _ in progress(run.lines) }.text
+            ) { _ in progress(run.lines + (run.searching.map { ["Searching the web: \($0)"] } ?? [])) }.text
+            reply = reply.map(run.linked)
+            if reply?.isEmpty == true { reply = "Done." }
         } catch {
             failure = error
         }
@@ -44,7 +46,8 @@ enum AskRunner {
         var answer = reply ?? (Task.isCancelled ? "Stopped." : "I couldn’t finish.")
         if reply == nil, !Task.isCancelled, let failure { answer += " " + failure.localizedDescription }
         let line = ChatLine(
-            author: "Huushold", text: answer, personal: personal, assistant: true, via: route.via, actions: log)
+            author: "Huushold", text: answer, personal: personal, assistant: true, via: route.via, actions: log,
+            listID: list, taskID: task, topic: topic, replyTo: question.id)
         store.board.messages.append(line)
         return .answered(line.id)
     }

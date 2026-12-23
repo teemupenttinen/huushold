@@ -37,65 +37,41 @@ struct TasksView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 26) {
-                PageHeader("Tasks", subtitle: "\(open.count) open")
-                filter
+            VStack(alignment: .leading, spacing: 24) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Tasks").font(.page).tracking(-0.9).accessibilityAddTraits(.isHeader)
+                    Text("\(open.count) open").font(.nest(14, .regular)).foregroundStyle(Color.muted).padding(.bottom, 10)
+                    Segments(
+                        options: [(nil, "Everyone"), (store.me, store.me), (store.partner, store.partner)],
+                        selected: owner
+                    ) { owner = $0 }
+                    // Up here it adds for the person chosen above. Under the list it would look like part of the last section.
+                    NewTaskRow(owner: owner)
+                }
                 let groups = Dictionary(grouping: open, by: bucket)
-                ForEach(Bucket.allCases, id: \.self) { key in
-                    if let tasks = groups[key] {
-                        VStack(spacing: 0) {
-                            NestHeading(key.rawValue) {
-                                Text("\(tasks.count)").foregroundStyle(key == .overdue ? Color.violet : .muted)
-                            }
-                            ForEach(tasks) { TaskRow(task: $0) }
+                VStack(spacing: 0) {
+                    ForEach(Bucket.allCases, id: \.self) { key in
+                        if let tasks = groups[key] {
+                            VStack(spacing: 0) {
+                                NestHeading(key.rawValue) {
+                                    if key == .overdue { Text("\(tasks.count)").foregroundStyle(Color.violet) }
+                                }
+                                ForEach(tasks) { TaskRow(task: $0) }
+                            }.padding(.top, key == Bucket.allCases.first { groups[$0] != nil } ? 0 : .sectionGap)
                         }
                     }
-                }
-                VStack(spacing: 0) {
                     if open.isEmpty {
                         Text(owner == nil ? "Nothing open. Nice." : "Nothing open for \(owner ?? "").")
                             .font(.nest(15, .regular)).foregroundStyle(Color.muted)
                             .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
                     }
-                    NewTaskRow(owner: owner)
-                    if !done.isEmpty {
-                        Button {
-                            withAnimation(.snappy) { showDone.toggle() }
-                        } label: {
-                            Label("Completed  \(done.count)", systemImage: showDone ? "chevron.down" : "chevron.right")
-                                .font(.nest(15, .regular)).foregroundStyle(Color.muted)
-                                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(Rectangle())
-                        }.buttonStyle(.plain)
-                        if showDone { ForEach(done) { TaskRow(task: $0) } }
-                    }
+                    CompletedTasks(tasks: done, expanded: $showDone).padding(.top, open.isEmpty ? 0 : .sectionGap)
                 }
             }.page()
         }
+        .foregroundStyle(Color.ink)
+        .toolbar(.visible, for: .navigationBar)
         .scrollDismissesKeyboard(.interactively)
         .refreshable { await store.refresh() }
-    }
-
-    /// Everyone, me, or my partner: the same pill control as Ask Huushold's Household and Private.
-    private var filter: some View {
-        HStack(spacing: 4) {
-            ForEach([nil, store.me, store.partner], id: \.self) { (value: String?) in
-                let selected = owner == value
-                Button {
-                    withAnimation(.snappy) { owner = value }
-                } label: {
-                    HStack(spacing: 7) {
-                        if let value { NestAvatar(name: value, size: 20) } else {
-                            Image(systemName: "person.2").font(.system(size: 13))
-                        }
-                        Text(value ?? "Everyone").font(.nest(15, selected ? .medium : .regular)).lineLimit(1)
-                    }
-                    .foregroundStyle(selected ? Color.ink : .muted)
-                    .frame(maxWidth: .infinity, minHeight: 40)
-                    .background(selected ? Color.raised : .clear, in: Capsule())
-                }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(selected ? .isSelected : [])
-            }
-        }.padding(4).background(Color.field, in: Capsule())
     }
 }

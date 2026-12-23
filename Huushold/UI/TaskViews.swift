@@ -3,27 +3,30 @@ import SwiftUI
 
 struct TaskDetailView: View {
     @Environment(NestStore.self) private var store
+    @Environment(\.openPage) private var openPage
     @Environment(\.dismiss) private var dismiss
     var id: UUID
     @State private var edit = false
     @State private var calendar = false
     @State private var showHistory = false
     @State private var step = ""
-    @State private var comment = ""
+    @State private var addingLink = false
+    @State private var address = ""
     @FocusState private var commenting: Bool
+    @State private var chatting = false
     var body: some View {
         if let task = store.board.tasks[id: id] {
             ScrollViewReader { scroller in
             ScrollView {
-                VStack(alignment: .leading, spacing: 28) {
+                VStack(alignment: .leading, spacing: .sectionGap) {
                     VStack(alignment: .leading, spacing: 12) {
-                        Text(task.title).font(.display(36)).tracking(-0.9).fixedSize(horizontal: false, vertical: true)
+                        Text(task.title).font(.page).tracking(-0.9).fixedSize(horizontal: false, vertical: true)
                         HStack(spacing: 8) {
                             NestAvatar(name: task.owner, size: 22)
                             Text(task.owner).foregroundStyle(Color.ink)
                             if let due = task.due {
                                 Text("·")
-                                Text(due, format: .dateTime.weekday().day().month().hour().minute())
+                                Text("\(TaskRow.day(due)) \(due.formatted(.dateTime.hour().minute()))")
                             }
                             Text("·")
                             Label(task.area, systemImage: task.personal ? "lock" : "tag").labelStyle(.titleOnly)
@@ -33,7 +36,7 @@ struct TaskDetailView: View {
                         }
                     }
                     VStack(spacing: 0) {
-                        NestHeading("Steps") { Button("Edit") { edit = true } }
+                        NestHeading("Steps") { EmptyView() }
                         ForEach(task.steps) { item in
                             HStack(spacing: 14) {
                                 TickButton(item.done, label: item.done ? "Uncheck \(item.title)" : "Check \(item.title)") {
@@ -54,35 +57,28 @@ struct TaskDetailView: View {
                                     NestAvatar(name: item.owner)
                                 }
                             }
-                            Hairline(inset: 36)
                         }
                         HStack(spacing: 14) {
-                            Image(systemName: "plus").font(.system(size: 17)).foregroundStyle(Color.violet).frame(width: 22)
-                            TextField("Add a step", text: $step).font(.nest(16, .regular)).onSubmit { addStep() }
+                            Image(systemName: "plus").font(.system(size: 17)).foregroundStyle(Color.muted).frame(width: 22)
+                            TextField("Add a step", text: $step).font(.nest(17, .regular)).onSubmit { addStep() }
                             if !step.trimmed.isEmpty {
                                 Button("Add step", systemImage: "arrow.up.circle.fill") { addStep() }
                                     .labelStyle(.iconOnly).font(.system(size: 24)).foregroundStyle(Color.violet)
                             }
                         }.frame(minHeight: 52)
                     }
+                    if let links = task.links, !links.isEmpty { saved(links) }
                     comments(task)
-                    VStack(alignment: .leading, spacing: 4) {
+                    VStack(alignment: .leading, spacing: 0) {
                         if let listID = task.listID, let list = store.board.lists[id: listID],
                             !list.personal || task.personal
                         {
                             NavigationLink(value: Route.list(listID)) {
-                                Label(list.title, systemImage: list.kindIcon).font(.nest(15, .regular))
-                                    .foregroundStyle(Color.ink).frame(minHeight: 40)
+                                LibraryRow(title: list.title, subtitle: "", icon: list.kindIcon)
                             }.buttonStyle(.plain)
                         }
-                        AccentLink("Add to Calendar", icon: "calendar.badge.plus") { calendar = true }
-                        AccentLink("Draft an email with Huushold", icon: "sparkles") {
-                            store.ask(task: id, prompt: "Draft an email for this task")
-                        }
-                        AccentLink("Break it down with Huushold", icon: "list.bullet.indent") {
-                            store.ask(task: id, prompt: "Break this task into smaller steps")
-                        }
                     }
+                    ChatView(context: ChatContext(task: id), style: .inline) { chatting = $0 }
                 }.page()
             }
             .scrollDismissesKeyboard(.interactively)
@@ -95,10 +91,12 @@ struct TaskDetailView: View {
             }
             .safeAreaInset(edge: .bottom) {
                 // Typing a comment needs the room; the button returns when the keyboard goes.
-                if !commenting {
+                if !commenting && !chatting {
                 PrimaryButton(task.completed == nil ? "Mark as done" : "Reopen task", icon: "checkmark") {
                     if task.completed == nil {
                         store.complete(task)
+                        // Over a chat the celebration has no room: it's a sheet from the page below.
+                        if openPage != nil { store.finished = nil }
                     } else {
                         store.reopen(id)
                     }
@@ -107,12 +105,26 @@ struct TaskDetailView: View {
                 }
             }
             .toolbar {
-                Menu("Task options", systemImage: "ellipsis") {
-                    Button("Edit", systemImage: "pencil") { edit = true }
-                    Button("History", systemImage: "clock.arrow.circlepath") { showHistory = true }
-                }.tint(Color.ink)
+                // Placed like the other pages' menus, so it stays at the edge with Ask beside it.
+                ToolbarItem(placement: .topBarTrailing) {
+                    Menu("Task options", systemImage: "ellipsis") {
+                        Button("Edit", systemImage: "pencil") { edit = true }
+                        Button("Add to Calendar", systemImage: "calendar.badge.plus") { calendar = true }
+                        Button("Add a link", systemImage: "link") {
+                            address = ""
+                            addingLink = true
+                        }
+                        Button("History", systemImage: "clock.arrow.circlepath") { showHistory = true }
+                    }.tint(Color.ink)
+                }
             }
             .sheet(isPresented: $edit) { TaskEditor(task: task) }
+            .alert("Add a link", isPresented: $addingLink) {
+                TextField("Web address", text: $address).keyboardType(.URL).textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                Button("Cancel", role: .cancel) {}
+                Button("Add") { addLink() }
+            }
             .sheet(isPresented: $showHistory) {
                 NavigationStack {
                     HistoryView(matching: ["task-\(task.id)"], title: task.title)
@@ -126,52 +138,91 @@ struct TaskDetailView: View {
         }
     }
 
-    private func comments(_ task: NestTask) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            NestHeading("Comments") {
-                if !task.thread.isEmpty { Text("\(task.thread.count)").foregroundStyle(Color.muted) }
-            }
-            ForEach(task.thread) { item in
-                CommentRow(comment: item, mine: item.author == store.me) {
-                    store.board.tasks[id: id]?.comments?[id: item.id] = nil
+    private func saved(_ links: [WebLink]) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            NestHeading("Links") { EmptyView() }
+            ForEach(links) { link in
+                WebCard(link: link) {
+                    Menu {
+                        LinkMenuItems(link: link)
+                        Button("Remove", systemImage: "trash", role: .destructive) {
+                            withAnimation { store.board.removeLink(link.id, task: id) }
+                        }
+                    } label: { CardIcon("ellipsis") }.accessibilityLabel("Options for \(link.title)")
+                        .accessibilityIdentifier("task.link.options")
                 }
-                Hairline(inset: 36)
-            }
-            HStack(alignment: .bottom, spacing: 10) {
-                TextField(task.personal ? "Add a note to yourself" : "Add a comment", text: $comment, axis: .vertical)
-                    .lineLimit(1...5).font(.nest(15, .regular))
-                    .focused($commenting)
-                    .padding(.vertical, 11)
-                    .accessibilityIdentifier("task.comment")
-                DictationButton(text: $comment)
-                if !comment.trimmed.isEmpty {
-                    Button("Post comment", systemImage: "arrow.up.circle.fill") { addComment() }
-                        .labelStyle(.iconOnly).font(.system(size: 28)).foregroundStyle(Color.violet)
-                        .padding(.bottom, 6)
-                }
-            }
-            .padding(.leading, 18).padding(.trailing, 6)
-            .background(Color.field, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
-            .padding(.top, 12)
-            .id("comment.field")
-            if !task.personal {
-                Text("Visible to you and \(store.partner)").font(.nest(12, .regular)).foregroundStyle(Color.muted)
-                    .padding(.top, 8).padding(.leading, 18)
             }
         }
     }
 
-    private func addComment() {
-        guard !comment.trimmed.isEmpty else { return }
-        let new = TaskComment(author: store.me, text: comment.trimmed)
-        store.board.tasks[id: id]?.comments = (store.board.tasks[id: id]?.comments ?? []) + [new]
-        comment = ""
+    private func addLink() {
+        guard let link = WebLink.typed(address) else {
+            store.message = "That isn’t a web address."
+            return
+        }
+        store.board.save(link, task: id)
+        Task {
+            // The page's own name, once it answers, unless the link changed meanwhile.
+            guard let title = await LinkPreview.title(of: link), let named = WebLink(link.id, title: title),
+                store.board.tasks[id: id]?.links?[id: link.id] == link
+            else { return }
+            store.board.save(named, task: id)
+        }
+    }
+
+    private func comments(_ task: NestTask) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            CommentThread(
+                comments: task.thread, prompt: task.personal ? "Add a note to yourself" : "Add a comment", focus: $commenting,
+                post: { new in store.board.tasks[id: id]?.comments = (store.board.tasks[id: id]?.comments ?? []) + [new] },
+                delete: { store.board.tasks[id: id]?.comments?[id: $0] = nil })
+        }
     }
 
     private func addStep() {
         guard !step.trimmed.isEmpty else { return }
         store.board.tasks[id: id]?.steps.append(WorkStep(title: step.trimmed, owner: store.me))
         step = ""
+    }
+}
+
+/// Comments and a field for the next one, on a task or a calendar event.
+struct CommentThread: View {
+    @Environment(NestStore.self) private var store
+    let comments: [TaskComment]
+    let prompt: String
+    var focus: FocusState<Bool>.Binding
+    let post: (TaskComment) -> Void
+    let delete: (UUID) -> Void
+    @State private var draft = ""
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            NestHeading("Comments") { EmptyView() }
+            ForEach(comments) { item in
+                CommentRow(comment: item, mine: item.author == store.me) { delete(item.id) }
+            }
+            HStack(alignment: .bottom, spacing: 10) {
+                TextField(prompt, text: $draft, axis: .vertical)
+                    .lineLimit(1...5).font(.nest(16, .regular))
+                    .focused(focus)
+                    .padding(.vertical, 11)
+                    .accessibilityIdentifier("task.comment")
+                DictationButton(text: $draft)
+                if !draft.trimmed.isEmpty {
+                    Button("Post comment", systemImage: "arrow.up.circle.fill") {
+                        post(TaskComment(author: store.me, text: draft.trimmed))
+                        draft = ""
+                    }
+                    .labelStyle(.iconOnly).font(.system(size: 28)).foregroundStyle(Color.violet)
+                    .padding(.bottom, 6)
+                }
+            }
+            .padding(.leading, 18).padding(.trailing, 6)
+            .background(Color.field, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+            .padding(.top, 12)
+            .id("comment.field")
+        }
     }
 }
 
@@ -231,13 +282,13 @@ struct TaskEditor: View {
                 Picker("Area", selection: $task.area) {
                     ForEach(Array(Set(store.board.areas.map(\.title) + [task.area])).sorted(), id: \.self) { Text($0) }
                 }
-                Picker("List", selection: $task.listID) {
+                Picker("Note", selection: $task.listID) {
                     Text("None").tag(UUID?.none)
                     ForEach(store.board.lists.filter { !$0.personal || task.personal }) {
                         Text($0.title).tag(Optional($0.id))
                     }
                 }
-                Toggle("Set a due date", isOn: Binding(get: { task.due != nil }, set: { task.due = $0 ? .now : nil }))
+                Toggle("Set a due date", isOn: Binding(get: { task.due != nil }, set: { task.due = $0 ? Self.nextHour() : nil }))
                 if let due = task.due {
                     DatePicker("Due", selection: Binding(get: { due }, set: { task.due = $0 }))
                 }
@@ -271,6 +322,13 @@ struct TaskEditor: View {
 }
 
 extension TaskEditor {
+    /// A new due date starts at the next full hour, still ahead so it can alert. Late in the evening it stays today.
+    static func nextHour(after now: Date = .now) -> Date {
+        let calendar = Calendar.current
+        let next = calendar.nextDate(after: now, matching: DateComponents(minute: 0), matchingPolicy: .nextTime) ?? now
+        return calendar.isDate(next, inSameDayAs: now) ? next : now
+    }
+
     private func save() {
         // Deleted elsewhere while editing: don't bring it back.
         guard var current = store.board.tasks[id: task.id] else { return }

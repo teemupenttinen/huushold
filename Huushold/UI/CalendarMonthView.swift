@@ -25,8 +25,8 @@ struct CalendarMonthView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     header
-                    modePicker.padding(.top, 14)
-                    weekdays.padding(.top, 18).padding(.bottom, 6)
+                    Segments(options: [(.month, "Month"), (.week, "Week")], selected: mode) { mode = $0 }
+                    weekdays.padding(.top, 10).padding(.bottom, 6)
                     grid(days, events: events, reader: reader)
                         .contentShape(Rectangle())
                         .gesture(
@@ -34,7 +34,7 @@ struct CalendarMonthView: View {
                                 guard abs(drag.translation.width) > abs(drag.translation.height) else { return }
                                 step(drag.translation.width < 0 ? 1 : -1)
                             })
-                    Hairline().padding(.top, 10).padding(.bottom, 14)
+                    Color.clear.frame(height: 18)
                     if !feed.isSetUp(sample: store.demo) {
                         choose
                     } else if mode == .month {
@@ -42,7 +42,7 @@ struct CalendarMonthView: View {
                     } else {
                         ForEach(days, id: \.self) { date in
                             let events = on(date, events)
-                            agenda(for: date, events).padding(.bottom, events.isEmpty ? 2 : 12).id(date)
+                            agenda(for: date, events).padding(.bottom, events.isEmpty ? 0 : 12).id(date)
                         }
                     }
                 }.page()
@@ -63,7 +63,7 @@ struct CalendarMonthView: View {
     private var header: some View {
         HStack(alignment: .firstTextBaseline) {
             Text(month, format: .dateTime.month(.wide).year())
-                .font(.display(34)).tracking(-0.8).lineLimit(1).minimumScaleFactor(0.7)
+                .font(.page).tracking(-0.9).lineLimit(1).minimumScaleFactor(0.7)
                 .accessibilityAddTraits(.isHeader)
             Spacer()
             HStack(spacing: 20) {
@@ -75,31 +75,8 @@ struct CalendarMonthView: View {
                 Button { step(1) } label: { Image(systemName: "chevron.right") }
                     .accessibilityLabel(mode == .month ? "Next month" : "Next week")
             }
-            .font(.system(size: 17, weight: .medium)).foregroundStyle(Color.violet).buttonStyle(.plain)
+            .font(.system(size: 16, weight: .medium)).foregroundStyle(Color.muted).buttonStyle(.plain)
         }
-        .padding(.top, 8)
-    }
-
-    /// Month or Week, as a pair of capsules.
-    private var modePicker: some View {
-        HStack(spacing: 4) {
-            ForEach([Mode.month, .week], id: \.self) { option in
-                let on = mode == option
-                Button {
-                    withAnimation(.snappy(duration: 0.25)) { mode = option }
-                } label: {
-                    Text(option == .month ? "Month" : "Week")
-                        .font(.nest(14, .medium)).foregroundStyle(on ? Color.ink : Color.muted)
-                        .padding(.horizontal, 16).frame(height: 32)
-                        .background(Capsule().fill(on ? Color.raised : .clear))
-                        .contentShape(Capsule())
-                }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(on ? .isSelected : [])
-            }
-        }
-        .padding(3)
-        .background(Capsule().fill(Color.field))
     }
 
     private var weekdays: some View {
@@ -140,54 +117,30 @@ struct CalendarMonthView: View {
         }.buttonStyle(.plain)
     }
 
-    /// A day's heading with its events. In the week each heading adds on its own
-    /// day, and a day without events is one quiet line.
-    @ViewBuilder private func agenda(for date: Date, _ events: [DayEvent]) -> some View {
+    /// A day's heading with its events. In the week, a day without events is one quiet line.
+    private func agenda(for date: Date, _ events: [DayEvent]) -> some View {
         let name = date.formatted(.dateTime.weekday(.wide).day().month(.wide))
-        if mode == .week && events.isEmpty {
-            HStack(spacing: 8) {
-                Text(date, format: .dateTime.weekday(.wide).day().month(.wide))
-                    .font(.nest(15, .medium))
-                    .foregroundStyle(cal.isDateInToday(date) ? Color.violet : Color.muted)
-                Text("· No events").font(.nest(15, .regular)).foregroundStyle(Color.ring)
+        let quiet = mode == .week && events.isEmpty
+        return VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 10) {
+                Text(name).font(.nest(15, .medium))
+                    .foregroundStyle(cal.isDateInToday(date) ? Color.violet : quiet ? .muted : .ink)
+                if quiet { Text("No events").font(.nest(15, .regular)).foregroundStyle(Color.faint) }
                 Spacer()
                 Button {
                     day = date
                     adding = true
                 } label: {
-                    Image(systemName: "plus").font(.nest(15, .medium)).foregroundStyle(Color.violet)
-                        .frame(width: 36, height: 36).contentShape(Rectangle())
+                    Image(systemName: "plus").font(.system(size: 16)).foregroundStyle(Color.muted)
+                        .frame(width: 44, height: 44, alignment: .trailing).contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Add event on \(name)")
-                .padding(.trailing, -10)
+                .buttonStyle(.plain).accessibilityLabel("Add event on \(name)")
             }
-            .frame(minHeight: 36)
-            .accessibilityElement(children: .contain)
-        } else {
-            daySection(for: date, name: name, events)
-        }
-    }
-
-    @ViewBuilder private func daySection(for date: Date, name: String, _ events: [DayEvent]) -> some View {
-        NestHeading(name) {
-            Button {
-                day = date
-                adding = true
-            } label: {
-                if mode == .month {
-                    Label("Add event", systemImage: "plus")
-                } else {
-                    Image(systemName: "plus").accessibilityLabel("Add event on \(name)")
-                }
-            }
-        }
-        .foregroundStyle(mode == .week && cal.isDateInToday(date) ? Color.violet : Color.ink)
-        if events.isEmpty {
-            Text("No events").font(.nest(15, .regular)).foregroundStyle(Color.muted).frame(minHeight: 36)
-        } else {
             ForEach(events) { event in
                 NavigationLink(value: Route.event(event)) { EventRow(event: event) }.buttonStyle(.plain)
+            }
+            if events.isEmpty && !quiet {
+                Text("No events").font(.nest(15, .regular)).foregroundStyle(Color.muted).frame(minHeight: 36)
             }
         }
     }

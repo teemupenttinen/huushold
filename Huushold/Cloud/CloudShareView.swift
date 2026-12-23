@@ -19,7 +19,7 @@ struct CloudShareView: UIViewControllerRepresentable {
     func updateUIViewController(_ controller: UICloudSharingController, context: Context) {}
 
     final class Coordinator: NSObject, UICloudSharingControllerDelegate {
-        func itemTitle(for controller: UICloudSharingController) -> String? { "Huushold household" }
+        func itemTitle(for controller: UICloudSharingController) -> String? { "Our household in Huushold" }
 
         func cloudSharingController(_ controller: UICloudSharingController, failedToSaveShareWithError error: any Error)
         {

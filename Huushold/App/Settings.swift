@@ -51,6 +51,8 @@ struct SettingsView: View {
     @State private var leaving = false
     @State private var devNotes = DevNotes.shared
     @State private var calendars = CalendarFeed.shared
+    @State private var reminders = Reminders.shared
+    @Environment(\.openURL) private var openURL
     private var calendarSummary: String {
         let count = calendars.selected.count
         return count == 0 ? "None" : "\(count) chosen"
@@ -125,7 +127,25 @@ struct SettingsView: View {
                 } header: {
                     Text("Calendar")
                 } footer: {
-                    Text("Your choice stays on this iPhone. Ask Huushold can read the next week of these events, but never changes them.")
+                    Text("Your choice stays on this iPhone. Ask Huushold can read the next week of these events and add new ones when you ask. It never changes existing events.")
+                }
+                Section {
+                    Toggle(isOn: Binding(get: { reminders.enabled }, set: { on in
+                        reminders.enabled = on
+                        reminders.update(store)
+                    })) {
+                        Label("Remind me when tasks are due", systemImage: "bell")
+                    }
+                    .accessibilityIdentifier("settings.reminders")
+                    if reminders.enabled && reminders.status == .denied {
+                        Button("Allow notifications in Settings") {
+                            if let url = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(url) }
+                        }
+                    }
+                } header: {
+                    Text("Reminders")
+                } footer: {
+                    Text("This iPhone alerts you at the due time of your own tasks. You can also say “Add a reminder in Huushold” to Siri.")
                 }
                 Section("Activity") {
                     NavigationLink {
@@ -154,7 +174,7 @@ struct SettingsView: View {
                     Text(
                         account.canUsePlan || apiKey.isReady
                             ? "You can choose to send a question and relevant context to OpenAI in Ask Huushold."
-                            : "Local suggestions use the lists, tasks and memories you allow."
+                            : "Local suggestions use the notes, tasks and memories you allow."
                     ).font(.nest(13)).foregroundStyle(Color.muted)
                 }
                 Section {

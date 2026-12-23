@@ -4,7 +4,7 @@ enum ReviewError: LocalizedError {
     case outdated, invalid
     var errorDescription: String? {
         switch self {
-        case .outdated: "The original items have changed. Check the list before trying again."
+        case .outdated: "The original items have changed. Check the note before trying again."
         case .invalid: "Check the proposed change and its destination."
         }
     }

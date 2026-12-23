@@ -1,0 +1,242 @@
+import Foundation
+
+/// What Siri says and does for Huushold, on the iPhone or through a HomePod. Anyone in the
+/// room can hear the answers, so only household items are used, never private ones.
+@MainActor
+enum SpokenActions {
+    struct Problem: LocalizedError, CustomLocalizedStringResourceConvertible {
+        var text: String
+        var errorDescription: String? { text }
+        var localizedStringResource: LocalizedStringResource { "\(text)" }
+    }
+
+    static func ready(_ store: NestStore) throws {
+        guard store.started else { throw Problem(text: "Open Huushold on your iPhone and set up your household first.") }
+    }
+
+    // MARK: Reminders
+
+    static func addReminder(_ title: String, at due: Date, store: NestStore) throws -> NestTask {
+        try ready(store)
+        let task = NestTask(title: title, owner: store.me, due: due)
+        store.board.tasks.insert(task, at: 0)
+        // A failed save puts the board back as it was.
+        guard store.board.tasks[id: task.id] != nil else { throw Problem(text: "Huushold couldn’t save the reminder.") }
+        return task
+    }
+
+    static func confirmation(_ title: String, at due: Date, enabled: Bool, allowed: Bool, asked: Bool, now: Date = .now) -> String {
+        let saved = "Saved: \(title), \(when(due, now: now))."
+        if !enabled { return saved + " Reminder alerts are turned off in Huushold, so your iPhone won’t alert you." }
+        if !asked { return saved + " Open Huushold once and allow notifications to get the alert." }
+        if !allowed { return saved + " Notifications are off for Huushold, so turn them on in Settings to get the alert." }
+        return saved
+    }
+
+    static func when(_ date: Date, now: Date = .now) -> String {
+        let calendar = Calendar.current
+        let days = calendar.dateComponents(
+            [.day], from: calendar.startOfDay(for: now), to: calendar.startOfDay(for: date)).day ?? 0
+        let day: String
+        switch days {
+        case 0: day = "today"
+        case 1: day = "tomorrow"
+        case 2...6: day = "on " + date.formatted(.dateTime.weekday(.wide))
+        default: day = "on " + date.formatted(.dateTime.weekday(.wide).day().month(.wide))
+        }
+        return "\(day) at \(date.formatted(.dateTime.hour().minute()))"
+    }
+
+    // MARK: Lists
+
+    /// The household lists you can add to by voice, groceries and pinned lists first.
+    static func lists(_ store: NestStore) -> [NestList] {
+        guard store.started else { return [] }
+        func rank(_ list: NestList) -> Int { list.kind == .groceries ? 0 : list.pinned ? 1 : 2 }
+        return store.board.lists
+            .filter { !$0.personal && [.checklist, .groceries, .packing].contains($0.kind) }
+            .enumerated().sorted { (rank($0.element), $0.offset) < (rank($1.element), $1.offset) }.map(\.element)
+    }
+
+    static func add(_ spoken: String, to id: UUID, store: NestStore) throws -> String {
+        try ready(store)
+        guard var list = lists(store).first(where: { $0.id == id }) else {
+            throw Problem(text: "That note isn’t in Huushold any more.")
+        }
+        let titles = items(in: spoken, kind: list.kind)
+        guard !titles.isEmpty else { throw Problem(text: "I didn’t catch what to add.") }
+        for title in titles { ListPlanning.append(ListItem(title: title), to: &list.items, kind: list.kind) }
+        store.board.lists[id: id] = list
+        guard store.board.lists[id: id] == list else { throw Problem(text: "Huushold couldn’t save the note.") }
+        return "Added \(titles.formatted(.list(type: .and))) to \(list.title)."
+    }
+
+    /// "Milk, eggs and coffee" is three things. On a checklist "wrap and label the gifts"
+    /// is one, so there "and" only separates after a comma.
+    static func items(in spoken: String, kind: ListKind) -> [String] {
+        var text = spoken.trimmed
+        text = text.replacingOccurrences(of: #"^(?:please\s+)?add\s+"#, with: "", options: [.regularExpression, .caseInsensitive])
+        var separator = #"\s*[,;\n]\s*(?:and\s+)?"#
+        if kind != .checklist || text.contains(",") { separator += #"|\s+and\s+|\s+&\s+"# }
+        return text.replacingOccurrences(of: separator, with: "\n", options: [.regularExpression, .caseInsensitive])
+            .split(separator: "\n")
+            .map { String($0).trimmingCharacters(in: CharacterSet(charactersIn: " .!?")) }
+            .filter { !$0.isEmpty }.map(\.sentenceCased)
+    }
+
+    // MARK: Today
+
+    static func today(_ store: NestStore, now: Date = .now, limit: Int = 6) throws -> String {
+        try ready(store)
+        let calendar = Calendar.current
+        let start = calendar.startOfDay(for: now)
+        let tomorrow = calendar.date(byAdding: .day, value: 1, to: start)!
+        func whose(_ owner: String) -> String { owner == store.me ? "" : ", for \(owner)" }
+        let open = store.board.tasks.filter { !$0.personal && $0.completed == nil && ($0.due ?? .distantFuture) < tomorrow }
+            .sorted { $0.due! < $1.due! }
+        let late = open.filter { $0.due! < start }.map { "\($0.title)\(whose($0.owner)), overdue" }
+        let due = open.filter { $0.due! >= start }.map { task in
+            let time = task.due == start ? "" : " at \(task.due!.formatted(.dateTime.hour().minute()))"
+            return "\(task.title)\(time)\(whose(task.owner))"
+        }
+        let chores = store.board.routines.filter(\.due).map { "\($0.title)\(whose($0.owner))" }
+        let all = late + due + chores
+        guard !all.isEmpty else { return "Nothing is due today." }
+        var text = "\(all.count) thing\(all.count == 1 ? "" : "s") for today. " + all.prefix(limit).joined(separator: ". ") + "."
+        if all.count > limit { text += " And \(all.count - limit) more in Huushold." }
+        return text
+    }
+}
+
+/// Splits "take the cake out at six" into what and when. The system's date detector
+/// handles most phrases, but not a bare hour or "in 20 minutes", so those come first.
+enum SpokenReminder {
+    static func parse(_ spoken: String, now: Date = .now) -> (title: String, due: Date?) {
+        let text = spoken.trimmed.replacingOccurrences(
+            of: #"^(?:please\s+)?(?:remind (?:me|us)\s+)?(?:to\s+)?"#, with: "", options: [.regularExpression, .caseInsensitive])
+        if let (range, due) = relative(text, now: now) { return (title(text, without: range), due) }
+        let digits = numbered(text)
+        if let (range, due) = detected(digits, now: now) { return (title(digits, without: range), due) }
+        if let (range, due) = bareHour(digits, now: now) { return (title(digits, without: range), due) }
+        return (text.trimmingCharacters(in: .punctuationCharacters).sentenceCased, nil)
+    }
+
+    private static let numbers = [
+        "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10,
+        "eleven": 11, "twelve": 12, "fifteen": 15, "twenty": 20, "thirty": 30, "forty": 40, "forty-five": 45, "fifty": 50,
+        "a": 1, "an": 1, "a couple of": 2,
+    ]
+    private static let numberPattern = numbers.keys.sorted { $0.count > $1.count }.joined(separator: "|")
+
+    private static func groups(_ pattern: String, in text: String) -> (range: NSRange, groups: [String])? {
+        guard let regex = try? NSRegularExpression(pattern: pattern, options: .caseInsensitive),
+            let match = regex.firstMatch(in: text, range: NSRange(location: 0, length: (text as NSString).length))
+        else { return nil }
+        let parts = (1..<match.numberOfRanges).map { index in
+            let range = match.range(at: index)
+            return range.location == NSNotFound ? "" : (text as NSString).substring(with: range).lowercased()
+        }
+        return (match.range, parts)
+    }
+
+    /// "in 20 minutes", "in half an hour", "in an hour and a half", "in two days".
+    private static func relative(_ text: String, now: Date) -> (NSRange, Date)? {
+        if let half = groups(#"\bin\s+half\s+an?\s+hour\b"#, in: text) {
+            return (half.range, now.addingTimeInterval(1800))
+        }
+        guard
+            let found = groups(
+                #"\bin\s+(\d{1,3}|\#(numberPattern))\s+(minute|min|hour|day|week)s?\b(\s+and\s+a\s+half\b)?"#, in: text),
+            let count = Int(found.groups[0]) ?? numbers[found.groups[0]]
+        else { return nil }
+        let half = found.groups[2].isEmpty ? 0 : 0.5
+        switch found.groups[1] {
+        case "hour": return (found.range, now.addingTimeInterval((Double(count) + half) * 3600))
+        case "day", "week":
+            let days = found.groups[1] == "week" ? count * 7 : count
+            return Calendar.current.date(byAdding: .day, value: days, to: now).map { (found.range, $0) }
+        default: return (found.range, now.addingTimeInterval((Double(count) + half) * 60))
+        }
+    }
+
+    /// "at six" → "at 6" and "at half past six" → "at 6:30", which the detector reads after a day.
+    private static func numbered(_ text: String) -> String {
+        var result = text
+        while let half = groups(#"\bat\s+(half|quarter)\s+past\s+(\d{1,2}|\#(numberPattern))\b"#, in: result),
+            let hour = Int(half.groups[1]) ?? numbers[half.groups[1]]
+        {
+            result = (result as NSString).replacingCharacters(
+                in: half.range, with: "at \(hour):\(half.groups[0] == "half" ? "30" : "15")")
+        }
+        while let word = groups(#"\bat\s+(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\b"#, in: result),
+            let hour = numbers[word.groups[0]]
+        {
+            result = (result as NSString).replacingCharacters(in: word.range, with: "at \(hour)")
+        }
+        return result
+    }
+
+    private static func detected(_ text: String, now: Date) -> (NSRange, Date)? {
+        guard let detector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.date.rawValue) else { return nil }
+        let source = text as NSString
+        let calendar = Calendar.current
+        for match in detector.matches(in: text, range: NSRange(location: 0, length: source.length)) {
+            // "Tickets for Sunday" says what the tickets are for, not when to be reminded.
+            if source.substring(to: match.range.location).lowercased().hasSuffix("for ") { continue }
+            guard var date = match.date else { continue }
+            let phrase = source.substring(with: match.range).lowercased()
+            // A bare "6:30" can be either half of the day; the next one is meant.
+            if let clock = groups(#"^(?:at\s+)?(\d{1,2})[:.](\d{2})$"#, in: phrase),
+                let hour = Int(clock.groups[0]), let minute = Int(clock.groups[1])
+            {
+                guard let next = upcoming(hour, minute, now: now) else { continue }
+                return (match.range, next)
+            }
+            // The detector gives a day without a time as noon. Huushold uses nine in the morning.
+            let timed = phrase.range(of: #"\d[:.]\d|\bat\b|noon|midday|morning|afternoon|evening|night|\d\s*[ap]\.?m"#, options: .regularExpression)
+            if timed == nil, calendar.component(.hour, from: date) == 12 {
+                date = calendar.date(bySettingHour: 9, minute: 0, second: 0, of: date) ?? date
+            }
+            if date <= now {
+                // "At 6 pm" said in the evening means tomorrow. A past day needs a question.
+                guard phrase.range(of: #"^(?:at\s+)?\d{1,2}(?:[:.]\d{2})?\s*[ap]\.?m\.?$|^(?:at\s+)?noon$"#, options: .regularExpression) != nil,
+                    let next = calendar.date(byAdding: .day, value: 1, to: date), next > now
+                else { continue }
+                date = next
+            }
+            return (match.range, date)
+        }
+        return nil
+    }
+
+    private static func bareHour(_ text: String, now: Date) -> (NSRange, Date)? {
+        guard let found = groups(#"\bat\s+(\d{1,2})(?:[:.](\d{2}))?(?:\s+o['’]?clock)?(?=[\s.,!?]*$)"#, in: text),
+            let hour = Int(found.groups[0]), let due = upcoming(hour, Int(found.groups[1]) ?? 0, now: now)
+        else { return nil }
+        return (found.range, due)
+    }
+
+    /// The next time the clock shows this. "Six" is morning or evening, whichever comes first.
+    private static func upcoming(_ hour: Int, _ minute: Int, now: Date) -> Date? {
+        guard hour < 24, minute < 60 else { return nil }
+        let hours = (1...12).contains(hour) ? [hour % 12, hour % 12 + 12] : [hour]
+        return hours.compactMap {
+            Calendar.current.nextDate(
+                after: now, matching: DateComponents(hour: $0, minute: minute, second: 0), matchingPolicy: .nextTime)
+        }.min()
+    }
+
+    private static func title(_ text: String, without range: NSRange) -> String {
+        let source = text as NSString
+        let before = source.substring(to: range.location).replacingOccurrences(
+            of: #"\s+(?:at|on|by)\s*$"#, with: "", options: [.regularExpression, .caseInsensitive])
+        let after = source.substring(from: range.location + range.length).replacingOccurrences(
+            of: #"^[\s,]*(?:to\s+)?"#, with: "", options: [.regularExpression, .caseInsensitive])
+        return [before, after].map { $0.trimmingCharacters(in: CharacterSet(charactersIn: " ,.!?")) }
+            .filter { !$0.isEmpty }.joined(separator: " ").sentenceCased
+    }
+}
+
+extension String {
+    fileprivate var sentenceCased: String { prefix(1).uppercased() + dropFirst() }
+}

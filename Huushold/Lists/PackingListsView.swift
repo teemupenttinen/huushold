@@ -8,8 +8,8 @@ struct PackingListsView: View {
     var body: some View {
         let trips = store.board.lists.filter { $0.kind == .packing }
         ScrollView {
-            VStack(alignment: .leading, spacing: 26) {
-                Text("Packing lists").font(.display(38)).tracking(-0.9).padding(.top, 4)
+            VStack(alignment: .leading, spacing: .sectionGap) {
+                Text("Packing lists").font(.page).tracking(-0.9).padding(.top, 4)
                 VStack(alignment: .leading, spacing: 0) {
                     NestHeading("Your trips") { EmptyView() }
                     if trips.isEmpty {
@@ -22,7 +22,6 @@ struct PackingListsView: View {
                                 title: trip.title, subtitle: trip.listSubtitle,
                                 icon: trip.personal ? "lock" : "suitcase")
                         }
-                        Hairline(inset: 36)
                     }
                 }
                 VStack(spacing: 0) {
@@ -33,7 +32,6 @@ struct PackingListsView: View {
                             title: "Packing templates", subtitle: "Start fresh or reuse a trip",
                             icon: "square.on.square")
                     }
-                    Hairline(inset: 36)
                     NavigationLink(value: Route.memory) {
                         LibraryRow(
                             title: "Household memory", subtitle: "", icon: "sparkles")
@@ -81,7 +79,7 @@ private struct PackingComposer: View {
         }
         let context = (title + " " + details).listKey
         if let source = sources.first(where: { $0.id == starter }) {
-            for item in source.items {
+            for item in source.checks {
                 add(item.title, section: item.section, source: "From \(source.title)")
             }
         } else {
@@ -97,10 +95,10 @@ private struct PackingComposer: View {
             }
             let trips = sources.filter { $0.useForSuggestions && $0.kind == .packing && $0.id != starter }
             for trip in trips {
-                for item in trip.items {
+                for item in trip.checks {
                     let matched = item.section.count > 2 && context.contains(item.section.listKey)
                     let repeated = trips.contains { other in
-                        other.id != trip.id && other.items.contains { $0.title.listKey == item.title.listKey }
+                        other.id != trip.id && other.checks.contains { $0.title.listKey == item.title.listKey }
                     }
                     if matched || repeated { add(item.title, section: item.section, source: "From \(trip.title)") }
                 }
@@ -162,7 +160,7 @@ private struct PackingComposer: View {
                     Divider()
                 }
             }
-            Text("Creates a shared list. Your earlier trips stay as they are.")
+            Text("Creates a shared note. Your earlier trips stay as they are.")
                 .font(.nest(13)).foregroundStyle(Color.muted)
         }
     }

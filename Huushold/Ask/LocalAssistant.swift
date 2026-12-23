@@ -27,7 +27,8 @@ struct AskScope {
             (!$0.personal || personal) && ($0.id == context.list || (board.useSuggestions && $0.useForSuggestions))
         }
         filtered.memories = board.useSuggestions ? board.memories.filter { !$0.personal || personal } : []
-        filtered.messages = board.messages.filter { $0.personal == personal }
+        filtered.messages = board.messages(
+            in: ChatThread(personal: personal, list: context.list, task: context.task, topic: context.topic))
         filtered.tasks = board.tasks.filter { !$0.personal || personal }
         self.board = filtered
         list = filtered.lists.first { $0.id == context.list }
@@ -59,9 +60,11 @@ struct AskScope {
         if let task { lines.append("Task: \(task.title), \(task.notes)") }
         if let reference = relatedList(query) {
             for l in board.lists where l.id == reference.id || l.id == reference.linkedID {
-                lines.append("List: \(l.title)")
-                lines += l.items.prefix(50).map {
-                    "\($0.checked ? "Done" : "Open") \($0.section) \($0.title) \($0.detail)"
+                lines.append("Note: \(l.title)")
+                lines += l.items.prefix(50).map { item in
+                    if let table = item.table { return table.texts.map { $0.joined(separator: " | ") }.joined(separator: "\n") }
+                    if item.style == .text { return "\(item.section) \(item.title)" }
+                    return "\(item.checked ? "Done" : "Open") \(item.section) \(item.title) \(item.detail)"
                 }
             }
         } else if q.contains("today") || q.contains("task") || q.contains("week") {
@@ -74,7 +77,7 @@ struct AskScope {
         for item in board.memories where words.contains(where: { item.text.lowercased().contains($0) }) {
             lines.append("Remembered: \(item.text)")
         }
-        let recent = board.messages.suffix(6).map { "\($0.author): \($0.text.prefix(350))" }
+        let recent = board.messages.suffix(6).map { "\($0.author): \($0.text.withoutReplyLinks.prefix(350))" }
         if !recent.isEmpty {
             lines.append("Earlier messages in this chat")
             lines.append(contentsOf: recent)
@@ -185,7 +188,7 @@ enum LocalAssistant {
                 text: "Add to Today?", suggestion: Suggestion(kind: .tasks, title: "New tasks", lines: splitTasks(raw)))
         }
         if q.contains("packing list") && (q.contains("make") || q.contains("create") || q.contains("new")) {
-            let historical = board.lists.filter { $0.kind == .packing }.flatMap { $0.items.map(\.title) }
+            let historical = board.lists.filter { $0.kind == .packing }.flatMap { $0.checks.map(\.title) }
             let fromMemory = board.memories.compactMap(ListPlanning.packingItem)
             var seen = Set<String>()
             let items = (fromMemory + historical + ["Toothbrushes", "Clothes", "Phone charger"]).filter {
@@ -197,10 +200,12 @@ enum LocalAssistant {
                 suggestion: Suggestion(kind: .list, title: "New packing list", lines: Array(items.prefix(30))))
         }
         if let current {
-            let open = current.items.filter { !$0.checked }
+            let open = current.checks.filter { !$0.checked }
             let info = open.prefix(30).map { "• \($0.title)" + ($0.source.isEmpty ? "" : " · \($0.source)") }
             return Reply(
-                text: open.isEmpty
+                text: current.checks.isEmpty
+                    ? "\(current.title)\n" + current.items.filter { $0.style == .text }.map(\.title).joined(separator: "\n")
+                    : open.isEmpty
                     ? "\(current.title) is all done."
                     : "\(open.count) left on \(current.title)\n" + info.joined(separator: "\n"))
         }
@@ -219,7 +224,7 @@ enum LocalAssistant {
         }
         return Reply(
             text:
-                "On this iPhone I can check what’s left, compare a linked schedule, draft a packing list or add tasks. Try “Add book the dentist” or ask about a list by name."
+                "On this iPhone I can check what’s left, compare a linked schedule, draft a packing list or add tasks. Try “Add book the dentist” or ask about a note by name."
         )
     }
 }

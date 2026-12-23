@@ -1,3 +1,4 @@
+import CryptoKit
 import EventKit
 import SwiftUI
 
@@ -19,6 +20,17 @@ struct DayEvent: Identifiable, Hashable {
     var color = Color.violet
     var alert: TimeInterval?
     var notes = ""
+    /// The calendar's own name for the event, the same on every phone that has it. A repeating event's
+    /// occurrences each have their own.
+    var uid: String?
+
+    /// What Huushold's comments on this event are filed under. The title and start are a second way to
+    /// find it, for calendars that name the same event differently on each phone.
+    var commentKeys: [String] {
+        [uid, "\(title.trimmed.lowercased())|\(Int(start.timeIntervalSince1970))"].compactMap { $0 }.map { text in
+            SHA256.hash(data: Data(text.utf8)).prefix(16).map { String(format: "%02x", $0) }.joined()
+        }
+    }
 
     var timeRange: String {
         allDay ? "All day" : "\(start.formatted(.dateTime.hour().minute())) – \(end.formatted(.dateTime.hour().minute()))"
@@ -94,17 +106,20 @@ final class CalendarFeed {
     }
 
     /// Read-only notes for the assistant about the coming week.
-    func notes(members: [String], sample: Bool) -> String? {
+    func notes(
+        members: [String], sample: Bool, comments: (DayEvent) -> [TaskComment] = { _ in [] }, ref: (DayEvent) -> String
+    ) -> String? {
         guard isSetUp(sample: sample) else { return nil }
         let day = Calendar.current.startOfDay(for: .now)
         let week = events(from: day, to: Calendar.current.date(byAdding: .day, value: 7, to: day)!, members: members, sample: sample)
-        var lines = ["Calendar for the next 7 days (read only; you can't change events):"]
+        var lines = ["Calendar for the next 7 days (create_event adds new ones; you can't change or delete these):"]
         if week.isEmpty { lines.append("(no events)") }
         for event in week.prefix(80) {
-            var line = "\(event.start.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))) \(event.timeRange) \(event.title)"
+            var line = "\(ref(event)) \(event.start.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))) \(event.timeRange) \(event.title)"
             if !event.location.isEmpty { line += " · at \(event.location)" }
             if !event.guests.isEmpty { line += " · with \(event.guests.joined(separator: ", "))" }
             lines.append(line)
+            for comment in comments(event).suffix(5) { lines.append("  comment by \(comment.author): \(comment.text.prefix(300))") }
         }
         return lines.joined(separator: "\n")
     }
@@ -114,12 +129,17 @@ final class CalendarFeed {
         let matched = members.filter { member in
             guests.contains { $0.localizedCaseInsensitiveContains(member) }
         }
+        let repeats = event.hasRecurrenceRules || event.isDetached
+        let uid = event.calendarItemExternalIdentifier.map { name in
+            // The original date stays when one occurrence is moved.
+            repeats ? "\(name)|\(Int((event.occurrenceDate ?? event.startDate).timeIntervalSince1970))" : name
+        }
         return DayEvent(
             id: "\(event.eventIdentifier ?? UUID().uuidString)|\(event.startDate.timeIntervalSinceReferenceDate)",
             eventID: event.eventIdentifier, title: event.title ?? "Event", start: event.startDate, end: event.endDate,
             allDay: event.isAllDay, location: event.location ?? "", guests: guests, members: matched,
             calendar: event.calendar.title, color: Color(cgColor: event.calendar.cgColor),
-            alert: event.alarms?.first?.relativeOffset, notes: event.notes ?? "")
+            alert: event.alarms?.first?.relativeOffset, notes: event.notes ?? "", uid: uid)
     }
 
     /// The sample household's day, until a real calendar is picked.

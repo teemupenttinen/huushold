@@ -11,7 +11,7 @@ struct ListItemEditor: View {
         let groups = list.allHeadings
         LibrarySheetFrame(
             heading: editing ? "Edit item" : scheduled ? "Add a plan" : "Add an item",
-            action: editing ? "Save changes" : "Add to list", disabled: item.title.listTrimmed.isEmpty
+            action: editing ? "Save changes" : "Add to note", disabled: item.title.listTrimmed.isEmpty
         ) {
             item.title = item.title.listTrimmed
             item.section = item.section.listTrimmed
@@ -34,7 +34,7 @@ struct ListItemEditor: View {
                 }
             }.listFieldStyle()
             TextField(
-                scheduled ? "Time, e.g. 10:00 (optional)" : "Note, quantity or date (optional)", text: $item.detail
+                scheduled ? "Time, e.g. 10:00 (optional)" : "Detail, quantity or date (optional)", text: $item.detail
             )
             .listFieldStyle()
             if !scheduled { Toggle("Completed", isOn: $item.checked) }
@@ -51,7 +51,7 @@ struct ListPasteSheet: View {
     var body: some View {
         let items = ListPlanning.parse(text, kind: kind)
         LibrarySheetFrame(
-            heading: "Paste from Notes", action: "Add \(items.count) \(items.count == 1 ? "item" : "items")",
+            heading: "Paste from Apple Notes", action: "Add \(items.count) \(items.count == 1 ? "item" : "items")",
             disabled: items.isEmpty
         ) {
             add(items)
@@ -69,10 +69,10 @@ struct ListRenameSheet: View {
     var save: (String) -> Void
 
     var body: some View {
-        LibrarySheetFrame(heading: "Rename list", action: "Save", disabled: title.listTrimmed.isEmpty) {
+        LibrarySheetFrame(heading: "Rename note", action: "Save", disabled: title.listTrimmed.isEmpty) {
             save(title.listTrimmed)
         } content: {
-            TextField("List name", text: $title).listFieldStyle()
+            TextField("Note name", text: $title).listFieldStyle()
         }.presentationDetents([.medium])
     }
 }
@@ -153,8 +153,8 @@ struct ListCopySheet: View {
     var body: some View {
         let included = paired ? sources : [sources[0]]
         LibrarySheetFrame(
-            heading: year == nil ? "Reuse a list" : "Next Christmas",
-            action: paired ? "Create two lists" : "Create list", icon: "square.on.square",
+            heading: year == nil ? "Reuse a note" : "Next Christmas",
+            action: paired ? "Create two notes" : "Create note", icon: "square.on.square",
             disabled: title.listTrimmed.isEmpty
         ) {
             let copies = ListPlanning.copies(of: included, keeping: keep, title: title.listTrimmed, year: year)
@@ -163,8 +163,8 @@ struct ListCopySheet: View {
         } content: {
             Text("Choose what to reuse. Copies start unchecked and your originals stay as they are.")
                 .font(.nest(15)).foregroundStyle(Color.muted)
-            TextField("New list name", text: $title).listFieldStyle()
-            if sources.count == 2 { Toggle("Copy the linked list too", isOn: $paired) }
+            TextField("New note name", text: $title).listFieldStyle()
+            if sources.count == 2 { Toggle("Copy the linked note too", isOn: $paired) }
             ForEach(included) { list in
                 VStack(alignment: .leading, spacing: 4) {
                     Label(ListPlanning.redated(list.title, year: year), systemImage: list.kind.nestIcon)
@@ -172,7 +172,7 @@ struct ListCopySheet: View {
                     ForEach(list.items) { row in
                         let detail = [row.section, row.detail].filter { !$0.isEmpty }.joined(separator: " · ")
                         LibraryChoice(
-                            title: row.title, note: ListPlanning.redated(detail, year: year),
+                            title: row.label, note: ListPlanning.redated(detail, year: year),
                             selected: keep.contains(row.id)
                         ) {
                             if !keep.insert(row.id).inserted { keep.remove(row.id) }

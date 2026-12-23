@@ -164,12 +164,13 @@ extension NestStore {
         for route in path {
             switch route {
             case .task(let id): parts.append("Task “\(board.tasks[id: id]?.title ?? "deleted")”")
-            case .list(let id): parts.append("List “\(board.lists[id: id]?.title ?? "deleted")”")
+            case .list(let id): parts.append("Note “\(board.lists[id: id]?.title ?? "deleted")”")
             case .memory: parts.append("Memory")
             case .packing: parts.append("Packing lists")
             case .areas: parts.append("Areas")
             case .event(let event): parts.append("Event “\(event.title)”")
             case .calendar: parts.append("Calendar")
+            case .tasks: parts.append("Tasks")
             }
         }
         if showSettings { parts.append("Settings") }
@@ -180,7 +181,7 @@ extension NestStore {
         if let finished { parts.append("Completed “\(finished.title)”") }
         if let chat {
             var name = "Ask Huushold"
-            if let id = chat.list, let list = board.lists[id: id] { name += " about list “\(list.title)”" }
+            if let id = chat.list, let list = board.lists[id: id] { name += " about note “\(list.title)”" }
             if let id = chat.task, let task = board.tasks[id: id] { name += " about task “\(task.title)”" }
             parts.append(name)
         }

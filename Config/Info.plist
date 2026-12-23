@@ -5,6 +5,7 @@
   <key>CFBundleExecutable</key><string>$(EXECUTABLE_NAME)</string>
   <key>CFBundleIdentifier</key><string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
   <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
+  <key>CFBundleDisplayName</key><string>Huushold</string>
   <key>CFBundleName</key><string>$(PRODUCT_NAME)</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>$(MARKETING_VERSION)</string>
@@ -25,7 +26,7 @@
   <key>ChatGPTPlanUsage</key><string>$(CHATGPT_PLAN_USAGE)</string>
   <key>ChatGPTModel</key><string>$(CHATGPT_MODEL)</string>
   <key>UIBackgroundModes</key><array><string>remote-notification</string></array>
-  <key>NSCalendarsFullAccessUsageDescription</key><string>Show events from the calendars you choose on Today, and let Ask Huushold plan around them.</string>
+  <key>NSCalendarsFullAccessUsageDescription</key><string>Show events from the calendars you choose on Today, let Ask Huushold plan around them, and add events you ask for.</string>
   <key>NSCalendarsWriteOnlyAccessUsageDescription</key><string>Add a task to your calendar when you choose to save it.</string>
   <key>NSSpeechRecognitionUsageDescription</key><string>Turn your voice into editable text on this device.</string>
   <key>NSCameraUsageDescription</key><string>Scan a letter, note or invitation so Huushold can turn it into tasks.</string>

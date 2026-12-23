@@ -5,7 +5,8 @@ Huushold's assistant speaks the OpenAI Responses API. This bridge answers the tw
 calls it makes (GET /v1/models and POST /v1/responses) by running the `claude`
 command line on this Mac, so it uses whatever account `claude` is signed in to.
 
-Each request becomes one `claude -p` run with no built-in tools. The app's tools
+Each request becomes one `claude -p` run with no built-in tools, except that a web
+search gets WebSearch and WebFetch and nothing about the household. The app's tools
 are described in the system prompt and Claude answers with structured output:
 the tool calls to make now, or the reply. The app runs the calls on its board
 and sends the results back in the next request, exactly as with OpenAI.
@@ -46,7 +47,8 @@ answer only with the structured output.
   `arguments` object that matches that tool's parameters. Leave `reply` empty. The app runs them
   and sends you the results in the next turn, so you can use refs from the results then.
 - When everything is done, or nothing needs doing, leave `tool_calls` empty and put your answer
-  to the person in `reply`. Refs like t3 or l2.5 are for tools only: never show them in `reply`.
+  to the person in `reply`. Show refs like t3 or l2.5 in `reply` only inside double brackets, like [[t3]],
+  and only if the instructions above describe that.
 
 ## Tools
 
@@ -117,19 +119,22 @@ def call_schema(tools):
     }
 
 
-def run_claude(system, prompt, schema, photos):
+def run_claude(system, prompt, schema, photos, web=False):
     command = [
         ARGS.claude, "-p", "--output-format", "json", "--no-session-persistence",
         "--strict-mcp-config", "--setting-sources", "", "--model", ARGS.model,
         "--system-prompt", system,
     ]
-    if photos:
+    if web:
+        command += ["--tools", "WebSearch,WebFetch", "--allowedTools", "WebSearch,WebFetch"]
+    elif photos:
         command += ["--tools", "Read", "--allowedTools", "Read", "--add-dir", str(PHOTOS)]
     else:
         command += ["--tools", ""]
     if schema is not None:
         command += ["--json-schema", json.dumps(schema)]
-    done = subprocess.run(command, input=prompt, capture_output=True, text=True, cwd=WORKDIR, timeout=ARGS.timeout)
+    done = subprocess.run(command, input=prompt, capture_output=True, text=True, cwd=WORKDIR,
+                          timeout=max(ARGS.timeout, 190) if web else ARGS.timeout)
     try:
         result = json.loads(done.stdout)
     except json.JSONDecodeError:
@@ -150,7 +155,8 @@ def respond(body):
     photos = []
     system = body.get("instructions") or "You are a helpful assistant."
     prompt = transcript(body.get("input", []), photos)
-    tools = body.get("tools") or []
+    tools = [tool for tool in body.get("tools") or [] if tool.get("type") == "function"]
+    web = not tools and any(tool.get("type") == "web_search" for tool in body.get("tools") or [])
     fmt = (body.get("text") or {}).get("format") or {}
 
     if tools:
@@ -172,7 +178,7 @@ def respond(body):
             log("  ✓", (answer.get("reply") or "")[:160])
             output = [message(answer.get("reply") or "")]
     elif fmt.get("type") == "json_schema":
-        result = run_claude(system, prompt, fmt.get("schema"), photos)
+        result = run_claude(system, prompt, fmt.get("schema"), photos, web)
         structured = result.get("structured_output")
         output = [message(json.dumps(structured) if structured is not None else result.get("result", ""))]
         log("  ✓ structured", fmt.get("name", ""))

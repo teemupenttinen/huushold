@@ -10,9 +10,12 @@
 		01D4D78D4BB82BB06219ACE5 /* TodayView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8613A473ECFCC253E93A57A5 /* TodayView.swift */; };
 		021E54F7AE1690F1C7BFF4E8 /* BriefingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE1B6AED9EE2DF12C43BB788 /* BriefingTests.swift */; };
 		031352E7DF7448B6D11F05EA /* CalendarViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6576A83B115A4049B0B55F0 /* CalendarViews.swift */; };
+		0328D56BC7035AEEEBF74E03 /* NoteTable.swift in Sources */ = {isa = PBXBuildFile; fileRef = 873E95B8BC5269B36533AC27 /* NoteTable.swift */; };
 		03DB5DE30C2EE3BDB0CB646F /* HuusholdApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 48B0DE59F8FA061EE77E4518 /* HuusholdApp.swift */; };
 		05FC9B5F3FA734DEF4D36016 /* DevNotes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 768F60FA5E1A3BDFF790EC24 /* DevNotes.swift */; };
+		1000EDEC63DEDAEA01918406 /* WebSearch.swift in Sources */ = {isa = PBXBuildFile; fileRef = 25AB40FF3672E9FFB444F9D6 /* WebSearch.swift */; };
 		12EB17EEAF9694B1895AB4AE /* HuusholdUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 107934CB558EA64720394F76 /* HuusholdUITests.swift */; };
+		1585ADE3628698480D311F40 /* WebLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = 61A9CCC33DD4296DA6A11D37 /* WebLink.swift */; };
 		2036407093E8E07E69318D35 /* SyncEngineTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 61E8C401570D090946757F77 /* SyncEngineTests.swift */; };
 		22898D08FECD3F70878FE8B4 /* DMSans500.ttf in Resources */ = {isa = PBXBuildFile; fileRef = E6E9DA1602D35DDC63B1042E /* DMSans500.ttf */; };
 		251F98FB4D7655258F98F71D /* DevNotesOverlay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 45CAB67DB0F383366A109C3A /* DevNotesOverlay.swift */; };
@@ -24,13 +27,17 @@
 		3DB301936894E7958D4BD26A /* LocalClaude.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2652EAEB7BDD0A8E7E3CB1ED /* LocalClaude.swift */; };
 		3E4178F539ECE4EFE063C323 /* nest-ask.jpeg in Resources */ = {isa = PBXBuildFile; fileRef = 3F2DCFDDF3F8F735EC82ED81 /* nest-ask.jpeg */; };
 		3E5E40A83E8372310B4BCD79 /* nest-christmas.jpeg in Resources */ = {isa = PBXBuildFile; fileRef = 38CE53C92E40290D5031CF61 /* nest-christmas.jpeg */; };
+		41AC14032837F5B9FC65E240 /* LinkTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CACB25ABB543AC71EC0A1435 /* LinkTests.swift */; };
+		441D9A006CA61F97269FC693 /* NoteTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 341C006878F6A1409DCB01BA /* NoteTests.swift */; };
 		4625A52593E6962E8518835D /* ListsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6C4F5BC8F07C0B139DCCB142 /* ListsView.swift */; };
 		488FBEAF0BF7DD672EA1AB62 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 0ADA80FFA2E1E44D0F51ED20 /* Assets.xcassets */; };
+		501DFC0FF2FAB2246C0AFB2A /* ReplyFormat.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8AB91D8DDC515F1864F7DC0E /* ReplyFormat.swift */; };
 		5030D99A1CCCC1FA9DF5BB68 /* HistoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2D254DC214B22DCE499E9897 /* HistoryView.swift */; };
 		55C3D62CB35A75F4E6E24D3C /* ReviewFixTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C07ED476564735233D95E340 /* ReviewFixTests.swift */; };
 		57D6A09BA19AEA2CC3B15DB6 /* RowSync.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA1665D0121079CA849CB0AB /* RowSync.swift */; };
 		5A3F98C0D7C99858AF3F7BB4 /* APIKeyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7647B8F9B7CDDBC60413CD15 /* APIKeyTests.swift */; };
 		5AAEC7B619A068EA6D066F14 /* AskRunner.swift in Sources */ = {isa = PBXBuildFile; fileRef = E08F36A2FFCEBDA11845FD2D /* AskRunner.swift */; };
+		5F1C8D087E05F206CFD61A7E /* LineField.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9272B53AE01D04C2B6301982 /* LineField.swift */; };
 		6143830F701245226DDEC12D /* nest-celebrate.jpeg in Resources */ = {isa = PBXBuildFile; fileRef = 42C578514465C4A2CC63F4D2 /* nest-celebrate.jpeg */; };
 		61BECB6F7737A0E959479CD5 /* ChatView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 45CB1A5F828E6E068FFA2E9C /* ChatView.swift */; };
 		647CF1765FA006964B05382A /* LocalAssistant.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1D96379CA24DBA5545494E66 /* LocalAssistant.swift */; };
@@ -54,8 +61,11 @@
 		9EC6260119B2C3C540FF2BEC /* nest-suitcase.jpeg in Resources */ = {isa = PBXBuildFile; fileRef = 99C103D48C4C362D650AF469 /* nest-suitcase.jpeg */; };
 		9F39517B481E9F7C0A09A121 /* CalendarMonthView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A63CF0748141B52382BD417C /* CalendarMonthView.swift */; };
 		A149C63963EA1FCDCF8CF029 /* ChatGPTConnectionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0BAE9BD700F4F75AE6497EF /* ChatGPTConnectionView.swift */; };
+		A1E1A512529D6499487AE49C /* SpokenActions.swift in Sources */ = {isa = PBXBuildFile; fileRef = F283207C543B1F3F2EEFB5D3 /* SpokenActions.swift */; };
+		A5322F8C0913B915CA96F3E3 /* WebCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = A226DCA192CF0B8E44764BFE /* WebCard.swift */; };
 		A5CAFC353DF71705C146F9BE /* DevNotesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D8B415A58F699825780AD30E /* DevNotesTests.swift */; };
 		A66D3C7C5F922F77AB4476A0 /* CalendarFeed.swift in Sources */ = {isa = PBXBuildFile; fileRef = E11CA2E9F9044B755460D259 /* CalendarFeed.swift */; };
+		A9342EA95E1691FA9FB79960 /* Chats.swift in Sources */ = {isa = PBXBuildFile; fileRef = FC87E3DC02263182FD81112E /* Chats.swift */; };
 		AA8C5770B36CFBE70E916EAD /* ChatGPTAccount.swift in Sources */ = {isa = PBXBuildFile; fileRef = 564381618B0FE4AB807B9E21 /* ChatGPTAccount.swift */; };
 		AC451E6A9FBACB1C2C2ED1D0 /* OpenAIKeyView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 733AB836CEAD8805BF550F22 /* OpenAIKeyView.swift */; };
 		AC80952FA00A66F449DDEB53 /* DMSans600.ttf in Resources */ = {isa = PBXBuildFile; fileRef = AC99D2FFD70498808AE091AB /* DMSans600.ttf */; };
@@ -69,10 +79,14 @@
 		BBBD12877D0CC4154C428D24 /* ListPlanning.swift in Sources */ = {isa = PBXBuildFile; fileRef = 32AD098297A61CA7D53921B6 /* ListPlanning.swift */; };
 		BD157491C3B57B48F9760470 /* BoardTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8583F05FFC5EAF01D9DFEAFE /* BoardTests.swift */; };
 		C84B384167F0CB136287A054 /* nest-groceries.jpeg in Resources */ = {isa = PBXBuildFile; fileRef = 2D950A3869E05EFFC3F0F78F /* nest-groceries.jpeg */; };
+		CCF73F341B7200951674DD5B /* EventDraft.swift in Sources */ = {isa = PBXBuildFile; fileRef = E7D87CB24DDF312093DA1A4E /* EventDraft.swift */; };
 		CD15DB754641E8300381FC2A /* DMSans400.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 0667B4666E478DD056F43EFE /* DMSans400.ttf */; };
+		D15E0FDFB40AB61D39098EA6 /* Reminders.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2301A2FB453081862800BA25 /* Reminders.swift */; };
 		D42783ECBEFA3BC78E62DA55 /* DevNotesViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4C643A453AE414D8BBAF7EF2 /* DevNotesViews.swift */; };
 		D589372E8D3D41D4A5A06609 /* nest-gift.jpeg in Resources */ = {isa = PBXBuildFile; fileRef = 909C9516D0D585C1AF8D6ED0 /* nest-gift.jpeg */; };
 		D91B627EE660982D4EE26A3F /* CloudMerge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4CE87A41E03CB420C4CCE53E /* CloudMerge.swift */; };
+		DF5BD6E874880A9791502D0E /* PeekView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D186C71F1B00035092CF6191 /* PeekView.swift */; };
+		DF7F67318C4E89F2846714EA /* NoteBlocks.swift in Sources */ = {isa = PBXBuildFile; fileRef = DB8D8F0EF05EBED0F4B316AE /* NoteBlocks.swift */; };
 		E5FC334F7D1D5D0ABDEFE776 /* TaskViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8384F383CBD14D463A54AF06 /* TaskViews.swift */; };
 		E65E56F94D1616D51A4017E1 /* Settings.swift in Sources */ = {isa = PBXBuildFile; fileRef = A97CD18FC53B4AA444711A61 /* Settings.swift */; };
 		E824B74D4C539BF618EAB29E /* CloudMergeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B945B2C2D0A5F41D648717A /* CloudMergeTests.swift */; };
@@ -84,6 +98,7 @@
 		F706AF85B00CEACAFAAC5E0A /* Briefing.swift in Sources */ = {isa = PBXBuildFile; fileRef = 83AED93AD3D79CAC02400EDA /* Briefing.swift */; };
 		FC5E61FF9002DE4D77643A87 /* HouseholdEditors.swift in Sources */ = {isa = PBXBuildFile; fileRef = 46750EF34FB267E0A0299AE1 /* HouseholdEditors.swift */; };
 		FCAA142225459EE504463C2D /* nest-lapland.jpeg in Resources */ = {isa = PBXBuildFile; fileRef = 07102C1B1171877D944BF495 /* nest-lapland.jpeg */; };
+		FE5F41E57993974F663F45AB /* ReminderTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 88772A146D49F2A0CC4B3A46 /* ReminderTests.swift */; };
 		FEFD928B622B26FF037A2A5F /* dm-sans-LICENSE.txt in Resources */ = {isa = PBXBuildFile; fileRef = 3916B2C0CD2695ABEAACB564 /* dm-sans-LICENSE.txt */; };
 /* End PBXBuildFile section */
 
@@ -112,12 +127,15 @@
 		107934CB558EA64720394F76 /* HuusholdUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HuusholdUITests.swift; sourceTree = "<group>"; };
 		1D96379CA24DBA5545494E66 /* LocalAssistant.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalAssistant.swift; sourceTree = "<group>"; };
 		205E015AAE471547F4CC1459 /* ListDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ListDetailView.swift; sourceTree = "<group>"; };
+		2301A2FB453081862800BA25 /* Reminders.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Reminders.swift; sourceTree = "<group>"; };
+		25AB40FF3672E9FFB444F9D6 /* WebSearch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WebSearch.swift; sourceTree = "<group>"; };
 		2652EAEB7BDD0A8E7E3CB1ED /* LocalClaude.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalClaude.swift; sourceTree = "<group>"; };
 		29636F6A2C9A5894F8BEE5A0 /* BriefingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BriefingView.swift; sourceTree = "<group>"; };
 		2D254DC214B22DCE499E9897 /* HistoryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistoryView.swift; sourceTree = "<group>"; };
 		2D950A3869E05EFFC3F0F78F /* nest-groceries.jpeg */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; path = "nest-groceries.jpeg"; sourceTree = "<group>"; };
 		3236E727C0BE2E7134F09B71 /* CloudService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CloudService.swift; sourceTree = "<group>"; };
 		32AD098297A61CA7D53921B6 /* ListPlanning.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ListPlanning.swift; sourceTree = "<group>"; };
+		341C006878F6A1409DCB01BA /* NoteTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NoteTests.swift; sourceTree = "<group>"; };
 		36ABA4431BCAC85E00C4C62F /* HuusholdUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = HuusholdUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		38CE53C92E40290D5031CF61 /* nest-christmas.jpeg */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; path = "nest-christmas.jpeg"; sourceTree = "<group>"; };
 		3916B2C0CD2695ABEAACB564 /* dm-sans-LICENSE.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "dm-sans-LICENSE.txt"; sourceTree = "<group>"; };
@@ -139,6 +157,7 @@
 		54542FDBD51C2D3C96E40340 /* NestStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NestStore.swift; sourceTree = "<group>"; };
 		564381618B0FE4AB807B9E21 /* ChatGPTAccount.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatGPTAccount.swift; sourceTree = "<group>"; };
 		5F53D395A66ABC2A47446876 /* Huushold.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Huushold.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		61A9CCC33DD4296DA6A11D37 /* WebLink.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WebLink.swift; sourceTree = "<group>"; };
 		61E8C401570D090946757F77 /* SyncEngineTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SyncEngineTests.swift; sourceTree = "<group>"; };
 		63198C37102726A87AC249A7 /* nest-laundry.jpeg */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; path = "nest-laundry.jpeg"; sourceTree = "<group>"; };
 		6C4F5BC8F07C0B139DCCB142 /* ListsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ListsView.swift; sourceTree = "<group>"; };
@@ -152,15 +171,20 @@
 		83AED93AD3D79CAC02400EDA /* Briefing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Briefing.swift; sourceTree = "<group>"; };
 		8583F05FFC5EAF01D9DFEAFE /* BoardTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoardTests.swift; sourceTree = "<group>"; };
 		8613A473ECFCC253E93A57A5 /* TodayView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TodayView.swift; sourceTree = "<group>"; };
+		873E95B8BC5269B36533AC27 /* NoteTable.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NoteTable.swift; sourceTree = "<group>"; };
+		88772A146D49F2A0CC4B3A46 /* ReminderTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReminderTests.swift; sourceTree = "<group>"; };
+		8AB91D8DDC515F1864F7DC0E /* ReplyFormat.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReplyFormat.swift; sourceTree = "<group>"; };
 		8B05670D24C8F63827B330FB /* TasksView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TasksView.swift; sourceTree = "<group>"; };
 		8C5EB0C0F5CE0A9A61C47CC6 /* Examples.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Examples.swift; sourceTree = "<group>"; };
 		8FA48ECC47E8C75F9438554F /* PackingListsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PackingListsView.swift; sourceTree = "<group>"; };
 		909C9516D0D585C1AF8D6ED0 /* nest-gift.jpeg */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; path = "nest-gift.jpeg"; sourceTree = "<group>"; };
 		916E1C35C6CB47FA503FD7AB /* AgentClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentClient.swift; sourceTree = "<group>"; };
 		91C4F2F6BA63A457C8D6A255 /* Bricolage700.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = Bricolage700.ttf; sourceTree = "<group>"; };
+		9272B53AE01D04C2B6301982 /* LineField.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LineField.swift; sourceTree = "<group>"; };
 		979639A1833FACB6C19DC3C2 /* CollaborationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CollaborationTests.swift; sourceTree = "<group>"; };
 		99C103D48C4C362D650AF469 /* nest-suitcase.jpeg */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; path = "nest-suitcase.jpeg"; sourceTree = "<group>"; };
 		9C52B0D437EE38A35EE68A0E /* Agent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Agent.swift; sourceTree = "<group>"; };
+		A226DCA192CF0B8E44764BFE /* WebCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WebCard.swift; sourceTree = "<group>"; };
 		A4028FEE08CE51DF79F07D4A /* Shortcuts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shortcuts.swift; sourceTree = "<group>"; };
 		A56CA97A03A94736D6B0D9C3 /* ChatGPTClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatGPTClient.swift; sourceTree = "<group>"; };
 		A63CF0748141B52382BD417C /* CalendarMonthView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalendarMonthView.swift; sourceTree = "<group>"; };
@@ -175,17 +199,23 @@
 		B99BA77F9C9B152BBD06E72B /* bricolage-grotesque-LICENSE.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "bricolage-grotesque-LICENSE.txt"; sourceTree = "<group>"; };
 		C07ED476564735233D95E340 /* ReviewFixTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReviewFixTests.swift; sourceTree = "<group>"; };
 		CA036AC39128AD4AA11D675D /* ListEditors.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ListEditors.swift; sourceTree = "<group>"; };
+		CACB25ABB543AC71EC0A1435 /* LinkTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LinkTests.swift; sourceTree = "<group>"; };
 		CADA45D11B349A19EF213110 /* OpenAIIdentity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OpenAIIdentity.swift; sourceTree = "<group>"; };
 		D0BAE9BD700F4F75AE6497EF /* ChatGPTConnectionView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatGPTConnectionView.swift; sourceTree = "<group>"; };
+		D186C71F1B00035092CF6191 /* PeekView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PeekView.swift; sourceTree = "<group>"; };
 		D6823950742692D8561A7893 /* MemoryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MemoryView.swift; sourceTree = "<group>"; };
 		D8B415A58F699825780AD30E /* DevNotesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DevNotesTests.swift; sourceTree = "<group>"; };
 		D93340C08AB5592DCF8B6619 /* CloudShareView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CloudShareView.swift; sourceTree = "<group>"; };
+		DB8D8F0EF05EBED0F4B316AE /* NoteBlocks.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NoteBlocks.swift; sourceTree = "<group>"; };
 		DF0D979B7198E73385E9D73C /* OpenAIKey.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OpenAIKey.swift; sourceTree = "<group>"; };
 		E08F36A2FFCEBDA11845FD2D /* AskRunner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AskRunner.swift; sourceTree = "<group>"; };
 		E11CA2E9F9044B755460D259 /* CalendarFeed.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalendarFeed.swift; sourceTree = "<group>"; };
 		E6E9DA1602D35DDC63B1042E /* DMSans500.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = DMSans500.ttf; sourceTree = "<group>"; };
+		E7D87CB24DDF312093DA1A4E /* EventDraft.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EventDraft.swift; sourceTree = "<group>"; };
+		F283207C543B1F3F2EEFB5D3 /* SpokenActions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpokenActions.swift; sourceTree = "<group>"; };
 		F4AE8719B8C393D0E99A9ADF /* History.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = History.swift; sourceTree = "<group>"; };
 		FBC4AA8A3567C17487914314 /* AgentTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentTests.swift; sourceTree = "<group>"; };
+		FC87E3DC02263182FD81112E /* Chats.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Chats.swift; sourceTree = "<group>"; };
 		FEA6B77722C9AABA153A9F00 /* nest-home.jpeg */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; path = "nest-home.jpeg"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -226,6 +256,7 @@
 				32AD098297A61CA7D53921B6 /* ListPlanning.swift */,
 				6C4F5BC8F07C0B139DCCB142 /* ListsView.swift */,
 				D6823950742692D8561A7893 /* MemoryView.swift */,
+				DB8D8F0EF05EBED0F4B316AE /* NoteBlocks.swift */,
 				8FA48ECC47E8C75F9438554F /* PackingListsView.swift */,
 			);
 			path = Lists;
@@ -275,11 +306,15 @@
 			isa = PBXGroup;
 			children = (
 				E11CA2E9F9044B755460D259 /* CalendarFeed.swift */,
+				E7D87CB24DDF312093DA1A4E /* EventDraft.swift */,
 				8C5EB0C0F5CE0A9A61C47CC6 /* Examples.swift */,
 				F4AE8719B8C393D0E99A9ADF /* History.swift */,
 				441B14E5028B68EB5D8B08FE /* Models.swift */,
 				54542FDBD51C2D3C96E40340 /* NestStore.swift */,
+				873E95B8BC5269B36533AC27 /* NoteTable.swift */,
+				2301A2FB453081862800BA25 /* Reminders.swift */,
 				413BD37AEFEFDD2B3E34068F /* Storage.swift */,
+				61A9CCC33DD4296DA6A11D37 /* WebLink.swift */,
 			);
 			path = Core;
 			sourceTree = "<group>";
@@ -292,11 +327,15 @@
 				E08F36A2FFCEBDA11845FD2D /* AskRunner.swift */,
 				83AED93AD3D79CAC02400EDA /* Briefing.swift */,
 				A56CA97A03A94736D6B0D9C3 /* ChatGPTClient.swift */,
+				FC87E3DC02263182FD81112E /* Chats.swift */,
 				45CB1A5F828E6E068FFA2E9C /* ChatView.swift */,
 				1D96379CA24DBA5545494E66 /* LocalAssistant.swift */,
 				2652EAEB7BDD0A8E7E3CB1ED /* LocalClaude.swift */,
+				8AB91D8DDC515F1864F7DC0E /* ReplyFormat.swift */,
 				3A39E6FEF40042355AEC81EE /* Review.swift */,
+				F283207C543B1F3F2EEFB5D3 /* SpokenActions.swift */,
 				A715C387F72B2840D93DDCD3 /* VoiceInput.swift */,
+				25AB40FF3672E9FFB444F9D6 /* WebSearch.swift */,
 			);
 			path = Ask;
 			sourceTree = "<group>";
@@ -373,10 +412,13 @@
 				2D254DC214B22DCE499E9897 /* HistoryView.swift */,
 				46750EF34FB267E0A0299AE1 /* HouseholdEditors.swift */,
 				AE38D21A64C724E439FC30FB /* HouseholdViews.swift */,
+				9272B53AE01D04C2B6301982 /* LineField.swift */,
+				D186C71F1B00035092CF6191 /* PeekView.swift */,
 				7092AD7FB71F6E4818BB84DA /* Style.swift */,
 				8B05670D24C8F63827B330FB /* TasksView.swift */,
 				8384F383CBD14D463A54AF06 /* TaskViews.swift */,
 				8613A473ECFCC253E93A57A5 /* TodayView.swift */,
+				A226DCA192CF0B8E44764BFE /* WebCard.swift */,
 			);
 			path = UI;
 			sourceTree = "<group>";
@@ -392,6 +434,9 @@
 				979639A1833FACB6C19DC3C2 /* CollaborationTests.swift */,
 				D8B415A58F699825780AD30E /* DevNotesTests.swift */,
 				024020D673154CA146664071 /* IdentityTests.swift */,
+				CACB25ABB543AC71EC0A1435 /* LinkTests.swift */,
+				341C006878F6A1409DCB01BA /* NoteTests.swift */,
+				88772A146D49F2A0CC4B3A46 /* ReminderTests.swift */,
 				C07ED476564735233D95E340 /* ReviewFixTests.swift */,
 				61E8C401570D090946757F77 /* SyncEngineTests.swift */,
 			);
@@ -555,6 +600,9 @@
 				93160582ECEFBA1E4416AA49 /* CollaborationTests.swift in Sources */,
 				A5CAFC353DF71705C146F9BE /* DevNotesTests.swift in Sources */,
 				270E183847D205618C41F835 /* IdentityTests.swift in Sources */,
+				41AC14032837F5B9FC65E240 /* LinkTests.swift in Sources */,
+				441D9A006CA61F97269FC693 /* NoteTests.swift in Sources */,
+				FE5F41E57993974F663F45AB /* ReminderTests.swift in Sources */,
 				55C3D62CB35A75F4E6E24D3C /* ReviewFixTests.swift in Sources */,
 				2036407093E8E07E69318D35 /* SyncEngineTests.swift in Sources */,
 			);
@@ -576,17 +624,20 @@
 				BB16E43B80AD5E8671888F60 /* ChatGPTClient.swift in Sources */,
 				A149C63963EA1FCDCF8CF029 /* ChatGPTConnectionView.swift in Sources */,
 				61BECB6F7737A0E959479CD5 /* ChatView.swift in Sources */,
+				A9342EA95E1691FA9FB79960 /* Chats.swift in Sources */,
 				D91B627EE660982D4EE26A3F /* CloudMerge.swift in Sources */,
 				B328A0023AE3ABA26914EA83 /* CloudService.swift in Sources */,
 				8795FAE3EEC0BD361FDDEEB5 /* CloudShareView.swift in Sources */,
 				05FC9B5F3FA734DEF4D36016 /* DevNotes.swift in Sources */,
 				251F98FB4D7655258F98F71D /* DevNotesOverlay.swift in Sources */,
 				D42783ECBEFA3BC78E62DA55 /* DevNotesViews.swift in Sources */,
+				CCF73F341B7200951674DD5B /* EventDraft.swift in Sources */,
 				65C4D92D85843A709B613246 /* Examples.swift in Sources */,
 				F621D56BED6D671EE7FDDBE2 /* History.swift in Sources */,
 				5030D99A1CCCC1FA9DF5BB68 /* HistoryView.swift in Sources */,
 				FC5E61FF9002DE4D77643A87 /* HouseholdEditors.swift in Sources */,
 				F562AF49136CB41559E3000A /* HouseholdViews.swift in Sources */,
+				5F1C8D087E05F206CFD61A7E /* LineField.swift in Sources */,
 				AD99BBAD9736AD6A1EF3619E /* ListDetailView.swift in Sources */,
 				2B0AB9DD2FC66FA8244EC151 /* ListEditors.swift in Sources */,
 				BBBD12877D0CC4154C428D24 /* ListPlanning.swift in Sources */,
@@ -596,14 +647,20 @@
 				2975E521177B92828038555E /* MemoryView.swift in Sources */,
 				77985394DC8425DCBD4FFA18 /* Models.swift in Sources */,
 				64ADC70EB05E9859454B417C /* NestStore.swift in Sources */,
+				DF7F67318C4E89F2846714EA /* NoteBlocks.swift in Sources */,
+				0328D56BC7035AEEEBF74E03 /* NoteTable.swift in Sources */,
 				2C394391ADDE9FB8C30A0822 /* OpenAIIdentity.swift in Sources */,
 				83525C7977DFB82EE4F3C173 /* OpenAIKey.swift in Sources */,
 				AC451E6A9FBACB1C2C2ED1D0 /* OpenAIKeyView.swift in Sources */,
 				8158D63D0A018C8F2D89175E /* PackingListsView.swift in Sources */,
+				DF5BD6E874880A9791502D0E /* PeekView.swift in Sources */,
+				D15E0FDFB40AB61D39098EA6 /* Reminders.swift in Sources */,
+				501DFC0FF2FAB2246C0AFB2A /* ReplyFormat.swift in Sources */,
 				3222191EA831D7A0C5FC1C62 /* Review.swift in Sources */,
 				57D6A09BA19AEA2CC3B15DB6 /* RowSync.swift in Sources */,
 				E65E56F94D1616D51A4017E1 /* Settings.swift in Sources */,
 				673D5CC05F5A05AE1A7AB639 /* Shortcuts.swift in Sources */,
+				A1E1A512529D6499487AE49C /* SpokenActions.swift in Sources */,
 				9E71ADA0F66D257750114DA7 /* Storage.swift in Sources */,
 				8227CC29DB6CA5C0460F5590 /* Style.swift in Sources */,
 				03DB5DE30C2EE3BDB0CB646F /* HuusholdApp.swift in Sources */,
@@ -611,6 +668,9 @@
 				8AB68F8DAC6F43207B4ABEE8 /* TasksView.swift in Sources */,
 				01D4D78D4BB82BB06219ACE5 /* TodayView.swift in Sources */,
 				9B0168444D6F9802D2738331 /* VoiceInput.swift in Sources */,
+				A5322F8C0913B915CA96F3E3 /* WebCard.swift in Sources */,
+				1585ADE3628698480D311F40 /* WebLink.swift in Sources */,
+				1000EDEC63DEDAEA01918406 /* WebSearch.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

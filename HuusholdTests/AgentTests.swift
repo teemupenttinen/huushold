@@ -1,3 +1,4 @@
+import EventKit
 import UIKit
 import XCTest
 
@@ -229,5 +230,68 @@ final class AgentTests: XCTestCase {
         old["links"] = nil
         let decoded = try JSONDecoder().decode(AgentLog.self, from: JSONSerialization.data(withJSONObject: old))
         XCTAssertNil(decoded.link(at: 0))
+    }
+
+    // MARK: Calendar events
+
+    func testAWeeklyClassBecomesARepeatingEventAndUndoRemovesIt() throws {
+        let store = NestStore(ephemeral: true)
+        let original = store.board.tasks
+        let run = AgentRun(store: store, personal: false)
+        var drafts: [EventDraft] = []
+        run.addEvent = { drafts.append($0); return ("event-1", "Family") }
+        let result = run.perform(
+            "create_event",
+            arguments: #"{"title":"Muskari","start":"2027-01-01 17:00","end":"2027-01-01 17:45","location":"Tapiolan koulu","repeat":"weekly"}"#)
+        XCTAssertTrue(result.contains("to the calendar “Family”"), result)
+        let draft = try XCTUnwrap(drafts.first)
+        let event = EKEvent(eventStore: EKEventStore())
+        draft.fill(event)
+        XCTAssertEqual(event.title, "Muskari")
+        XCTAssertEqual(event.location, "Tapiolan koulu")
+        XCTAssertEqual(event.endDate.timeIntervalSince(event.startDate), 45 * 60)
+        XCTAssertEqual(Calendar.current.dateComponents([.year, .month, .day, .hour], from: event.startDate), DateComponents(year: 2027, month: 1, day: 1, hour: 17))
+        XCTAssertEqual(event.recurrenceRules?.first?.frequency, .weekly)
+        XCTAssertEqual(event.recurrenceRules?.first?.interval, 1)
+        XCTAssertNil(event.recurrenceRules?.first?.recurrenceEnd)
+
+        // Only the calendar changed, and the reply can still be undone.
+        let log = try XCTUnwrap(run.log())
+        XCTAssertEqual(log.events, ["event-1"])
+        XCTAssertTrue(run.lines[0].contains("every week"), run.lines[0])
+        XCTAssertEqual(try JSONDecoder().decode(AgentLog.self, from: JSONEncoder().encode(log)), log)
+        var line = ChatLine(author: "Huushold", text: "Done.", personal: false, assistant: true)
+        line.actions = log
+        store.board.messages.append(line)
+        var removed: [String] = []
+        store.removeEvent = { removed.append($0); return true }
+        store.undoActions(of: line.id)
+        store.undoActions(of: line.id)
+        XCTAssertEqual(removed, ["event-1"], "once")
+        XCTAssertNil(store.message)
+        XCTAssertEqual(store.board.tasks, original)
+    }
+
+    func testAnEventNeedsATimeAndAFailureIsNotReportedAsAChange() {
+        let run = AgentRun(store: NestStore(ephemeral: true), personal: false)
+        var saves = 0
+        run.addEvent = { _ in saves += 1; throw CalendarFeed.Problem(text: "No access.") }
+        XCTAssertTrue(run.perform("create_event", arguments: #"{"title":"Muskari","start":"2027-01-01","repeat":"weekly"}"#).contains("needs a time"))
+        XCTAssertTrue(run.perform("create_event", arguments: #"{"title":"X","start":"2027-01-01 17:00","end":"2027-01-01 16:00"}"#).hasPrefix("Error"))
+        XCTAssertTrue(run.perform("create_event", arguments: #"{"title":"X","start":"2027-01-01 17:00","repeat":"daily","repeat_until":"2026-12-01"}"#).hasPrefix("Error"))
+        XCTAssertEqual(saves, 0)
+        XCTAssertEqual(run.perform("create_event", arguments: #"{"title":"Holiday","start":"2027-02-15","end":"2027-02-19","all_day":true}"#), "Error: No access.")
+        XCTAssertEqual(saves, 1)
+        XCTAssertNil(run.log())
+    }
+
+    func testUndoSaysWhenTheEventIsNotOnThisPhone() {
+        let store = NestStore(ephemeral: true)
+        var line = ChatLine(author: "Huushold", text: "Done.", personal: false, assistant: true)
+        line.actions = AgentLog(lines: ["Added"], changes: [], events: ["elsewhere"])
+        store.board.messages.append(line)
+        store.removeEvent = { _ in false }
+        store.undoActions(of: line.id)
+        XCTAssertTrue(store.message?.contains("Calendar app") ?? false)
     }
 }

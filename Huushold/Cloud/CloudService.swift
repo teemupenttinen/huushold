@@ -514,7 +514,7 @@ final class CloudService: CKSyncEngineDelegate {
             } else {
                 let share = CKShare(recordZoneID: id)
                 share.publicPermission = .none
-                share[CKShare.SystemFieldKey.title] = "Huushold household"
+                share[CKShare.SystemFieldKey.title] = "Our household in Huushold"
                 result = try await db.save(share)
             }
             guard let share = result as? CKShare else { throw CloudIssue.invalidInvitation }
@@ -618,7 +618,7 @@ enum CloudIssue: LocalizedError {
         case .bindingUnavailable: "Huushold couldn’t verify the household on this iPhone. Sync is paused."
         case .busy: "Another iCloud update is in progress. Try again shortly."
         case .ownerOnly: "Only the household owner can invite someone."
-        case .invalidInvitation: "Open an invitation to edit a Huushold household."
+        case .invalidInvitation: "Open an invitation to edit a household in Huushold."
         case .unexpectedShare: "Your personal zone is shared. Sync is paused to protect private data."
         case .invalidRow: "Huushold couldn’t verify a record. Sync is paused."
         case .tooLarge: "Synced · An item is too large for iCloud and stays on this iPhone. Shorten it to sync it."

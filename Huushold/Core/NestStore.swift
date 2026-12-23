@@ -4,15 +4,15 @@ import UIKit
 
 enum Tab: String, CaseIterable {
     case today = "Today"
-    case tasks = "Tasks"
-    case lists = "Lists"
+    case lists = "Notes"
     case home = "Home"
+    case ask = "Ask"
     var symbol: String {
         switch self {
         case .today: "sun.max"
-        case .tasks: "checkmark.circle"
-        case .lists: "list.bullet"
+        case .lists: "note.text"
         case .home: "house"
+        case .ask: "bubble.left"
         }
     }
 }
@@ -20,7 +20,7 @@ enum Tab: String, CaseIterable {
 enum Route: Hashable {
     case list(UUID)
     case task(UUID)
-    case packing, memory, areas
+    case packing, memory, areas, tasks
     case event(DayEvent)
     case calendar
 }
@@ -29,6 +29,8 @@ struct ChatContext: Identifiable {
     var id = UUID()
     var list: UUID?
     var task: UUID?
+    /// A general chat of its own, beside the first one.
+    var topic: UUID?
     var prompt: String = ""
 }
 
@@ -40,6 +42,8 @@ final class NestStore: CloudReplica {
     var path: [Route] = []
     var chat: ChatContext?
     var showSettings = false
+    /// A note just started. It joins the board once something is written in it.
+    var newNote: NestList?
     var showCapture = false
     var showWeekly = false
     var finished: NestTask?
@@ -56,7 +60,9 @@ final class NestStore: CloudReplica {
     var focusArea: UUID?
     var focusMemory: UUID?
     private(set) var demo = false
-    private(set) var started = false
+    private(set) var started = false {
+        didSet { if started != oldValue { Reminders.shared.update(self) } }
+    }
     private(set) var syncing = false
     private(set) var syncEnabled = false
     private(set) var loadError: String?
@@ -67,13 +73,17 @@ final class NestStore: CloudReplica {
     var board = Board() {
         didSet {
             if !restoring && board != oldValue { save() }
+            // Also for changes from iCloud, so a task the partner adds or finishes counts.
+            if board.tasks != oldValue.tasks || board.household != oldValue.household { Reminders.shared.update(self) }
         }
     }
 
     @ObservationIgnored private var disk: LocalStore?
     @ObservationIgnored private var rows: [SyncRow] = []
     @ObservationIgnored private var restoring = false
-    private let ephemeral: Bool
+    /// Undo for calendar events. Replaced in tests.
+    @ObservationIgnored var removeEvent: (String) -> Bool = { CalendarFeed.shared.remove(eventID: $0) }
+    let ephemeral: Bool
 
     init(ephemeral: Bool = ProcessInfo.processInfo.arguments.contains("-uitest")) {
         self.ephemeral = ephemeral
@@ -100,6 +110,7 @@ final class NestStore: CloudReplica {
                 #if DEBUG
                     if ProcessInfo.processInfo.arguments.contains("-uitestClash") { simulateClash() }
                     if ProcessInfo.processInfo.arguments.contains("-uitestActions") { simulateActions() }
+                    if ProcessInfo.processInfo.arguments.contains("-uitestFinds") { simulateFinds() }
                 #endif
             }
         } catch {
@@ -212,12 +223,10 @@ final class NestStore: CloudReplica {
         chat = ChatContext(list: list, task: task, prompt: prompt)
     }
 
-    func askHere() {
-        switch path.last {
-        case .list(let id): ask(list: id)
-        case .task(let id): ask(task: id)
-        default: ask()
-        }
+    /// The Ask page in the tab bar. `ask` opens a chat about something over the page it's on.
+    func showAsk() {
+        path = []
+        tab = .ask
     }
 
     func complete(_ task: NestTask) {
@@ -252,15 +261,35 @@ final class NestStore: CloudReplica {
         }
     }
 
-    /// Go from a change in the chat to the item: close the sheet, then show it.
+    /// The calendar's own copy of an event a reply linked to has more, such as its notes and Edit.
+    func current(_ event: DayEvent) -> DayEvent {
+        CalendarFeed.shared.events(
+            from: event.start.addingTimeInterval(-1), to: event.end.addingTimeInterval(1), members: [me, partner],
+            sample: demo
+        ).first { $0.title == event.title && abs($0.start.timeIntervalSince(event.start)) < 60 } ?? event
+    }
+
+    /// Go from the briefing to the item: close the sheet, then show it.
     func open(_ link: AgentLog.Link) {
         guard exists(link) else { return }
+        show { self.showPage(link) }
+    }
+
+    private func show(_ page: @escaping @MainActor () -> Void) {
         chat = nil
         showCapture = false
         showBriefing = false
+        showSettings = false
+        showWeekly = false
+        finished = nil
         Task {
             // Let the sheet finish closing before showing another one.
             try? await Task.sleep(for: .milliseconds(450))
+            page()
+        }
+    }
+
+    private func showPage(_ link: AgentLog.Link) {
             switch link.kind {
             case .task: path = [.task(link.id)]
             case .list: path = [.list(link.id)]
@@ -276,7 +305,6 @@ final class NestStore: CloudReplica {
                 path = [.areas]
                 focusArea = link.id
             }
-        }
     }
 
     /// Undo everything one AI reply changed. Records edited again since are kept.
@@ -287,7 +315,10 @@ final class NestStore: CloudReplica {
         for change in log.changes.reversed() where !AgentLog.revert(change, in: &next) { kept += 1 }
         next.messages[id: messageID]?.actions?.undone = true
         board = next
-        if kept > 0 {
+        let left = (log.events ?? []).filter { !removeEvent($0) }.count
+        if left > 0 {
+            message = "\(left == 1 ? "A calendar event wasn’t" : "\(left) calendar events weren’t") found on this iPhone. If still there, delete it in the Calendar app on the phone that added it."
+        } else if kept > 0 {
             message = kept == 1
                 ? "One item was changed again since, so it was left as it is."
                 : "\(kept) items were changed again since, so they were left as they are."
@@ -352,6 +383,20 @@ final class NestStore: CloudReplica {
         }
     }
 
+    /// Sync, but give up waiting after a while. The sync itself goes on.
+    func refresh(within limit: Duration) async {
+        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+            var waiting = true
+            func finish() {
+                guard waiting else { return }
+                waiting = false
+                continuation.resume()
+            }
+            Task { await refresh(); finish() }
+            Task { try? await Task.sleep(for: limit); finish() }
+        }
+    }
+
     // MARK: CloudReplica
 
     func cloudPaused(_ reason: String) {
@@ -413,6 +458,24 @@ final class NestStore: CloudReplica {
             ChatLine(
                 author: "Huushold", text: "Done.", personal: false, assistant: true, via: "Via your OpenAI key",
                 actions: run.log()))
+    }
+
+    /// A task's chat with an answer from the web, for UI tests without a network.
+    private func simulateFinds() {
+        let task = NestTask(title: "Buy winter shoes", owner: me, notes: "Size 27")
+        board.tasks.insert(task, at: 0)
+        let question = ChatLine(author: me, text: "Find some, new or used", personal: false, taskID: task.id)
+        let pages = [
+            WebLink("https://www.prisma.fi/tuotteet/110880322", title: "Kuoma Lumi winter boots", price: "64,95 €", detail: "size 27 · new · Prisma", note: "Warm lining from size 27 up."),
+            WebLink("https://ninyes.fi/en/products/reima-vikkela", title: "Reima Vikkelä winter shoes, amber", price: "12,50 €", detail: "size 27 · used · price not checked"),
+            WebLink("https://www.tori.fi/recommerce/forsale/search?q=talvikengat+27", title: "Tori: talvikengät 27", detail: "Second-hand, current listings"),
+        ].compactMap { $0?.markdown }
+        board.messages.append(question)
+        board.messages.append(
+            ChatLine(
+                author: "Huushold", text: "I’d start with the used pair: it’s the cheapest.\n" + pages.joined(separator: "\n"),
+                personal: false, assistant: true, via: "Via your OpenAI key", created: question.created.addingTimeInterval(1),
+                taskID: task.id, replyTo: question.id))
     }
 
     private func simulateClash() {

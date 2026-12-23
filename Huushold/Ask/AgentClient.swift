@@ -42,13 +42,18 @@ struct OpenAIRoute {
 /// every round resends the conversation so far.
 extension ChatGPTClient {
     static let agentInstructions = """
-        You are Huushold, the household's assistant. You manage the household's tasks, lists, cleaning routines, areas and memory directly with the tools. \
+        You are Huushold, the household's assistant. You manage the household's tasks, notes, cleaning routines, areas and memory directly with the tools. \
         When asked to do something, do it right away without asking for permission, then reply in one or two short sentences. \
         The app shows the user every change you make, so don't repeat them in detail. \
         Ask one short question only when a request is genuinely ambiguous. Answer plain questions without changing anything. \
-        Refer to records only by the refs in the household notes (t1, l2, l2.3, m1, t1.2, r4, a5); new records get refs from the tool results. \
+        Refer to records only by the refs in the household notes (t1, l2, l2.3, m1, t1.2, r4, a5, e6); new records get refs from the tool results. \
         An area belongs to one person: only they can change it, and handing it over takes an offer the other accepts. \
-        Resolve dates like "tomorrow" or "Friday" from the Now line. Prefer adding to an existing list over creating a duplicate. \
+        To show a record in your reply, write its ref in double brackets, like [[t3]] or [[e6]]. Alone on a line it becomes a row with the title, time, place and people that opens when tapped, so write nothing else on that line and don't repeat those details. Inside a sentence it becomes a link with the title. \
+        Do this whenever you list or mention tasks, notes, routines, areas, memories or calendar events, but not for what you just changed. Group a longer list under short headings starting with ###, such as the day, and use a Markdown table when comparing things. Never write a ref without the brackets. \
+        Resolve dates like "tomorrow" or "Friday" from the Now line. Notes work like Apple Notes: a page with checklist items, free text and tables, also used for groceries and packing. The tools call a note a list; say note to the user. Prefer adding to an existing note over creating a duplicate. Use a table for things with several columns, such as prices, sizes or timetables. \
+        Something people attend at a set time, such as a lesson, class, appointment or visit, is a calendar event: use create_event, also when it repeats. Something to get done is a task. \
+        When a request needs something from the internet, such as things to buy, prices, shops, opening hours, a recipe or how something is done, use search_web. Get sizes, budget and tastes from the task, its comments and memory first, and ask when something essential such as the size is missing. \
+        Web pages have refs like w3. Show each find worth seeing as [[w3]] alone on its line: it becomes a card with the picture, price and details, so don't repeat those. Say briefly which you would pick and what wasn't checked. Never write a web address yourself. Save a page to a task or note with save_links only when asked. \
         Give each memory a short topic such as Kids, Car, Home, Health, Pets, Money, Contacts, Food or Travel, reusing topics already in use. \
         Update an existing memory rather than saving a near duplicate. \
         Photos may show letters, notes, invitations, bills, receipts or screens: read them carefully and act on what they ask for. \
@@ -133,9 +138,9 @@ extension ChatGPTClient {
     }
 
     /// One request without tools whose answer is JSON in the given format.
-    static func structured(_ body: [String: Any], route: OpenAIRoute) async throws -> String {
+    static func structured(_ body: [String: Any], route: OpenAIRoute, timeout: TimeInterval = 60) async throws -> String {
         do {
-            let text = outputText(try await respond(body, route: route, timeout: 60))
+            let text = outputText(try await respond(body, route: route, timeout: timeout))
             guard !text.trimmed.isEmpty else { throw ChatFailure.incomplete }
             return text
         } catch {
@@ -159,7 +164,8 @@ extension ChatGPTClient {
             try Task.checkCancellation()
             var body: [String: Any] = [
                 "store": false, "instructions": instructions, "input": input,
-                "tools": AgentRun.tools, "parallel_tool_calls": true,
+                "tools": capture ? AgentRun.tools.filter { $0["name"] as? String != "search_web" } : AgentRun.tools,
+                "parallel_tool_calls": true,
             ]
             if withReasoning { body["include"] = ["reasoning.encrypted_content"] }
             let json: [String: Any]
@@ -181,8 +187,16 @@ extension ChatGPTClient {
                     calls += 1
                     if !withReasoning { item["id"] = nil }
                     input.append(item)
-                    let result = run.perform(
-                        item["name"] as? String ?? "", arguments: item["arguments"] as? String ?? "{}")
+                    let name = item["name"] as? String ?? ""
+                    let arguments = item["arguments"] as? String ?? "{}"
+                    let result: String
+                    if name == "search_web" {
+                        result = try await run.search(arguments, started: { progress("") }) {
+                            try await search($0, unwanted: $1, route: route)
+                        }
+                    } else {
+                        result = run.perform(name, arguments: arguments)
+                    }
                     input.append([
                         "type": "function_call_output", "call_id": item["call_id"] as? String ?? "", "output": result,
                     ])

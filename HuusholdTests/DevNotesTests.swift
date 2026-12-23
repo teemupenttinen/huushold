@@ -56,6 +56,9 @@ final class DevNotesTests: XCTestCase {
         store.tab = .lists
         store.path = [.task(task.id)]
         store.chat = ChatContext(task: task.id)
-        XCTAssertEqual(store.whereAmI, "Lists › Task “\(task.title)” › Ask Huushold about task “\(task.title)”")
+        XCTAssertEqual(store.whereAmI, "Notes › Task “\(task.title)” › Ask Huushold about task “\(task.title)”")
+        store.chat = nil
+        store.showAsk()
+        XCTAssertEqual(store.whereAmI, "Ask", "the page in the tab bar, away from the task")
     }
 }

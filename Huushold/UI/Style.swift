@@ -6,6 +6,8 @@ extension Color {
     }
     // Paper · Dark (design.pen). Names are kept from the original palette so call sites read the same:
     // ink is the foreground and the fill of primary buttons, snow the page, mist and field the raised surfaces.
+    // violet is the one accent. It marks what is current or needs you (today, overdue, done, the open tab) and
+    // Huushold itself; ordinary actions such as Add and Edit are muted.
     static let ink = Color(rgb: 0xF5F2EB)
     static let paper = Color(rgb: 0x151514)
     static let violet = Color(rgb: 0xFFA17D)
@@ -14,6 +16,8 @@ extension Color {
     static let mist = Color(rgb: 0x1F1F1D)
     static let field = Color(rgb: 0x272725)
     static let muted = Color(rgb: 0xABA9A2)
+    /// The quietest text: hints next to something already muted.
+    static let faint = Color(rgb: 0x8C8A84)
     static let snow = Color(rgb: 0x151514)
     static let hairline = Color(rgb: 0x343431)
     static let ring = Color(rgb: 0x6E6D68)
@@ -30,6 +34,20 @@ extension Font {
     static func display(_ size: CGFloat) -> Font {
         .system(size: UIFontMetrics(forTextStyle: .title2).scaledValue(for: size), weight: .regular, design: .serif)
     }
+}
+
+extension Font {
+    /// The title of a screen.
+    static var page: Font { .display(38) }
+    /// The title of a sheet.
+    static var sheet: Font { .display(32) }
+    /// The title of a section. Serif names the content; what describes it or acts on it is small, muted sans.
+    static var heading: Font { .display(22) }
+}
+
+extension CGFloat {
+    /// The space above a section, clearly more than the space between its heading and its rows.
+    static let sectionGap: CGFloat = 36
 }
 
 /// Paper avatars: an initial on a tinted disc, warm for the first member and green for the second.
@@ -72,20 +90,38 @@ struct ProfileButton: View {
     }
 }
 
+/// Huushold's own action for a page: a sparkle right after its title.
+struct PageSparkle {
+    let label: String
+    let identifier: String
+    let action: () -> Void
+}
+
 /// A tab's title: a large serif word, an optional line under it, and trailing controls.
 struct PageHeader<Trailing: View>: View {
     var title: String
     var subtitle: String?
+    var sparkle: PageSparkle?
     @ViewBuilder var trailing: Trailing
-    init(_ title: String, subtitle: String? = nil, @ViewBuilder trailing: () -> Trailing) {
+    init(_ title: String, subtitle: String? = nil, sparkle: PageSparkle? = nil, @ViewBuilder trailing: () -> Trailing) {
         self.title = title
         self.subtitle = subtitle
+        self.sparkle = sparkle
         self.trailing = trailing()
     }
     var body: some View {
         HStack(alignment: .top) {
             VStack(alignment: .leading, spacing: 4) {
-                Text(title).font(.display(42)).tracking(-1).lineLimit(1).minimumScaleFactor(0.7)
+                HStack(spacing: 2) {
+                    Text(title).font(.page).tracking(-0.9).lineLimit(1).minimumScaleFactor(0.7)
+                    if let sparkle {
+                        Button(action: sparkle.action) {
+                            Image(systemName: "sparkles").font(.system(size: 21)).foregroundStyle(Color.violet)
+                                .frame(width: 44, height: 44).contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain).accessibilityLabel(sparkle.label).accessibilityIdentifier(sparkle.identifier)
+                    }
+                }
                 if let subtitle { Text(subtitle).font(.nest(14, .regular)).foregroundStyle(Color.muted) }
             }
             Spacer()
@@ -96,8 +132,19 @@ struct PageHeader<Trailing: View>: View {
 }
 
 extension PageHeader where Trailing == ProfileButton {
-    init(_ title: String, subtitle: String? = nil) {
-        self.init(title, subtitle: subtitle) { ProfileButton() }
+    init(_ title: String, subtitle: String? = nil, sparkle: PageSparkle? = nil) {
+        self.init(title, subtitle: subtitle, sparkle: sparkle) { ProfileButton() }
+    }
+}
+
+extension View {
+    /// A tab's scrolling content: hidden behind the clock, and faded out above the tab bar.
+    func tabEdges() -> some View {
+        overlay(alignment: .top) { Color.snow.ignoresSafeArea(edges: .top).frame(height: 0) }
+            .overlay(alignment: .bottom) {
+                LinearGradient(colors: [Color.snow.opacity(0), .snow], startPoint: .top, endPoint: .bottom)
+                    .frame(height: 24).allowsHitTesting(false)
+            }
     }
 }
 
@@ -161,7 +208,7 @@ struct SheetTop: View {
     var title: String
     var body: some View {
         HStack {
-            Text(title).font(.display(36)).tracking(-0.8)
+            Text(title).font(.sheet).tracking(-0.7).lineLimit(2).minimumScaleFactor(0.75)
             Spacer()
             Button {
                 dismiss()
@@ -173,7 +220,7 @@ struct SheetTop: View {
     }
 }
 
-/// A section title: plain sans, with an orange action on the right.
+/// A section title, the step between the page's title and its rows, with a quiet action on the right.
 struct NestHeading<Trailing: View>: View {
     let title: String
     @ViewBuilder var trailing: Trailing
@@ -182,16 +229,43 @@ struct NestHeading<Trailing: View>: View {
         self.trailing = trailing()
     }
     var body: some View {
-        HStack {
-            Text(title).font(.nest(18, .medium))
+        HStack(alignment: .firstTextBaseline) {
+            Text(title).font(.heading).tracking(-0.3).foregroundStyle(Color.ink).accessibilityAddTraits(.isHeader)
             Spacer()
-            trailing.font(.nest(15, .medium)).foregroundStyle(Color.violet).buttonStyle(.plain)
+            trailing.font(.nest(14, .medium)).foregroundStyle(Color.muted).buttonStyle(.plain)
         }
-        .frame(minHeight: 36)
+        .frame(minHeight: 40)
     }
 }
 
-/// The orange "+ Add …" row that ends a Paper list.
+/// A section title that opens the whole thing, with + on the right for a new one.
+struct LinkHeading: View {
+    let title: String
+    let route: Route
+    let identifier: String
+    let addLabel: String
+    var addIdentifier = ""
+    let add: () -> Void
+    var body: some View {
+        HStack {
+            NavigationLink(value: route) {
+                HStack(spacing: 7) {
+                    Text(title).font(.heading).tracking(-0.3).foregroundStyle(Color.ink)
+                    Image(systemName: "chevron.right").font(.system(size: 12, weight: .medium))
+                }.frame(minHeight: 44).contentShape(Rectangle())
+            }
+            .accessibilityLabel(title).accessibilityIdentifier(identifier)
+            Spacer()
+            Button(action: add) {
+                Image(systemName: "plus").font(.system(size: 16)).frame(width: 44, height: 44, alignment: .trailing)
+                    .contentShape(Rectangle())
+            }.accessibilityLabel(addLabel).accessibilityIdentifier(addIdentifier)
+        }
+        .foregroundStyle(Color.muted).buttonStyle(.plain)
+    }
+}
+
+/// The quiet "+ Add …" row that ends a Paper list.
 struct AddRow: View {
     let title: String
     let action: () -> Void
@@ -206,13 +280,13 @@ struct AddRow: View {
                 Text(title).font(.nest(16, .regular))
                 Spacer()
             }
-            .foregroundStyle(Color.violet).frame(minHeight: 52).contentShape(Rectangle())
+            .foregroundStyle(Color.muted).frame(minHeight: 52).contentShape(Rectangle())
         }.buttonStyle(.plain)
     }
 }
 
-/// An orange text link with a leading icon, as in "Plan my day" or "Draft an email with Huushold".
-struct AccentLink: View {
+/// A text link with a leading icon, as in "Open in Apple Calendar".
+struct ActionLink: View {
     let title: String
     let icon: String
     let action: () -> Void
@@ -223,17 +297,39 @@ struct AccentLink: View {
     }
     var body: some View {
         Button(action: action) {
-            Label(title, systemImage: icon).font(.nest(15, .medium)).foregroundStyle(Color.violet)
-                .frame(minHeight: 40).contentShape(Rectangle())
+            HStack(spacing: 14) {
+                Image(systemName: icon).font(.system(size: 16)).foregroundStyle(Color.muted).frame(width: 22)
+                Text(title).font(.nest(16, .regular)).foregroundStyle(Color.ink)
+            }
+            .frame(minHeight: 46).contentShape(Rectangle())
         }.buttonStyle(.plain)
     }
 }
 
-/// A one-point line between rows, inset to start under the row's text.
-struct Hairline: View {
-    var inset: CGFloat = 0
+/// A choice between a few views of the same thing, as plain words: the chosen one is bright.
+struct Segments<Value: Hashable>: View {
+    let options: [(value: Value, title: String)]
+    let selected: Value
+    var enabled: (Value) -> Bool = { _ in true }
+    let choose: (Value) -> Void
+
     var body: some View {
-        Rectangle().fill(Color.hairline).frame(height: 1).padding(.leading, inset)
+        HStack(spacing: 22) {
+            ForEach(options, id: \.value) { option in
+                let on = option.value == selected
+                Button {
+                    choose(option.value)
+                } label: {
+                    Text(option.title).font(.nest(16, .medium)).lineLimit(1)
+                        .foregroundStyle(on ? Color.ink : .faint)
+                        .animation(.snappy(duration: 0.25), value: on)
+                        .frame(minHeight: 44).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain).disabled(!enabled(option.value))
+                .accessibilityAddTraits(on ? .isSelected : [])
+            }
+            Spacer(minLength: 0)
+        }
     }
 }
 
@@ -262,13 +358,13 @@ struct RowText: View {
     var body: some View {
         HStack(spacing: 10) {
             VStack(alignment: .leading, spacing: 3) {
-                Text(title).font(.nest(16, .regular)).foregroundStyle(done ? Color.muted : .ink)
+                Text(title).font(.nest(17, .regular)).foregroundStyle(done ? Color.muted : .ink)
                 if !detail.isEmpty { Text(detail).font(.nest(13, .regular)).foregroundStyle(Color.muted) }
             }
             Spacer(minLength: 0)
             if let owner { NestAvatar(name: owner) }
         }
-        .frame(maxWidth: .infinity, minHeight: 58, alignment: .leading).contentShape(Rectangle())
+        .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading).contentShape(Rectangle())
     }
 }
 

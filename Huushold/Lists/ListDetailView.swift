@@ -19,12 +19,29 @@ struct ListDetailView: View {
     @FocusState private var typing: Bool
     /// Where a new item is being typed: at the end of the list or under a section.
     @State private var adding: AddSpot?
+    /// The new item's or section's row hasn't asked for the keyboard yet. The row can appear again while the keyboard
+    /// closes, and must not bring it back then.
+    @State private var opening = false
     @State private var addingSection = false
     @State private var sectionDraft = ""
     @FocusState private var naming: Bool
     @State private var renaming: String?
     @State private var newName = ""
     @State private var deleting: String?
+    @FocusState private var focus: NoteFocus?
+    @State private var chatting = false
+    /// Set when the note is shown on top of a chat.
+    @Environment(\.openPage) private var openPage
+    /// Free text being started. It joins the note with its first words.
+    @State private var newText: NewText?
+    /// The checklist entry whose title is being typed in place.
+    @State private var editing: UUID?
+
+    private struct NewText {
+        var item: ListItem
+        /// The entry it comes after, so it keeps its place when something else is added meanwhile.
+        var after: UUID?
+    }
 
     private enum AddSpot: Hashable {
         case end
@@ -51,7 +68,9 @@ struct ListDetailView: View {
         }
     }
 
-    private var list: NestList? { store.board.lists.first { $0.id == id } }
+    private var list: NestList? {
+        store.board.lists.first { $0.id == id } ?? (store.newNote?.id == id ? store.newNote : nil)
+    }
     private var linked: NestList? {
         guard let list, let peer = list.linkedID else { return nil }
         return store.board.lists.first { $0.id == peer && $0.id != list.id && $0.personal == list.personal }
@@ -66,7 +85,7 @@ struct ListDetailView: View {
                             if sorting.isEditing {
                                 Button("Done") { sorting = .inactive }
                             } else {
-                                Menu("List options", systemImage: "ellipsis") { options(list) }
+                                Menu("Note options", systemImage: "ellipsis") { options(list) }
                                     .tint(Color.ink)
                             }
                         }
@@ -78,9 +97,9 @@ struct ListDetailView: View {
                     .confirmationDialog(
                         "Delete \(list.title)?", isPresented: $confirmingDelete, titleVisibility: .visible
                     ) {
-                        Button("Delete list", role: .destructive) { deleteList(list) }
+                        Button("Delete note", role: .destructive) { deleteList(list) }
                     } message: {
-                        Text("This removes all its entries. Linked lists will stay.")
+                        Text("This removes everything in it. Linked notes will stay.")
                     }
                     .sheet(isPresented: $showHistory) {
                         NavigationStack {
@@ -116,33 +135,54 @@ struct ListDetailView: View {
                             }
                         }
                     } message: {
-                        Text("Kept items move to the top of the list.")
+                        Text("Kept items move to the top of the note.")
                     }
             } else {
-                ContentUnavailableView("List unavailable", systemImage: "list.bullet")
+                ContentUnavailableView("Note unavailable", systemImage: "note.text")
             }
         }
         .background(Color.snow).foregroundStyle(Color.ink)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)
+        .toolbar {
+            // It would cover the chat's own Send button.
+            if !chatting {
+            ToolbarItemGroup(placement: .keyboard) {
+                if let list, list.kind != .schedule, focus != nil {
+                    Button("Checklist", systemImage: "checklist") { startAdding(at: end(of: list)) }
+                    if list.items.count < 500 {
+                        Button("Table", systemImage: "tablecells") { addTable(list) }
+                    }
+                }
+                Spacer()
+                Button("Done") {
+                    focus = nil
+                    typing = false
+                    naming = false
+                }
+            }
+            }
+        }
+        .onChange(of: focus) { old, _ in
+            if let newText, old == .block(newText.item.id) { self.newText = nil }
+            if let editing, old == .block(editing) { self.editing = nil }
+        }
+        .onDisappear { if store.newNote?.id == id { store.newNote = nil } }
     }
 
     private func contents(_ list: NestList) -> some View {
         let moveChecked = list.checkedToBottom && list.kind != .schedule
-        let visible = list.items.filter { !moveChecked || !$0.checked }
+        let visible = list.items.filter { (!moveChecked || !$0.checked) && $0.id != newText?.item.id }
         let sections = list.headings(for: visible)
         return List {
             Group {
                 summary(list)
                 if visible.isEmpty {
                     if list.items.isEmpty {
-                        Text(
-                            list.kind == .schedule
-                                ? "Add a day and your first plan below."
-                                : "Add your first item, or paste a list from Notes."
-                        )
-                        .foregroundStyle(Color.muted).padding(.vertical, 16)
-                    } else {
+                        if list.kind == .schedule {
+                            Text("Add a day and your first plan below.").foregroundStyle(Color.muted).padding(.vertical, 16)
+                        }
+                    } else if list.checkedCount > 0 {
                         Label(list.kind == .packing ? "All packed!" : "All done!", systemImage: "checkmark.seal.fill")
                             .font(.display(21)).foregroundStyle(Color.violet).padding(.vertical)
                     }
@@ -150,31 +190,43 @@ struct ListDetailView: View {
                 ForEach(sections, id: \.self) { name in
                     section(name, rows: visible.filter { $0.section == name }, list: list)
                 }
+                if let newText {
+                    textBlock(newText.item, list: list, new: newText)
+                } else if list.items.isEmpty, list.kind == .checklist, adding == nil, !addingSection {
+                    // An empty note is a page to write on.
+                    Button { startText(list) } label: {
+                        Text("Start writing").font(.nest(17, .regular)).foregroundStyle(Color.faint)
+                            .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading).contentShape(Rectangle())
+                    }.buttonStyle(.plain)
+                }
+                if addingSection { newSection }
                 if adding == .end {
                     inlineEntry(list, at: .end)
                 } else {
-                    AddRow(list.kind == .schedule ? "Add a plan" : "Add an item") {
-                        if list.kind == .schedule {
-                            editor = .item(ListItem(title: ""))
-                        } else {
-                            // Like Reminders: with sections, the new item goes into the last one.
-                            startAdding(at: list.allHeadings.last.map { .section($0) } ?? .end)
+                    HStack(spacing: 0) {
+                        AddRow(list.kind == .schedule ? "Add a plan" : "Add an item") {
+                            if list.kind == .schedule {
+                                editor = .item(ListItem(title: ""))
+                            } else {
+                                // Like Reminders: with sections, the new item goes into the last one.
+                                startAdding(at: end(of: list))
+                            }
                         }
+                        .accessibilityIdentifier("list.add")
+                        if list.kind != .schedule && !addingSection { addTools(list) }
                     }
-                    .accessibilityIdentifier("list.add").listRowSeparator(.hidden)
-                }
-                if list.kind != .schedule {
-                    newSection(list)
                 }
                 if moveChecked && list.checkedCount > 0 {
                     completed(list)
                 }
                 suggestions(list)
+                // A note not yet saved has no chat of its own.
+                if store.board.lists[id: id] != nil {
+                    ChatView(context: ChatContext(list: id), style: .inline) { chatting = $0 }.padding(.top, 30).padding(.bottom, 24)
+                }
             }
             .listRowBackground(Color.clear)
-            .listRowSeparatorTint(Color.hairline)
-            .alignmentGuide(.listRowSeparatorLeading) { _ in 36 }
-            .alignmentGuide(.listRowSeparatorTrailing) { d in d.width }
+            .listRowSeparator(.hidden)
             .listRowInsets(EdgeInsets(top: 0, leading: 24, bottom: 0, trailing: 24))
         }
         .listStyle(.plain)
@@ -183,33 +235,50 @@ struct ListDetailView: View {
         .animation(.snappy, value: list.checkedCount)
         .environment(\.editMode, $sorting)
         .sensoryFeedback(.success, trigger: list.checkedCount) { old, new in
-            old < new && new == list.items.count
+            old < new && new == list.checks.count
         }
     }
 
     private func summary(_ list: NestList) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(list.title).font(.display(38)).tracking(-0.9).fixedSize(horizontal: false, vertical: true)
+        VStack(alignment: .leading, spacing: 6) {
+            CommitField(
+                "Title", text: list.title, id: .title, focus: $focus,
+                save: { value in
+                    guard !value.listTrimmed.isEmpty else { return }
+                    change { $0.title = value.listTrimmed }
+                },
+                onReturn: { if list.items.isEmpty, list.kind == .checklist { startText(list) } else { focus = nil } }
+            )
+            .font(.page).tracking(-0.9).accessibilityIdentifier("note.title")
+            .onAppear {
+                guard store.newNote?.id == id else { return }
+                // The field can take the keyboard once the page has slid in.
+                Task {
+                    try? await Task.sleep(for: .milliseconds(500))
+                    focus = .title
+                }
+            }
             HStack {
                 let suffix = list.kind == .packing ? "packed" : list.kind == .groceries ? "in the basket" : "done"
-                Text(
-                    [
-                        list.kind == .schedule || list.items.isEmpty
-                            ? "" : "\(list.checkedCount) of \(list.items.count) \(suffix)",
-                        list.personal ? "Only you" : "",
-                    ].filter { !$0.isEmpty }.joined(separator: " · ")
-                )
-                .font(.nest(14, .regular)).foregroundStyle(Color.muted)
-                Spacer()
+                let status = [
+                    list.kind == .schedule || list.checks.isEmpty
+                        ? "" : "\(list.checkedCount) of \(list.checks.count) \(suffix)",
+                    list.personal ? "Only you" : "",
+                ].filter { !$0.isEmpty }.joined(separator: " · ")
+                if !status.isEmpty {
+                    Text(status).font(.nest(14, .regular)).foregroundStyle(Color.muted)
+                    Spacer()
+                }
                 if let linked {
                     Button {
-                        store.path.append(.list(linked.id))
+                        go(.list(linked.id))
                     } label: {
-                        Label(
-                            linked.kind == .schedule ? "Schedule" : linked.title,
-                            systemImage: linked.kind == .schedule ? "calendar" : linked.kind.nestIcon
-                        )
-                        .font(.nest(15, .medium)).foregroundStyle(Color.violet).lineLimit(1)
+                        HStack(spacing: 7) {
+                            Image(systemName: linked.kind == .schedule ? "calendar" : linked.kind.nestIcon)
+                                .foregroundStyle(Color.muted)
+                            Text(linked.kind == .schedule ? "Schedule" : linked.title)
+                        }
+                        .font(.nest(14, .medium)).foregroundStyle(Color.ink).lineLimit(1)
                     }.buttonStyle(.plain)
                 }
             }
@@ -218,14 +287,14 @@ struct ListDetailView: View {
 
     @ViewBuilder private func section(_ name: String, rows: [ListItem], list: NestList) -> some View {
         if !name.isEmpty {
-            HStack {
-                Text(name).font(.nest(18, .medium))
+            HStack(spacing: 0) {
+                Text(name).font(.heading).tracking(-0.3).accessibilityAddTraits(.isHeader)
                 Spacer()
                 Button {
                     startAdding(at: .section(name))
                 } label: {
-                    Image(systemName: "plus").font(.system(size: 15)).foregroundStyle(Color.muted)
-                        .frame(width: 38, height: 40)
+                    Image(systemName: "plus").font(.system(size: 15)).foregroundStyle(Color.faint)
+                        .frame(width: 44, height: 44, alignment: .trailing).contentShape(Rectangle())
                 }.accessibilityLabel("Add to \(name)").buttonStyle(.plain)
                 if list.kind != .schedule {
                     Menu {
@@ -235,15 +304,15 @@ struct ListDetailView: View {
                         }
                         Button("Delete section", systemImage: "trash", role: .destructive) { deleting = name }
                     } label: {
-                        Image(systemName: "ellipsis").font(.system(size: 15)).foregroundStyle(Color.muted)
-                            .frame(width: 32, height: 40)
+                        Image(systemName: "ellipsis").font(.system(size: 15)).foregroundStyle(Color.faint)
+                            .frame(width: 44, height: 44, alignment: .trailing).contentShape(Rectangle())
                     }
                     .accessibilityLabel("\(name) options")
                 }
-            }.padding(.top, 18).listRowSeparator(.hidden)
+            }.padding(.top, 24).listRowSeparator(.hidden)
         }
         ForEach(rows) { item in
-            itemRow(item, list: list)
+            block(item, list: list)
         }.onMove { offsets, target in
             var moved = rows
             moved.move(fromOffsets: offsets, toOffset: target)
@@ -265,10 +334,13 @@ struct ListDetailView: View {
             })
         {
             VStack(alignment: .leading, spacing: 10) {
-                Label("From \(linked.title)", systemImage: "sparkles")
+                HStack(spacing: 7) {
+                    Image(systemName: "sparkles")
+                    Text("From \(linked.title)")
+                }
                     .font(.nest(15, .semibold)).foregroundStyle(Color.violet)
                 HStack {
-                    Text(ListPlanning.time(in: candidate.detail)).foregroundStyle(Color.violet)
+                    Text(ListPlanning.time(in: candidate.detail)).foregroundStyle(Color.muted)
                     Text(candidate.title)
                 }.font(.nest(16, .semibold))
                 HStack {
@@ -278,7 +350,7 @@ struct ListDetailView: View {
                             detail: ListPlanning.time(in: candidate.detail), linkedItemID: candidate.id)
                         change { $0.items.append(copy) }
                     }.buttonStyle(.borderedProminent).tint(.ink).foregroundStyle(Color.paper)
-                    Button("Skip") { skipped.insert(candidate.id) }.buttonStyle(.bordered)
+                    Button("Skip") { skipped.insert(candidate.id) }.buttonStyle(.bordered).tint(.ink)
                 }.buttonBorderShape(.capsule).font(.nest(14, .semibold))
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -304,26 +376,60 @@ struct ListDetailView: View {
                     Tick(item.checked).frame(width: 22, height: 44)
                 }.accessibilityLabel(item.checked ? "Uncheck \(item.title)" : "Check \(item.title)")
             }
+            if editing == item.id {
+                CommitField(
+                    "Item", text: item.title, id: .block(item.id), focus: $focus,
+                    save: { value in
+                        guard !value.listTrimmed.isEmpty else { return }
+                        change { $0.items[id: item.id]?.title = value.listTrimmed }
+                    },
+                    onReturn: { focus = nil },
+                    // An entry left without text is a deleted line, as in Apple Notes.
+                    onEnd: { value in
+                        if value.listTrimmed.isEmpty, self.list?.items[id: item.id] != nil { remove(item) }
+                    }
+                )
+                .font(.nest(17, .regular)).frame(maxWidth: .infinity, minHeight: 50, alignment: .leading)
+                // Not in `onAppear`: a row put back by Undo isn't ready for the keyboard yet.
+                .task { focus = .block(item.id) }
+                Button("Details", systemImage: "info.circle") {
+                    focus = nil
+                    editor = .item(self.list?.items[id: item.id] ?? item)
+                }.labelStyle(.iconOnly).font(.system(size: 20)).foregroundStyle(Color.violet)
+            } else {
             Button {
-                var current = item
-                if let original { current.title = original.title }
-                editor = .item(current)
+                if scheduled || original != nil {
+                    var current = item
+                    if let original { current.title = original.title }
+                    editor = .item(current)
+                } else {
+                    editing = item.id
+                }
             } label: {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(original?.title ?? item.title)
-                        .font(.nest(16, .regular))
-                        .foregroundStyle(item.checked ? Color.muted : Color.ink)
-                    if !scheduled && !item.detail.isEmpty {
-                        Text(item.detail).font(.nest(13)).foregroundStyle(Color.muted)
+                // A short detail such as an amount goes to the right edge, where a column of them is easy to scan.
+                let amount = !scheduled && item.detail.count <= 12
+                HStack(alignment: .firstTextBaseline, spacing: 12) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(original?.title ?? item.title)
+                            .font(.nest(17, .regular))
+                            .foregroundStyle(item.checked ? Color.muted : Color.ink)
+                        if !scheduled && !amount && !item.detail.isEmpty {
+                            Text(item.detail).font(.nest(13)).foregroundStyle(Color.muted)
+                        }
+                        if !item.source.isEmpty {
+                            Text(
+                                item.source == "Household memory" || store.board.lists.contains { $0.title == item.source }
+                                    ? "From \(item.source)" : item.source
+                            )
+                            .font(.nest(13)).foregroundStyle(Color.muted)
+                        }
                     }
-                    if !item.source.isEmpty {
-                        Text(
-                            item.source == "Household memory" || store.board.lists.contains { $0.title == item.source }
-                                ? "From \(item.source)" : item.source
-                        )
-                        .font(.nest(13)).foregroundStyle(Color.muted)
+                    Spacer(minLength: 0)
+                    if amount && !item.detail.isEmpty {
+                        Text(item.detail).font(.nest(14, .regular)).foregroundStyle(Color.muted).lineLimit(1).layoutPriority(1)
                     }
-                }.frame(maxWidth: .infinity, minHeight: scheduled ? 40 : 54, alignment: .leading).contentShape(Rectangle())
+                }.frame(maxWidth: .infinity, minHeight: scheduled ? 42 : 48, alignment: .leading).contentShape(Rectangle())
+            }
             }
             if original != nil || !item.source.isEmpty {
                 Image(systemName: original != nil ? "link" : "sparkles")
@@ -331,7 +437,6 @@ struct ListDetailView: View {
             }
         }
         .buttonStyle(.plain)
-        .listRowSeparator(scheduled ? .hidden : .visible, edges: .bottom)
         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
             Button("Delete", systemImage: "trash", role: .destructive) { remove(item) }
             Button("Edit", systemImage: "pencil") { editor = .item(item) }.tint(.violet)
@@ -354,9 +459,14 @@ struct ListDetailView: View {
         Button {
             withAnimation { expanded.toggle() }
         } label: {
-            let name = list.kind == .packing ? "Packed" : list.kind == .groceries ? "In the basket" : "Completed"
-            Label("\(name)  \(list.checkedCount)", systemImage: expanded ? "chevron.down" : "chevron.right")
-                .font(.nest(15, .regular)).foregroundStyle(Color.muted).padding(.vertical, 14)
+            let name = list.kind == .packing ? "packed" : list.kind == .groceries ? "in the basket" : "completed"
+            HStack(spacing: 14) {
+                Image(systemName: "chevron.right").font(.system(size: 12, weight: .medium))
+                    .rotationEffect(.degrees(expanded ? 90 : 0)).frame(width: 22)
+                Text("\(list.checkedCount) \(name)").font(.nest(15, .regular))
+                Spacer()
+            }
+            .foregroundStyle(Color.faint).frame(minHeight: 44).contentShape(Rectangle())
         }.listRowSeparator(.hidden)
         if expanded {
             ForEach(list.items.filter(\.checked)) { item in itemRow(item, list: list) }
@@ -365,13 +475,7 @@ struct ListDetailView: View {
 
     @ViewBuilder private func suggestions(_ list: NestList) -> some View {
         if list.isChristmas || list.kind == .template {
-            Button(list.isChristmas ? "Plan next Christmas" : "Use template", systemImage: "sparkles") {
-                editor = .copy
-            }.font(.nest(15, .medium)).foregroundStyle(Color.violet).padding(.vertical, 8).listRowSeparator(.hidden)
-        } else if linked == nil && list.kind == .checklist {
-            Button("Link a schedule", systemImage: "calendar.badge.plus") { editor = .link }
-                .font(.nest(15, .medium)).foregroundStyle(Color.violet).padding(.vertical, 8)
-                .listRowSeparator(.hidden)
+            ActionLink(list.isChristmas ? "Plan next Christmas" : "Use template", icon: "sparkles") { editor = .copy }
         }
         if list.kind == .packing && store.board.useSuggestions,
             let suggestion = ListPlanning.repeatedItem(
@@ -379,7 +483,7 @@ struct ListDetailView: View {
                 excluded: Set(dismissedHints.split(separator: ",").map(String.init)))
         {
             Button {
-                store.path.append(.memory)
+                go(.memory)
             } label: {
                 HStack(alignment: .top, spacing: 10) {
                     Image(systemName: "sparkles").foregroundStyle(Color.violet)
@@ -393,13 +497,28 @@ struct ListDetailView: View {
     }
 
     @ViewBuilder private func options(_ list: NestList) -> some View {
-        Button("Ask Huushold", systemImage: "sparkles") { store.ask(list: id) }
+        if openPage == nil { Button("Ask Huushold", systemImage: "sparkles") { store.ask(list: id) } }
         if !list.personal {
             Button("Household settings", systemImage: "person.badge.plus") { store.showSettings = true }
         }
         Button("Rename", systemImage: "pencil") { editor = .rename }
-        Button(list.pinned ? "Unpin" : "Pin list", systemImage: "pin") { change { $0.pinned.toggle() } }
-        Button("Paste from Notes", systemImage: "doc.on.clipboard") { editor = .paste }
+        if list.linkedID == nil {
+            Picker("Type", systemImage: list.kindIcon, selection: Binding(get: { list.kind }, set: { kind in change { $0.kind = kind } })) {
+                ForEach(ListKind.allCases, id: \.self) { Label($0.nestName, systemImage: $0.nestIcon).tag($0) }
+            }.pickerStyle(.menu)
+            Toggle(
+                "Only me", systemImage: "lock",
+                isOn: Binding(
+                    get: { list.personal },
+                    set: { on in
+                        change {
+                            $0.personal = on
+                            $0.useForSuggestions = !on
+                        }
+                    }))
+        }
+        Button(list.pinned ? "Unpin" : "Pin note", systemImage: "pin") { change { $0.pinned.toggle() } }
+        Button("Paste from Apple Notes", systemImage: "doc.on.clipboard") { editor = .paste }
         Button("Reorder", systemImage: "line.3.horizontal") { sorting = .active }
         if list.kind != .schedule {
             Button(
@@ -430,7 +549,7 @@ struct ListDetailView: View {
         }
         Button("History", systemImage: "clock.arrow.circlepath") { showHistory = true }
         Divider()
-        Button("Delete list", systemImage: "trash", role: .destructive) { confirmingDelete = true }
+        Button("Delete note", systemImage: "trash", role: .destructive) { confirmingDelete = true }
     }
 
     /// Undo for the last change made on this screen.
@@ -459,7 +578,7 @@ struct ListDetailView: View {
                 Tick(false).accessibilityHidden(true)
             }
             TextField(list.kind == .schedule ? "New plan" : "New item", text: $draft, axis: .vertical)
-                .lineLimit(1...4).font(.nest(16, .regular)).focused($typing)
+                .lineLimit(1...4).font(.nest(17, .regular)).focused($typing)
                 .accessibilityIdentifier("quick.item")
                 .onChange(of: draft) { _, value in
                     if value.contains(where: \.isNewline) { commit(list, at: spot) }
@@ -476,7 +595,11 @@ struct ListDetailView: View {
         }
         .buttonStyle(.plain)
         .frame(minHeight: 54)
-        .onAppear { typing = true }
+        .onAppear {
+            guard opening else { return }
+            opening = false
+            typing = true
+        }
         .onChange(of: typing) { _, now in
             guard !now else { return }
             Task {
@@ -488,16 +611,18 @@ struct ListDetailView: View {
         }
     }
 
-    /// "+ Add a section", which becomes a heading to name in place. Return makes
-    /// the section and starts its first item.
-    @ViewBuilder private func newSection(_ list: NestList) -> some View {
-        if addingSection {
+    /// A new heading, named in place. Return makes the section and starts its first item.
+    private var newSection: some View {
             TextField("Section name, e.g. \(store.me)", text: $sectionDraft)
-                .font(.nest(18, .medium)).focused($naming).submitLabel(.done)
+                .font(.heading).tracking(-0.3).focused($naming).submitLabel(.done)
                 .onSubmit { createSection() }
                 .accessibilityIdentifier("section.name")
-                .frame(minHeight: 44).padding(.top, 10).listRowSeparator(.hidden)
-                .onAppear { naming = true }
+                .frame(minHeight: 44).padding(.top, 24).listRowSeparator(.hidden)
+                .onAppear {
+                    guard opening else { return }
+                    opening = false
+                    naming = true
+                }
                 .onChange(of: naming) { _, now in
                     guard !now else { return }
                     Task {
@@ -505,21 +630,103 @@ struct ListDetailView: View {
                         if !naming, addingSection { createSection() }
                     }
                 }
-        } else {
-            Button {
+    }
+
+    /// What else a note can hold, beside "Add an item".
+    private func addTools(_ list: NestList) -> some View {
+        HStack(spacing: 0) {
+            Button("Text", systemImage: "text.alignleft") { startText(list) }.accessibilityIdentifier("text.add")
+            Button("Table", systemImage: "tablecells") { addTable(list) }.accessibilityIdentifier("table.add")
+            Button("Section", systemImage: "textformat.size") {
                 commitPending()
                 sectionDraft = ""
+                opening = true
                 addingSection = true
-            } label: {
-                HStack(spacing: 14) {
-                    Image(systemName: "rectangle.stack.badge.plus").font(.system(size: 16)).frame(width: 22)
-                    Text("Add a section").font(.nest(16, .regular))
-                    Spacer()
+            }.accessibilityIdentifier("section.add")
+        }
+        .buttonStyle(NoteTool()).padding(.trailing, -11)
+    }
+
+    @ViewBuilder private func block(_ item: ListItem, list: NestList) -> some View {
+        if let table = item.table {
+            TableBlock(
+                itemID: item.id, table: table, focus: $focus,
+                update: { edit in
+                    change { if $0.items[id: item.id]?.table != nil { edit(&$0.items[id: item.id]!.table!) } }
+                },
+                delete: { remove(item) })
+        } else if item.style == .text {
+            textBlock(item, list: list)
+        } else if let link = item.link {
+            WebCard(link: link) {
+                Menu {
+                    LinkMenuItems(link: link)
+                    Button("Delete", systemImage: "trash", role: .destructive) { remove(item) }
+                } label: { CardIcon("ellipsis") }.accessibilityLabel("Options for \(link.title)")
+            }.padding(.vertical, 5)
+        } else {
+            itemRow(item, list: list)
+        }
+    }
+
+    /// A paragraph or more of free text, typed on the page.
+    /// `new` marks text that isn't in the note yet: its first words add it.
+    private func textBlock(_ item: ListItem, list: NestList, new: NewText? = nil) -> some View {
+        CommitField(
+            "Write something", text: list.items[id: item.id]?.title ?? "", id: .block(item.id), focus: $focus,
+            save: { value in
+                change {
+                    if $0.items[id: item.id] != nil {
+                        $0.items[id: item.id]?.title = value
+                    } else if let new, !value.listTrimmed.isEmpty {
+                        // Not `newText`: by the time a field that lost focus saves, that may be cleared.
+                        var added = item
+                        added.title = value
+                        let place = $0.items.firstIndex { $0.id == new.after }
+                        $0.items.insert(added, at: place.map { $0 + 1 } ?? (new.after == nil ? 0 : $0.items.count))
+                    }
                 }
-                .foregroundStyle(Color.violet).frame(minHeight: 44).contentShape(Rectangle())
+            },
+            onEnd: { value in
+                if value.listTrimmed.isEmpty, self.list?.items[id: item.id] != nil { remove(item) }
             }
-            .buttonStyle(.plain).listRowSeparator(.hidden)
-            .accessibilityIdentifier("section.add")
+        )
+        .font(.nest(17, .regular)).lineSpacing(3).padding(.vertical, 8)
+        .accessibilityIdentifier("note.body")
+        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+            Button("Delete", systemImage: "trash", role: .destructive) { remove(item) }
+            Button("Checklist", systemImage: "checklist") { makeChecklist(item) }.tint(.violet)
+        }
+    }
+
+    /// New things go at the end, which is inside the last section if there are any.
+    private func end(of list: NestList) -> AddSpot { list.allHeadings.last.map { .section($0) } ?? .end }
+
+    private func startText(_ list: NestList) {
+        commitPending()
+        let item = ListItem.text("", section: end(of: list).section)
+        newText = NewText(item: item, after: list.items.last?.id)
+        Task { focus = .block(item.id) }
+    }
+
+    private func addTable(_ list: NestList) {
+        commitPending()
+        let table = NestTable()
+        let item = ListItem.table(table, section: end(of: list).section)
+        change { $0.items.append(item) }
+        Task {
+            try? await Task.sleep(for: .milliseconds(100))
+            focus = .cell(item.id, row: table.rows[0].id, column: table.columns[0].id)
+        }
+    }
+
+    /// Each line of the text becomes a checklist entry in its place.
+    private func makeChecklist(_ item: ListItem) {
+        focus = nil
+        change { list in
+            guard let index = list.items.firstIndex(where: { $0.id == item.id }) else { return }
+            let entries = ListPlanning.parse(list.items[index].title, kind: .checklist, section: item.section)
+            list.items.replaceSubrange(index...index, with: entries)
         }
     }
 
@@ -567,8 +774,10 @@ struct ListDetailView: View {
 
     private func startAdding(at spot: AddSpot) {
         if adding != nil, !draft.listTrimmed.isEmpty, let list { commit(list, at: adding ?? spot) }
+        focus = nil
         draft = ""
         adding = spot
+        opening = true
         typing = true
     }
 
@@ -584,10 +793,20 @@ struct ListDetailView: View {
     }
 
     private func change(_ update: (inout NestList) -> Void) {
-        guard let index = store.board.lists.firstIndex(where: { $0.id == id }) else { return }
+        guard let index = store.board.lists.firstIndex(where: { $0.id == id }) else {
+            guard var note = store.newNote, note.id == id else { return }
+            update(&note)
+            guard note != store.newNote else { return }
+            if note.title.listTrimmed.isEmpty { note.title = "New note" }
+            store.board.lists.insert(note, at: 0)
+            store.newNote = nil
+            return
+        }
         var next = store.board.lists[index]
-        previous = next
+        let before = next
         update(&next)
+        guard next != store.board.lists[index] else { return }
+        previous = before
         expected = next
         store.board.lists[index] = next
     }
@@ -622,10 +841,14 @@ struct ListDetailView: View {
         dismiss()
     }
 
+    private func go(_ route: Route) {
+        if let openPage { openPage(route) } else { store.path.append(route) }
+    }
+
     private func openNewList() {
         guard let key = openAfterSheet else { return }
         openAfterSheet = nil
-        store.path.append(.list(key))
+        go(.list(key))
     }
 
     @ViewBuilder private func sheetContent(_ sheet: ListSheet, list: NestList) -> some View {
@@ -659,5 +882,13 @@ struct ListDetailView: View {
                 }
             }
         }
+    }
+}
+
+/// One of the quiet icons beside "Add an item".
+private struct NoteTool: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.labelStyle(.iconOnly).font(.system(size: 17)).foregroundStyle(Color.muted)
+            .frame(width: 44, height: 44).contentShape(Rectangle()).opacity(configuration.isPressed ? 0.5 : 1)
     }
 }

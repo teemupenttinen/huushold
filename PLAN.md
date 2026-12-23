@@ -1,6 +1,6 @@
 # Meta Work Assistant — Product & Technical Plan
 
-Working name: **Huushold** (placeholder)
+Name: **Huushold**
 
 ## 1. Problem
 
@@ -325,7 +325,7 @@ The split: **simple rules decide *when*** to compose something, and **the model 
 ## 5.8 Embedded AI chat
 
 **Where it lives**
-- **Ask button, everywhere:** a floating button (and the Action button / Siri, "Ask Huushold") opens a chat sheet over whatever screen you're on. The chat knows where it was opened from: on a task it talks about that task, in a list about that list.
+- **Ask, a page in the tab bar** (also from the Action button / Siri, "Ask Huushold"): the general chat and every other chat. Tasks and lists have their own chat on their page, and a list's menu, the briefing and calendar events open a chat sheet over the screen you're on.
 - **Household thread (shared):** one ongoing chat that *both partners and the AI* are in, like a group chat with a helpful third member. "@Huushold, what do we still need for the trip?" Either partner can pick up a conversation the other started. This is the shared "duet" experience inside the app.
 - **Personal chats (private):** for things only you should see, for example planning your partner's surprise. Stored in your Personal zone.
 

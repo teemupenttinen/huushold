@@ -15,7 +15,7 @@ struct HomeView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 26) {
+            VStack(alignment: .leading, spacing: .sectionGap) {
                 PageHeader("Home")
                 VStack(spacing: 0) {
                     NestHeading(allRoutines ? "All routines" : "Routines") {
@@ -26,11 +26,9 @@ struct HomeView: View {
                     if due.isEmpty && !allRoutines && !routines.isEmpty {
                         Text("Nothing needs doing today.").font(.nest(15, .regular)).foregroundStyle(Color.muted)
                             .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
-                        Hairline()
                     } else {
                         ForEach(allRoutines ? routines : due) { routine in
                             routineRow(routine)
-                            Hairline(inset: 36)
                         }
                     }
                     AddRow(routines.isEmpty ? "Add your first routine" : "Add a routine") {
@@ -66,10 +64,8 @@ struct HomeView: View {
                     }
                 }
                 VStack(spacing: 0) {
-                    Hairline()
                     LinkRow("Weekly check-in", icon: "calendar") { store.showWeekly = true }
                     if !active.isEmpty {
-                        Hairline(inset: 36)
                         LinkRow("Plan a 30-minute reset", icon: "sparkles") { planning = true }
                     }
                 }
@@ -110,13 +106,12 @@ struct HomeView: View {
             withAnimation { expandedRoom = expanded ? nil : name }
         } label: {
             HStack(spacing: 14) {
-                Image(systemName: icon(for: name)).font(.system(size: 17, weight: .regular)).frame(width: 22)
-                Text(name).font(.nest(16, .regular)).frame(maxWidth: .infinity, alignment: .leading)
+                Image(systemName: icon(for: name)).font(.system(size: 17, weight: .regular))
+                    .foregroundStyle(Color.muted).frame(width: 22)
+                Text(name).font(.nest(17, .regular)).frame(maxWidth: .infinity, alignment: .leading)
                 Text(included.isEmpty ? "Paused" : "\(score)% fresh").font(.nest(14, .regular))
                     .monospacedDigit().foregroundStyle(Color.muted)
-                Image(systemName: expanded ? "chevron.down" : "chevron.right").font(.system(size: 12))
-                    .foregroundStyle(Color.muted)
-            }.frame(minHeight: 54).contentShape(Rectangle())
+            }.frame(minHeight: 52).contentShape(Rectangle())
         }.buttonStyle(.plain)
         if expanded {
             VStack(spacing: 0) {
@@ -144,7 +139,7 @@ struct HomeView: View {
     }
 }
 
-/// A full-width row that opens something: an orange icon, a title and a chevron.
+/// A full-width row that opens something: an icon and a title.
 struct LinkRow: View {
     let title: String
     let icon: String
@@ -157,11 +152,10 @@ struct LinkRow: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 14) {
-                Image(systemName: icon).font(.system(size: 17)).foregroundStyle(Color.violet).frame(width: 22)
-                Text(title).font(.nest(16, .medium)).foregroundStyle(Color.ink)
+                Image(systemName: icon).font(.system(size: 17)).foregroundStyle(Color.muted).frame(width: 22)
+                Text(title).font(.nest(17, .regular)).foregroundStyle(Color.ink)
                 Spacer()
-                Image(systemName: "chevron.right").font(.system(size: 13, weight: .medium)).foregroundStyle(Color.muted)
-            }.frame(minHeight: 60).contentShape(Rectangle())
+            }.frame(minHeight: 52).contentShape(Rectangle())
         }.buttonStyle(.plain)
     }
 }
@@ -173,8 +167,8 @@ struct AreasView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 26) {
-                Text("Areas").font(.display(38)).tracking(-0.9).padding(.top, 4)
+            VStack(alignment: .leading, spacing: .sectionGap) {
+                Text("Areas").font(.page).tracking(-0.9).padding(.top, 4)
                 ForEach(incoming) { area in
                     VStack(alignment: .leading, spacing: 12) {
                         HStack(spacing: 10) {
@@ -224,18 +218,21 @@ struct AreaRow: View {
 
     var body: some View {
         let count = store.board.tasks.filter { !$0.personal && $0.area == area.title && $0.completed == nil }.count
-        let detail = count == 0 ? "All caught up" : "\(count) open \(count == 1 ? "task" : "tasks")"
+        let detail = count == 0 ? "" : "\(count) open \(count == 1 ? "task" : "tasks")"
         return Button(action: action) {
             HStack(spacing: 14) {
-                Image(systemName: area.icon).font(.system(size: 17, weight: .regular)).frame(width: 22)
+                Image(systemName: area.icon).font(.system(size: 17, weight: .regular))
+                    .foregroundStyle(Color.muted).frame(width: 22)
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(area.title).font(.nest(16, .regular)).lineLimit(1)
-                    Text(area.offeredTo == nil ? detail : "Handover pending")
-                        .font(.nest(13, .regular)).foregroundStyle(area.offeredTo == nil ? Color.muted : .violet)
+                    Text(area.title).font(.nest(17, .regular)).lineLimit(1)
+                    if area.offeredTo != nil || !detail.isEmpty {
+                        Text(area.offeredTo == nil ? detail : "Handover pending")
+                            .font(.nest(13, .regular)).foregroundStyle(area.offeredTo == nil ? Color.muted : .violet)
+                    }
                 }
                 Spacer()
                 Text(area.owner).font(.nest(14, .regular)).foregroundStyle(Color.muted)
-            }.frame(minHeight: 58).contentShape(Rectangle())
+            }.frame(minHeight: 54).contentShape(Rectangle())
         }.buttonStyle(.plain)
     }
 }

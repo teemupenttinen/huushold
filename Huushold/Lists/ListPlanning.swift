@@ -3,7 +3,7 @@ import Foundation
 extension ListKind {
     var nestName: String {
         switch self {
-        case .checklist: "Checklist"
+        case .checklist: "Note"
         case .packing: "Packing list"
         case .schedule: "Schedule"
         case .template: "Template"
@@ -31,9 +31,9 @@ extension NestList {
         case .schedule:
             let days = Set(items.map(\.section).filter { !$0.isEmpty }).count
             return days == 0 ? "Schedule" : "\(days) \(days == 1 ? "day" : "days")"
-        case .packing, .groceries: return "\(items.count - checkedCount) left"
+        case .packing, .groceries: return "\(remaining) left"
         case .template: return "\(items.count) items"
-        case .checklist: return "\(checkedCount) of \(items.count)"
+        case .checklist: return checks.isEmpty ? "" : "\(checkedCount) of \(checks.count)"
         }
     }
 }
@@ -84,7 +84,7 @@ enum ListPlanning {
     }
 
     static func append(_ item: ListItem, to items: inout [ListItem], kind: ListKind) {
-        guard kind == .groceries else {
+        guard kind == .groceries, item.isCheck else {
             items.append(item)
             return
         }
@@ -109,7 +109,7 @@ enum ListPlanning {
             ]
             next.section = categories.first { group in group.1.contains { next.title.listKey.contains($0) } }?.0 ?? ""
         }
-        if let index = items.firstIndex(where: { !$0.checked && $0.title.listKey == next.title.listKey }),
+        if let index = items.firstIndex(where: { $0.isCheck && !$0.checked && $0.title.listKey == next.title.listKey }),
             !next.checked, let a = count(items[index].detail), let b = count(next.detail)
         {
             items[index].detail = "\(a + b)×"
@@ -236,11 +236,11 @@ enum ListPlanning {
     {
         let active = lists.filter { $0.kind == .packing && !$0.personal && $0.useForSuggestions }
         for list in active where subject == nil || subject == list.id {
-            for item in list.items where !item.title.listKey.isEmpty && !excluded.contains(item.id.uuidString) {
+            for item in list.checks where !item.title.listKey.isEmpty && !excluded.contains(item.id.uuidString) {
                 guard !memories.contains(where: { !$0.personal && $0.text.listKey.contains(item.title.listKey) }),
                     let other = active.first(where: {
                         $0.id != list.id
-                            && $0.items.contains {
+                            && $0.checks.contains {
                                 $0.title.listKey == item.title.listKey && !excluded.contains($0.id.uuidString)
                             }
                     })

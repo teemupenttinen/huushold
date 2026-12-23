@@ -20,6 +20,8 @@ struct AgentLog: Codable, Hashable {
     var changes: [Change]
     var undone: Bool? = nil
     var links: [Link?]? = nil
+    /// Calendar events this reply added, for Undo. They live in the calendar of the phone that asked.
+    var events: [String]? = nil
 
     func link(at index: Int) -> Link? {
         guard let links, links.indices.contains(index) else { return nil }
@@ -82,6 +84,18 @@ final class AgentRun {
     private var touched: [String: AgentLog.Change] = [:]
     private var order: [String] = []
     private var counter = 0
+    private var events: [String] = []
+    private var shown: [String: DayEvent] = [:]
+    private var pages: [String: WebLink] = [:]
+    /// Pages turned down in this chat.
+    private var unwanted: [WebLink] = []
+    private var searches = 0
+    /// What is being looked up right now, to show while waiting.
+    private(set) var searching: String?
+    /// Tori and Vinted can't be read by the search, so in Finland their own search is offered as a card.
+    var inFinland = Locale.current.region?.identifier == "FI" || TimeZone.current.identifier == "Europe/Helsinki"
+    /// Saves a calendar event. Replaced in tests.
+    var addEvent: (EventDraft) throws -> (id: String, calendar: String) = { try CalendarFeed.shared.add($0) }
 
     init(store: NestStore, personal: Bool) {
         self.store = store
@@ -99,7 +113,7 @@ final class AgentRun {
 
     // MARK: Context
 
-    func context(question: String, attachedList: UUID?, attachedTask: UUID?) -> String {
+    func context(question: String, attachedList: UUID?, attachedTask: UUID?, topic: UUID? = nil) -> String {
         var out: [String] = []
         let now = Date()
         out.append("Now: \(Self.stamp(now)) (\(now.formatted(.dateTime.weekday(.wide)))).")
@@ -109,7 +123,7 @@ final class AgentRun {
             out.append("The user opened this chat from task \(ref).")
         }
         if let id = attachedList, let ref = lists.first(where: { $0.value == id })?.key ?? ref(list: id) {
-            out.append("The user opened this chat from list \(ref).")
+            out.append("The user opened this chat from note \(ref).")
         }
 
         out.append("\nOpen tasks:")
@@ -123,14 +137,14 @@ final class AgentRun {
             for task in recent.prefix(30) { out.append(describe(task)) }
         }
 
-        out.append("\nLists:")
+        out.append("\nNotes (the tools call them lists):")
         let shown = board.lists.filter { visible($0.personal) }
         if shown.isEmpty { out.append("(none)") }
         var budget = 1500
         for list in shown {
             let ref = ref(list: list.id)!
             out.append(
-                "\(ref) “\(list.title)” \(list.kind.rawValue)\(list.personal ? " private" : "")\(list.pinned ? " pinned" : ""), \(list.remaining) open of \(list.items.count)"
+                "\(ref) “\(list.title)” \(list.kind.rawValue)\(list.personal ? " private" : "")\(list.pinned ? " pinned" : ""), \(list.remaining) open of \(list.checks.count)"
             )
             if let named = list.sections, !named.isEmpty {
                 out.append("  sections in order: \(named.joined(separator: ", "))")
@@ -140,8 +154,16 @@ final class AgentRun {
                 budget -= 1
                 let itemRef = self.ref(item: item.id, in: list.id)
                 var line = "  \(itemRef) [\(item.checked ? "x" : " ")] \(item.title)"
+                if let table = item.table {
+                    line = "  \(itemRef) table" + table.texts.map { "\n    | " + $0.joined(separator: " | ") + " |" }.joined()
+                    budget -= table.rows.count
+                } else if item.style == .text {
+                    line = "  \(itemRef) text: \(item.title.prefix(2000))"
+                } else if let link = item.link {
+                    line = "  \(itemRef) saved page \(describe(link))"
+                }
                 if !item.section.isEmpty { line += " · section: \(item.section)" }
-                if !item.detail.isEmpty { line += " · detail: \(item.detail)" }
+                if !item.detail.isEmpty, item.link == nil { line += " · detail: \(item.detail)" }
                 out.append(line)
             }
         }
@@ -166,8 +188,12 @@ final class AgentRun {
             out.append(line)
         }
 
-        if let calendar = CalendarFeed.shared.notes(members: [me, partner], sample: store.demo) {
+        if let calendar = CalendarFeed.shared.notes(members: [me, partner], sample: store.demo, comments: board.comments(on:), ref: ref(event:)) {
             out.append("\n" + calendar)
+        }
+        let calendars = CalendarFeed.shared.writableNames
+        if !calendars.isEmpty {
+            out.append("Calendars create_event can add to, the usual one first: \(calendars.joined(separator: ", ")).")
         }
 
         let remembered = board.memories.filter { visible($0.personal) }
@@ -179,10 +205,25 @@ final class AgentRun {
             }
         }
 
-        let chat = board.messages.filter { $0.personal == personal }.suffix(8)
+        let chat = board.messages(in: ChatThread(personal: personal, list: attachedList, task: attachedTask, topic: topic)).suffix(8)
         if !chat.isEmpty {
             out.append("\nEarlier in this chat:")
-            for line in chat { out.append("\(line.author): \(line.text.prefix(400))") }
+            for line in chat {
+                unwanted += line.hidden ?? []
+                let gone = Set((line.hidden ?? []).map(\.id))
+                var cards: [String] = []
+                // Cards keep their refs, so "save the second one" works.
+                let words = line.text.components(separatedBy: "\n").filter { text in
+                    guard line.assistant, let link = WebLink(line: text.trimmed) else { return true }
+                    if !gone.contains(link.id) { cards.append("  " + describe(link)) }
+                    return false
+                }.joined(separator: "\n")
+                out.append("\(line.author): \(words.withoutReplyLinks.prefix(400))")
+                out += cards
+            }
+            if !unwanted.isEmpty {
+                out.append("Pages turned down, don't suggest again: " + unwanted.map { "\($0.title) (\($0.site))" }.joined(separator: "; "))
+            }
         }
         return String(out.joined(separator: "\n").prefix(60_000))
     }
@@ -199,10 +240,22 @@ final class AgentRun {
         for (key, step) in register(steps: task) {
             line += "\n  \(key) [\(step.done ? "x" : " ")] \(step.title) (\(step.owner))"
         }
+        for link in task.links ?? [] { line += "\n  saved page \(describe(link))" }
         for comment in task.thread.suffix(5) {
             line += "\n  comment by \(comment.author) \(Self.stamp(comment.created)): \(comment.text.prefix(300))"
         }
         return line
+    }
+
+    private func describe(_ link: WebLink) -> String {
+        "\(ref(page: link)) " + [link.title, link.price, link.detail, link.note, link.site].filter { !$0.isEmpty }.joined(separator: " | ")
+    }
+
+    private func ref(page: WebLink) -> String {
+        if let key = pages.first(where: { $0.value.id == page.id })?.key { return key }
+        counter += 1
+        pages["w\(counter)"] = page
+        return "w\(counter)"
     }
 
     /// Gives the task's steps refs like t3.1 in their current order.
@@ -269,6 +322,50 @@ final class AgentRun {
         return "m\(counter)"
     }
 
+    private func ref(event: DayEvent) -> String {
+        if let key = shown.first(where: { $0.value == event })?.key { return key }
+        counter += 1
+        shown["e\(counter)"] = event
+        return "e\(counter)"
+    }
+
+    /// Turns the refs in a reply, like [[t3]], into links that last. Refs only mean something during this run.
+    func linked(_ reply: String) -> String {
+        var result = ""
+        // Alone on its line, a page brings its price and details along.
+        let reply = reply.components(separatedBy: "\n").map { line in
+            guard let match = line.wholeMatch(of: /\s*(?:[-*•]|\d{1,3}[.)])?\s*\[\[\s*(w\d+)\s*\]\][.,;:]?\s*/) else { return line }
+            return pages[String(match.1)]?.markdown ?? ""
+        }.joined(separator: "\n")
+        var rest = Substring(reply)
+        while let match = rest.firstMatch(of: /\[\[\s*([a-z]\d+(?:\.\d+)?)\s*\]\]/) {
+            result += rest[..<match.range.lowerBound]
+            let key = String(match.1)
+            if let event = shown[key] {
+                result += ReplyLink.markdown(event)
+            } else if let page = pages[key] {
+                result += "[\(ReplyLink.escaped(page.title))](\(page.id))"
+            } else if let link = link(for: key), let title = title(of: link) {
+                // An entry or a step opens its note or task, under its own name.
+                let part = items[key].flatMap { board.lists[id: $0.list]?.items[id: $0.item]?.label }
+                    ?? steps[key].flatMap { board.tasks[id: $0.task]?.steps[id: $0.step]?.title }
+                result += part.map { "\($0) (\(ReplyLink.markdown(title, link)))" } ?? ReplyLink.markdown(title, link)
+            }
+            rest = rest[match.range.upperBound...]
+        }
+        return (result + rest).trimmed
+    }
+
+    private func title(of link: AgentLog.Link) -> String? {
+        switch link.kind {
+        case .task: board.tasks[id: link.id]?.title
+        case .list: board.lists[id: link.id]?.title
+        case .memory: board.memories[id: link.id]?.text
+        case .routine: board.routines[id: link.id]?.title
+        case .area: board.areas[id: link.id]?.title
+        }
+    }
+
     /// What a ref from the notes points at, for links in a briefing. Items and steps link to their list or task.
     func link(for ref: String) -> AgentLog.Link? {
         let key = ref.trimmed
@@ -314,8 +411,8 @@ final class AgentRun {
             }
             if change.after != change.before { changes.append(change) }
         }
-        guard !changes.isEmpty else { return nil }
-        return AgentLog(lines: lines, changes: changes, links: links)
+        guard !changes.isEmpty || !events.isEmpty else { return nil }
+        return AgentLog(lines: lines, changes: changes, links: links, events: events.isEmpty ? nil : events)
     }
 
     // MARK: Tools
@@ -334,12 +431,20 @@ final class AgentRun {
         let flag: [String: Any] = ["type": "boolean"]
         let date: [String: Any] = [
             "type": "string",
-            "description": "Local date YYYY-MM-DD, or YYYY-MM-DD HH:MM. Empty string removes the date.",
+            "description": "Local date YYYY-MM-DD, or YYYY-MM-DD HH:MM. The owner’s iPhone alerts them at that time (09:00 without one), so a reminder is a task with a due time. Empty string removes the date.",
         ]
         let owner: [String: Any] = ["type": "string", "description": "One of the two household members, by name."]
+        let table: [String: Any] = [
+            "type": "array", "items": texts,
+            "description": "Makes this a table: its rows, each an array of cell texts, all the same length. The title is then ignored.",
+        ]
         let newItem: [String: Any] = [
             "type": "object",
-            "properties": ["title": text, "section": text, "detail": text],
+            "properties": [
+                "title": text, "section": text, "detail": text,
+                "style": ["type": "string", "enum": ["check", "text"], "description": "check (default) has a tick. text is free text, with line breaks if needed."],
+                "table": table,
+            ],
             "required": ["title"], "additionalProperties": false,
         ]
         return [
@@ -363,30 +468,41 @@ final class AgentRun {
                     "task": text, "add": texts, "add_owner": owner, "tick": texts, "untick": texts, "remove": texts,
                 ], ["task"]),
             tool(
-                "create_list", "Create a list with items.",
+                "create_list", "Create a note. It can mix checklist items, free text and tables, in order. Kind checklist is an ordinary note.",
                 [
                     "title": text,
                     "kind": ["type": "string", "enum": ListKind.allCases.map(\.rawValue)],
                     "items": ["type": "array", "items": newItem], "pinned": flag,
                 ], ["title"]),
-            tool("update_list", "Rename, pin or unpin a list.", ["list": text, "title": text, "pinned": flag], ["list"]),
-            tool("delete_list", "Delete a list and its items.", ["list": text], ["list"]),
-            tool("add_items", "Add items to an existing list.", ["list": text, "items": ["type": "array", "items": newItem]], ["list", "items"]),
+            tool("update_list", "Rename, pin or unpin a note.", ["list": text, "title": text, "pinned": flag], ["list"]),
+            tool("delete_list", "Delete a note and everything in it.", ["list": text], ["list"]),
+            tool("add_items", "Add checklist items, text or tables to an existing note.", ["list": text, "items": ["type": "array", "items": newItem]], ["list", "items"]),
             tool(
-                "update_items", "Check, uncheck or edit list items. Item refs look like l2.5.",
+                "update_items", "Check, uncheck or edit what is in a note. Item refs look like l2.5. For a table, give all its rows again.",
                 [
                     "changes": [
                         "type": "array",
                         "items": [
                             "type": "object",
                             "properties": [
-                                "item": text, "title": text, "checked": flag, "section": text, "detail": text,
+                                "item": text, "title": text, "checked": flag, "section": text, "detail": text, "table": table,
                             ],
                             "required": ["item"], "additionalProperties": false,
                         ] as [String: Any],
                     ]
                 ], ["changes"]),
-            tool("remove_items", "Remove items from lists.", ["items": texts], ["items"]),
+            tool("remove_items", "Remove items, text, tables or saved pages from notes.", ["items": texts], ["items"]),
+            tool(
+                "search_web",
+                "Search the internet: products in any shop or marketplace, prices, opening hours, recipes, how-tos. Takes up to a minute. At most 3 per request.",
+                [
+                    "request": ["type": "string", "description": "What to find, complete on its own: thing, size, new or used, budget, area. In the user's language. No names, addresses, codes or other private facts about the household."],
+                    "marketplace_words": ["type": "string", "description": "When second-hand could do: two to four words to type into a marketplace's own search, such as talvikengät 27. In Finnish in Finland."],
+                ], ["request"]),
+            tool(
+                "save_links", "Save web pages to a task or a note as cards. Pages are refs like w3, or full addresses the user gave.",
+                ["to": ["type": "string", "description": "A task or note ref."], "pages": texts], ["to", "pages"]),
+            tool("remove_links", "Remove saved pages from a task.", ["task": text, "pages": texts], ["task", "pages"]),
             tool(
                 "create_routine", "Create a recurring cleaning routine.",
                 [
@@ -423,6 +539,23 @@ final class AgentRun {
                 "update_memory", "Correct or extend a memory, or change its topic.",
                 ["memory": text, "text": text, "topic": text], ["memory"]),
             tool("forget", "Remove a memory.", ["memory": text], ["memory"]),
+            tool(
+                "create_event",
+                "Add an event to the user’s calendar, once or repeating. Existing events can’t be changed or deleted.",
+                [
+                    "title": text,
+                    "start": [
+                        "type": "string",
+                        "description": "Local YYYY-MM-DD HH:MM, or YYYY-MM-DD with all_day. For a repeating event, the first time. Ask the user if they gave no time.",
+                    ],
+                    "end": ["type": "string", "description": "Same format. One hour after the start when left out. For all_day, the last day."],
+                    "all_day": flag, "location": text, "notes": text,
+                    "repeat": ["type": "string", "enum": EventDraft.Repeat.allCases.map(\.rawValue)],
+                    "repeat_every": ["type": "integer", "description": "2 with weekly means every other week. Default 1."],
+                    "repeat_until": ["type": "string", "description": "Last day YYYY-MM-DD. Leave out when it goes on."],
+                    "alert_minutes": ["type": "integer", "description": "Minutes before the start. Only when asked for."],
+                    "calendar": ["type": "string", "description": "A calendar name from the household notes. Leave out for the usual one."],
+                ], ["title", "start"]),
         ]
     }()
 
@@ -444,6 +577,50 @@ final class AgentRun {
         }
     }
 
+    /// Looks something up on the web and gives the finds refs, for cards in the reply.
+    func search(
+        _ arguments: String, started: () -> Void = {},
+        using find: (_ request: String, _ unwanted: [String]) async throws -> WebFinds
+    ) async throws -> String {
+        let values = (try? JSONSerialization.jsonObject(with: Data(arguments.utf8)) as? [String: Any]) ?? [:]
+        guard let request = Args(values).text("request"), !request.isEmpty else { return "Error: request is required." }
+        guard searches < 3 else { return "Error: that was enough searching. Answer with what you have." }
+        searches += 1
+        searching = request
+        started()
+        defer { searching = nil }
+        var out: [String] = []
+        do {
+            let found = try await find(request, unwanted.map(\.title))
+            out.append(found.answer)
+            var seen = Set(unwanted.map(\.id))
+            for item in found.finds.prefix(6) {
+                let detail = item.details + (item.checked || item.price.isEmpty ? "" : (item.details.isEmpty ? "" : " · ") + "price not checked")
+                guard let link = WebLink(item.url, title: item.title, price: item.price, detail: detail, note: item.note),
+                    seen.insert(link.id).inserted
+                else { continue }
+                out.append(describe(link))
+            }
+            if out.count == 1 { out.append("No pages to show.") }
+        } catch {
+            try Task.checkCancellation()
+            out.append("The search failed: \(error.localizedDescription)")
+        }
+        if inFinland, let words = Args(values).text("marketplace_words"), !words.isEmpty {
+            out.append("Second-hand marketplaces the search can't see into. Show these after the finds; they open the marketplace's own current results:")
+            for (name, address, key) in [
+                ("Tori", "https://www.tori.fi/recommerce/forsale/search", "q"), ("Vinted", "https://www.vinted.fi/catalog", "search_text"),
+            ] {
+                var parts = URLComponents(string: address)
+                parts?.queryItems = [URLQueryItem(name: key, value: String(words.prefix(80)))]
+                if let link = WebLink(parts?.string ?? "", title: "\(name): \(words)", detail: "Second-hand, current listings") {
+                    out.append(describe(link))
+                }
+            }
+        }
+        return out.joined(separator: "\n")
+    }
+
     private struct AgentError: Error { let text: String }
 
     private struct Args {
@@ -454,6 +631,11 @@ final class AgentRun {
         func flag(_ key: String) -> Bool? { values[key] as? Bool }
         func int(_ key: String) -> Int? { (values[key] as? NSNumber)?.intValue }
         func objects(_ key: String) -> [Args] { (values[key] as? [Any] ?? []).compactMap { ($0 as? [String: Any]).map(Args.init) } }
+        func rows(_ key: String) -> [[String]]? {
+            (values[key] as? [Any])?.map { row in
+                (row as? [Any] ?? []).map { ($0 as? String)?.trimmed ?? ($0 as? NSNumber)?.stringValue ?? "" }
+            }
+        }
         func required(_ key: String) throws -> String {
             guard let value = text(key), !value.isEmpty else { throw AgentError(text: "\(key) is required.") }
             return value
@@ -470,7 +652,7 @@ final class AgentRun {
 
     private func findList(_ key: String) throws -> NestList {
         guard let id = lists[key], let list = board.lists[id: id] else {
-            throw AgentError(text: "No list \(key). It may have been deleted.")
+            throw AgentError(text: "No note \(key). It may have been deleted.")
         }
         return list
     }
@@ -540,6 +722,39 @@ final class AgentRun {
             }
         }
         throw AgentError(text: "Use YYYY-MM-DD for dates.")
+    }
+
+    private func event(_ args: Args) throws -> EventDraft {
+        let allDay = args.flag("all_day") ?? false
+        func moment(_ key: String) throws -> Date? {
+            guard let text = args.text(key), !text.isEmpty, let date = try date(text) ?? nil else { return nil }
+            if allDay { return Calendar.current.startOfDay(for: date) }
+            guard text.contains(":") else {
+                throw AgentError(text: "\(key) needs a time, or set all_day. Ask the user what time it is if they didn’t say.")
+            }
+            return date
+        }
+        let title = try args.required("title")
+        guard let start = try moment("start") else { throw AgentError(text: "start is required.") }
+        let end = try moment("end") ?? (allDay ? start : start.addingTimeInterval(3600))
+        guard end >= start, allDay || end > start else { throw AgentError(text: "The event must end after it starts.") }
+        var draft = EventDraft(title: String(title.prefix(500)), start: start, end: end, allDay: allDay)
+        draft.location = args.text("location") ?? ""
+        draft.notes = args.text("notes") ?? ""
+        if let text = args.text("repeat"), !text.isEmpty {
+            guard let repeats = EventDraft.Repeat(rawValue: text) else { throw AgentError(text: "Unknown repeat \(text).") }
+            draft.repeats = repeats
+        }
+        draft.every = Self.clamp(args.int("repeat_every"), 1...99) ?? 1
+        if let until = try date(args.text("repeat_until")) ?? nil {
+            // The whole last day counts.
+            let last = Calendar.current.date(bySettingHour: 23, minute: 59, second: 59, of: until) ?? until
+            guard last > start else { throw AgentError(text: "repeat_until is before the event starts.") }
+            draft.until = last
+        }
+        draft.alertMinutes = Self.clamp(args.int("alert_minutes"), 0...40_320)
+        if let calendar = args.text("calendar"), !calendar.isEmpty { draft.calendar = calendar }
+        return draft
     }
 
     private func say(_ line: String) {
@@ -659,7 +874,8 @@ final class AgentRun {
             touch(list: list.id)
             board.lists.insert(list, at: 0)
             let ref = ref(list: list.id)!
-            say("Created list “\(title)” with \(entries.count) item\(entries.count == 1 ? "" : "s")")
+            let count = list.checks.count
+            say("Created note “\(title)”" + (count == 0 ? "" : " with \(count) item\(count == 1 ? "" : "s")"))
             return "Created \(ref)."
 
         case "update_list":
@@ -677,19 +893,19 @@ final class AgentRun {
             let list = try findList(try args.required("list"))
             touch(list: list.id)
             board.lists[id: list.id] = nil
-            say("Deleted list “\(list.title)”")
+            say("Deleted note “\(list.title)”")
             return "Deleted."
 
         case "add_items":
             var list = try findList(try args.required("list"))
             let entries = args.objects("items").compactMap(Self.item)
             guard !entries.isEmpty else { throw AgentError(text: "Give at least one item.") }
-            guard list.items.count + entries.count <= 500 else { throw AgentError(text: "The list would be too long.") }
+            guard list.items.count + entries.count <= 500 else { throw AgentError(text: "The note would be too long.") }
             touch(list: list.id)
             list.items += entries
             board.lists[id: list.id] = list
             let refs = entries.map { ref(item: $0.id, in: list.id) }
-            say("Added \(Self.names(entries.map(\.title))) to “\(list.title)”")
+            say("Added \(Self.names(entries.map(Self.name))) to “\(list.title)”")
             return "Added \(refs.joined(separator: ", "))."
 
         case "update_items":
@@ -701,7 +917,8 @@ final class AgentRun {
                 else { throw AgentError(text: "No item \(key). It may have been removed.") }
                 let before = item
                 if let title = change.text("title"), !title.isEmpty { item.title = title }
-                if let checked = change.flag("checked") { item.checked = checked }
+                if item.isCheck, let checked = change.flag("checked") { item.checked = checked }
+                if item.table != nil, let rows = change.rows("table") { item.table?.replace(with: rows) }
                 if let section = change.text("section") { item.section = section }
                 if let detail = change.text("detail") { item.detail = detail }
                 guard item != before else { continue }
@@ -711,7 +928,7 @@ final class AgentRun {
                 if item.checked != before.checked {
                     summary.append("\(item.checked ? "checked" : "unchecked") \(item.title) in “\(list.title)”")
                 } else {
-                    summary.append("edited \(item.title) in “\(list.title)”")
+                    summary.append("edited \(Self.name(item)) in “\(list.title)”")
                 }
             }
             guard !summary.isEmpty else { return "Nothing to change." }
@@ -727,7 +944,7 @@ final class AgentRun {
                 touch(list: list.id)
                 list.items[id: item.id] = nil
                 board.lists[id: list.id] = list
-                removed[list.title, default: []].append(item.title)
+                removed[list.title, default: []].append(Self.name(item))
             }
             guard !removed.isEmpty else { return "Nothing to remove." }
             for (title, names) in removed.sorted(by: { $0.key < $1.key }) {
@@ -898,6 +1115,47 @@ final class AgentRun {
             say("Forgot: \(memory.text)")
             return "Removed."
 
+        case "save_links":
+            let target = try args.required("to")
+            let found = try args.texts("pages").map { key -> WebLink in
+                if let page = pages[key] { return page }
+                guard let link = WebLink(key) else { throw AgentError(text: "No page \(key).") }
+                return link
+            }
+            guard !found.isEmpty else { throw AgentError(text: "Give at least one page.") }
+            let title: String
+            if let id = tasks[target], let task = board.tasks[id: id] {
+                touch(task: id)
+                for link in found { board.save(link, task: id) }
+                title = task.title
+            } else {
+                let list = try findList(target)
+                touch(list: list.id)
+                for link in found { board.save(link, list: list.id) }
+                title = list.title
+            }
+            say("Saved \(found.count > 2 ? "\(found.count) links" : Self.names(found.map(\.title))) to “\(title)”")
+            return "Saved."
+
+        case "remove_links":
+            let task = try findTask(args)
+            let gone = args.texts("pages").compactMap { pages[$0] }.filter { task.links?.contains($0) == true }
+            guard !gone.isEmpty else { throw AgentError(text: "None of those are saved on \(task.title).") }
+            touch(task: task.id)
+            for link in gone { board.removeLink(link.id, task: task.id) }
+            say("Removed \(gone.count > 2 ? "\(gone.count) links" : Self.names(gone.map(\.title))) from “\(task.title)”")
+            return "Removed."
+
+        case "create_event":
+            let draft = try event(args)
+            let saved = try addEvent(draft)
+            events.append(saved.id)
+            say("Added “\(draft.title)” to the calendar \(saved.calendar): \(draft.summary)")
+            let added = DayEvent(
+                id: saved.id, title: draft.title, start: draft.start, end: draft.end, allDay: draft.allDay,
+                location: draft.location, calendar: saved.calendar)
+            return "Added \(ref(event: added)) to the calendar “\(saved.calendar)”: \(draft.summary)."
+
         default:
             throw AgentError(text: "Unknown tool \(name).")
         }
@@ -906,7 +1164,9 @@ final class AgentRun {
     // MARK: Formatting
 
     private static func item(_ args: Args) -> ListItem? {
+        if let rows = args.rows("table"), !rows.isEmpty { return .table(NestTable(rows), section: args.text("section") ?? "") }
         guard let title = args.text("title"), !title.isEmpty else { return nil }
+        if args.text("style") == "text" { return .text(String(title.prefix(20_000)), section: args.text("section") ?? "") }
         return ListItem(title: String(title.prefix(500)), section: args.text("section") ?? "", detail: args.text("detail") ?? "")
     }
 
@@ -919,13 +1179,19 @@ final class AgentRun {
 
     private static func day(_ date: Date) -> String { date.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)) }
 
+    /// Short enough for one line in the chat.
+    private static func name(_ item: ListItem) -> String {
+        if item.table != nil { return "a table" }
+        return item.style == .text ? "text" : item.title
+    }
+
     private static func names(_ titles: [String]) -> String {
         if titles.count > 4 { return "\(titles.count) items" }
         return titles.formatted(.list(type: .and))
     }
 
     private static func compact(_ parts: [String]) -> String {
-        parts.count > 4 ? "\(parts.count) list items changed" : parts.formatted(.list(type: .and))
+        parts.count > 4 ? "\(parts.count) note items changed" : parts.formatted(.list(type: .and))
     }
 }
 

@@ -16,20 +16,20 @@ struct MemoryView: View {
         @Bindable var store = store
         ScrollViewReader { reader in
         ScrollView {
-            VStack(alignment: .leading, spacing: 22) {
+            VStack(alignment: .leading, spacing: .sectionGap) {
                 VStack(alignment: .leading, spacing: 9) {
-                    Text("Memory").font(.display(38)).tracking(-0.9)
+                    Text("Memory").font(.page).tracking(-0.9)
                     Text("Facts, sizes, codes and how-tos your household wants to keep. Huushold suggests, you choose.")
                         .font(.nest(15)).foregroundStyle(Color.muted)
                 }
                 VStack(alignment: .leading, spacing: 14) {
-                    HStack {
-                        Text("Saved").font(.nest(18, .medium))
-                        Text("\(store.board.memories.count)").font(.nest(15)).foregroundStyle(Color.muted)
-                        Spacer()
-                        Button("Add", systemImage: "plus") {
+                    NestHeading("Saved") {
+                        Button {
                             editing = Memory(text: "", source: store.me, topic: topic)
-                        }.font(.nest(15, .semibold)).foregroundStyle(Color.violet)
+                        } label: {
+                            Image(systemName: "plus").font(.system(size: 16))
+                                .frame(width: 44, height: 44, alignment: .trailing).contentShape(Rectangle())
+                        }.accessibilityLabel("Add a memory")
                     }
                     if store.board.memories.isEmpty {
                         Text(
@@ -48,18 +48,18 @@ struct MemoryView: View {
                     suggestion(hint)
                 }
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("Suggestions").font(.nest(18, .medium))
-                    Toggle("Use shared lists for suggestions", isOn: $store.board.useSuggestions)
-                        .font(.nest(16, .semibold)).tint(.violet)
-                    Text("Private lists stay out of shared suggestions.").font(.nest(14)).foregroundStyle(Color.muted)
+                    NestHeading("Suggestions") { EmptyView() }
+                    Toggle("Use shared notes for suggestions", isOn: $store.board.useSuggestions)
+                        .font(.nest(17, .regular)).tint(.violet)
+                    Text("Private notes stay out of shared suggestions.").font(.nest(14)).foregroundStyle(Color.muted)
                     Button {
                         withAnimation { choosing.toggle() }
                     } label: {
                         HStack {
-                            Text("Choose which lists to use")
+                            Text("Choose which notes to use")
                             Spacer()
                             Image(systemName: choosing ? "chevron.down" : "chevron.right")
-                        }.font(.nest(15, .semibold)).foregroundStyle(Color.violet).frame(minHeight: 40)
+                        }.font(.nest(15, .regular)).foregroundStyle(Color.muted).frame(minHeight: 44).contentShape(Rectangle())
                     }
                     if choosing {
                         ForEach(store.board.lists.filter { !$0.personal }) { list in
@@ -73,7 +73,7 @@ struct MemoryView: View {
                         }
                     }
                 }
-            }.padding(.horizontal, 20).padding(.vertical, 12)
+            }.page()
         }
         .task(id: store.focusMemory) {
             // Opened from a change in the chat: show that memory and flash it.
@@ -141,9 +141,7 @@ struct MemoryView: View {
                 }.accessibilityLabel("Clear search")
             }
         }.font(.nest(16)).listFieldStyle()
-        Picker("Who can see it", selection: $scope) {
-            ForEach(["All", "Household", "Only me"], id: \.self) { Text($0).tag($0) }
-        }.pickerStyle(.segmented)
+        Segments(options: ["All", "Household", "Only me"].map { ($0, $0) }, selected: scope) { scope = $0 }
         if !topics.isEmpty {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
@@ -166,14 +164,12 @@ struct MemoryView: View {
                         .padding(.top, 6)
                     ForEach(group) { memory in
                         saved(memory)
-                        Divider()
                     }
                 }
             }
         } else {
             ForEach(results) { memory in
                 saved(memory)
-                Divider()
             }
         }
     }
@@ -194,22 +190,22 @@ struct MemoryView: View {
     }
 
     private func savedContent(_ memory: Memory) -> some View {
-        VStack(alignment: .leading, spacing: 9) {
-            Text(memory.text).font(.nest(17, .semibold))
-            HStack(spacing: 10) {
-                Label(
-                    memory.personal ? "Only you" : memory.source.isEmpty ? "Household" : memory.source,
-                    systemImage: memory.personal ? "lock" : "person.2"
-                )
-                if let added = memory.added {
-                    Text(added.formatted(date: .abbreviated, time: .omitted))
-                }
+        let origin = memory.personal ? "Only you" : memory.source.isEmpty ? "Household" : memory.source
+        let added = memory.added?.formatted(date: .abbreviated, time: .omitted)
+        return HStack(alignment: .top, spacing: 8) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(memory.text).font(.nest(17, .regular))
+                Text([origin, added].compactMap { $0 }.joined(separator: " · "))
+                    .font(.nest(13, .regular)).foregroundStyle(Color.muted)
             }
-            .font(.nest(13)).foregroundStyle(Color.muted)
-            HStack(spacing: 20) {
+            Spacer(minLength: 0)
+            Menu {
                 Button("Edit", systemImage: "pencil") { editing = memory }
-                Button("Forget", systemImage: "trash") { removing = memory }
-            }.font(.nest(14, .semibold)).foregroundStyle(Color.violet).frame(minHeight: 36)
+                Button("Forget", systemImage: "trash", role: .destructive) { removing = memory }
+            } label: {
+                Image(systemName: "ellipsis").font(.system(size: 15)).foregroundStyle(Color.muted)
+                    .frame(width: 44, height: 32, alignment: .trailing).contentShape(Rectangle())
+            }.accessibilityLabel("Options for \(memory.text)")
         }
     }
 
@@ -217,7 +213,7 @@ struct MemoryView: View {
         VStack(alignment: .leading, spacing: 11) {
             Label("Remember for next time?", systemImage: "sparkles")
                 .font(.nest(15, .semibold)).foregroundStyle(Color.violet)
-            Text(hint.text).font(.nest(18, .semibold))
+            Text(hint.text).font(.nest(17, .medium))
             Text("It’s on both \(hint.source).").font(.nest(14)).foregroundStyle(Color.muted)
             Picker("Who can see it?", selection: $personal) {
                 Text("Household").tag(false)
@@ -229,7 +225,7 @@ struct MemoryView: View {
                     store.board.memories.append(memory)
                     dismissHint(hint)
                 }.buttonStyle(.borderedProminent).tint(.ink).foregroundStyle(Color.paper)
-                Button("Dismiss") { dismissHint(hint) }.buttonStyle(.bordered)
+                Button("Dismiss") { dismissHint(hint) }.buttonStyle(.bordered).tint(.ink)
             }.buttonBorderShape(.capsule).font(.nest(14, .semibold))
         }.listFieldStyle()
     }
@@ -240,7 +236,7 @@ struct MemoryView: View {
     }
 }
 
-private struct MemoryEditor: View {
+struct MemoryEditor: View {
     @Environment(NestStore.self) private var store
     @State var memory: Memory
     let existing: Bool

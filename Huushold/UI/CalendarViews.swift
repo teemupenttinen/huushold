@@ -12,19 +12,7 @@ struct TodayCalendarSection: View {
         let members = [store.me, store.partner]
         let events = feed.today(members: members, sample: store.demo)
         VStack(alignment: .leading, spacing: 0) {
-            NestHeading("Calendar") {
-                HStack(spacing: 18) {
-                    NavigationLink(value: Route.calendar) {
-                        Image(systemName: "calendar")
-                    }
-                    .accessibilityLabel("Open calendar").accessibilityIdentifier("calendar.open")
-                    Button {
-                        adding = true
-                    } label: {
-                        Label("Add event", systemImage: "plus")
-                    }
-                }
-            }
+            LinkHeading(title: "Calendar", route: .calendar, identifier: "calendar.open", addLabel: "Add event") { adding = true }
             if !feed.isSetUp(sample: store.demo) {
                 Button {
                     picking = true
@@ -55,10 +43,12 @@ struct TodayCalendarSection: View {
 
 /// Start and end in a column, the calendar's colour, title and place, and who from the household goes.
 struct EventRow: View {
+    @Environment(NestStore.self) private var store
     let event: DayEvent
 
     var body: some View {
         let over = event.end < .now
+        let comments = store.board.comments(on: event).count
         HStack(alignment: .center, spacing: 14) {
             VStack(alignment: .leading, spacing: 3) {
                 if event.allDay {
@@ -71,12 +61,16 @@ struct EventRow: View {
             .foregroundStyle(Color.ink).frame(width: 50, alignment: .leading)
             RoundedRectangle(cornerRadius: 1).fill(event.color).frame(width: 2).frame(maxHeight: 40)
             VStack(alignment: .leading, spacing: 3) {
-                Text(event.title).font(.nest(16, .regular)).foregroundStyle(Color.ink).lineLimit(2)
+                Text(event.title).font(.nest(17, .regular)).foregroundStyle(Color.ink).lineLimit(2)
                 if !event.location.isEmpty {
                     Text(event.location).font(.nest(13, .regular)).foregroundStyle(Color.muted).lineLimit(1)
                 }
             }
             Spacer(minLength: 8)
+            if comments > 0 {
+                Label("\(comments)", systemImage: "bubble.left").labelStyle(.titleAndIcon)
+                    .font(.nest(13, .regular)).foregroundStyle(Color.muted)
+            }
             HStack(spacing: -6) {
                 ForEach(event.members, id: \.self) { name in
                     NestAvatar(name: name, size: 24).overlay(Circle().stroke(Color.snow, lineWidth: 2))
@@ -87,7 +81,7 @@ struct EventRow: View {
         .padding(.vertical, 10)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(event.title), \(event.timeRange)\(event.location.isEmpty ? "" : ", \(event.location)")")
+        .accessibilityLabel("\(event.title), \(event.timeRange)\(event.location.isEmpty ? "" : ", \(event.location)")\(comments == 0 ? "" : ", \(comments) comment\(comments == 1 ? "" : "s")")")
     }
 }
 
@@ -95,15 +89,17 @@ struct EventRow: View {
 struct EventDetailView: View {
     @Environment(NestStore.self) private var store
     @Environment(\.openURL) private var openURL
+    @Environment(\.openPage) private var openPage
     @State private var feed = CalendarFeed.shared
     @State private var editing: EKEvent?
+    @FocusState private var commenting: Bool
     let event: DayEvent
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 28) {
                 VStack(alignment: .leading, spacing: 10) {
-                    Text(event.title).font(.display(38)).tracking(-0.9).fixedSize(horizontal: false, vertical: true)
+                    Text(event.title).font(.page).tracking(-0.9).fixedSize(horizontal: false, vertical: true)
                     VStack(alignment: .leading, spacing: 4) {
                         Text(event.start, format: .dateTime.weekday(.wide).day().month(.wide)).foregroundStyle(Color.ink)
                         Text(event.timeRange).foregroundStyle(Color.muted)
@@ -115,20 +111,31 @@ struct EventDetailView: View {
                         detail("With", ListFormatter.localizedString(byJoining: event.guests), icon: "person.2")
                     }
                     if let alert = event.alert { detail("Alert", Self.alertText(alert), icon: "bell") }
-                    detail("Calendar", event.calendar, icon: "calendar", last: true)
+                    detail("Calendar", event.calendar, icon: "calendar")
                 }
                 if !event.notes.trimmed.isEmpty {
                     Text(event.notes).font(.nest(15, .regular)).foregroundStyle(Color.muted)
                 }
-                VStack(alignment: .leading, spacing: 4) {
-                    AccentLink("Open in Apple Calendar", icon: "arrow.up.right.square") {
+                VStack(alignment: .leading, spacing: 8) {
+                    CommentThread(
+                        comments: store.board.comments(on: event), prompt: "Add a comment", focus: $commenting,
+                        post: { store.board.eventComments.append(EventComment(event: event.commentKeys, comment: $0)) },
+                        delete: { id in store.board.eventComments.removeAll { $0.id == id } })
+                    Text("Only in Huushold, not in the calendar. \(store.partner) sees them on this event if it’s in their calendar too.")
+                        .font(.nest(13, .regular)).foregroundStyle(Color.muted)
+                }
+                VStack(alignment: .leading, spacing: 0) {
+                    ActionLink("Open in Apple Calendar", icon: "arrow.up.right.square") {
                         openURL(URL(string: "calshow:\(event.start.timeIntervalSinceReferenceDate)")!)
                     }
-                    AccentLink("Get ready with Huushold", icon: "sparkles") {
+                    // Over a chat, that chat is the place to ask.
+                    if openPage == nil {
+                    ActionLink("Get ready with Huushold", icon: "sparkles") {
                         store.ask(
                             prompt:
                                 "Help us get ready for \(event.title) on \(event.start.formatted(.dateTime.weekday(.wide).day().month().hour().minute()))"
                         )
+                    }
                     }
                 }
             }.page()
@@ -141,16 +148,14 @@ struct EventDetailView: View {
         .sheet(item: $editing) { event in EventEditor(event: event).ignoresSafeArea() }
     }
 
-    private func detail(_ title: String, _ value: String, icon: String, last: Bool = false) -> some View {
-        VStack(spacing: 0) {
-            HStack(spacing: 14) {
-                Image(systemName: icon).font(.system(size: 17)).foregroundStyle(Color.muted).frame(width: 22)
-                Text(title).font(.nest(16, .regular)).foregroundStyle(Color.ink)
-                Spacer()
-                Text(value).font(.nest(14, .regular)).foregroundStyle(Color.muted).multilineTextAlignment(.trailing)
-            }.frame(minHeight: 56)
-            if !last { Hairline(inset: 36) }
-        }
+    /// The icon says what the value is; VoiceOver reads its name.
+    private func detail(_ title: String, _ value: String, icon: String) -> some View {
+        HStack(spacing: 14) {
+            Image(systemName: icon).font(.system(size: 16)).foregroundStyle(Color.muted).frame(width: 22)
+                .accessibilityLabel(title)
+            Text(value).font(.nest(16, .regular)).foregroundStyle(Color.ink)
+            Spacer(minLength: 0)
+        }.frame(minHeight: 46)
     }
 
     static func alertText(_ offset: TimeInterval) -> String {

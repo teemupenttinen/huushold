@@ -90,6 +90,7 @@ enum BoardCodec {
         // written as whole numbers by earlier builds still decode.
         case list(NestList), item(UUID, ListItem, Double, Bool), message(ChatLine)
         case history(HistoryEntry)
+        case eventComment(EventComment)
 
         var identity: (String, Bool) {
             switch self {
@@ -102,6 +103,7 @@ enum BoardCodec {
             case .item(let list, let i, _, let p): ("entry-\(list)-\(i.id)", p)
             case .message(let m): ("chat-\(m.id)", m.personal)
             case .history(let h): ("history-\(h.id)", h.personal)
+            case .eventComment(let c): ("event-comment-\(c.id)", false)
             }
         }
 
@@ -117,6 +119,7 @@ enum BoardCodec {
         pieces += board.memories.map(Piece.memory)
         pieces += board.messages.map(Piece.message)
         pieces += board.history.map(Piece.history)
+        pieces += board.eventComments.map(Piece.eventComment)
         // Decode the previous lists and positions once.
         var knownLists = Set<UUID>()
         var positions = [String: Double]()
@@ -207,6 +210,7 @@ enum BoardCodec {
             case .item(let id, let i, let idx, let personal): entries[id, default: []].append((idx, i, personal))
             case .message(let m): board.messages.append(m)
             case .history(let h): board.history.append(h)
+            case .eventComment(let c): board.eventComments.append(c)
             }
         }
         guard hasHousehold else { throw CloudIssue.invalidRow }
@@ -220,6 +224,7 @@ enum BoardCodec {
         board.lists.sort { $0.created < $1.created }
         board.messages.sort { $0.created < $1.created }
         board.history.sort { $0.at > $1.at }
+        board.eventComments.sort { $0.comment.created < $1.comment.created }
         board.tasks.sort { $0.created < $1.created }
         board.areas.sort { $0.title < $1.title }
         board.routines.sort { $0.title < $1.title }
