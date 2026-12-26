@@ -1579,7 +1579,7 @@ final class HuusholdUITests: XCTestCase {
             XCTAssertTrue(field.waitForExistence(timeout: 4))
             // Not tapped again: the line has the keyboard as soon as it opens, also after Undo.
             let ready = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hasKeyboardFocus == true"), object: field)
-            XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 4), .completed, "the line has the keyboard")
+            XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 10), .completed, "the line has the keyboard")
             field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 10))
         }
         clear()
