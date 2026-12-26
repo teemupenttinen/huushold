@@ -53,7 +53,7 @@ enum SpokenActions {
     static func lists(_ store: NestStore) -> [NestList] {
         guard store.started else { return [] }
         func rank(_ list: NestList) -> Int { list.kind == .groceries ? 0 : list.pinned ? 1 : 2 }
-        return store.board.lists
+        return store.board.openLists
             .filter { !$0.personal && [.checklist, .groceries, .packing].contains($0.kind) }
             .enumerated().sorted { (rank($0.element), $0.offset) < (rank($1.element), $1.offset) }.map(\.element)
     }

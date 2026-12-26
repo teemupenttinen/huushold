@@ -140,13 +140,13 @@ final class AgentRun {
         }
 
         out.append("\nNotes (the tools call them lists):")
-        let shown = board.lists.filter { visible($0.personal) }
+        let shown = board.lists.filter { visible($0.personal) && ($0.archived == nil || $0.id == attachedList) }
         if shown.isEmpty { out.append("(none)") }
         var budget = 1500
         for list in shown {
             let ref = ref(list: list.id)!
             out.append(
-                "\(ref) “\(list.title)” \(list.kind.rawValue)\(list.personal ? " private" : "")\(list.pinned ? " pinned" : ""), \(list.remaining) open of \(list.checks.count)"
+                "\(ref) “\(list.title)” \(list.kind.rawValue)\(list.personal ? " private" : "")\(list.pinned ? " pinned" : "")\(list.archived == nil ? "" : " archived"), \(list.remaining) open of \(list.checks.count)"
             )
             if let named = list.sections, !named.isEmpty {
                 out.append("  sections in order: \(named.joined(separator: ", "))")
@@ -222,6 +222,12 @@ final class AgentRun {
             }
         }
 
+        let past = archive(about: question, leaving: attachedList)
+        if !past.isEmpty {
+            out.append("\nArchived notes, put away but kept as history. Learn from them what was used and what was left undone:")
+            out += past
+        }
+
         let chat = board.messages(in: ChatThread(personal: personal, list: attachedList, task: attachedTask, topic: topic)).suffix(8)
         if !chat.isEmpty {
             out.append("\nEarlier in this chat:")
@@ -243,6 +249,37 @@ final class AgentRun {
             }
         }
         return String(out.joined(separator: "\n").prefix(60_000))
+    }
+
+    /// The archived notes in brief: those the question is about first, then the latest. When the room runs out, only names.
+    private func archive(about question: String, leaving attached: UUID?, room: Int = 8_000) -> [String] {
+        guard board.useSuggestions else { return [] }
+        let words = Set(question.lowercased().split { !$0.isLetter && !$0.isNumber }.filter { $0.count > 3 }.map(String.init))
+        func fits(_ list: NestList) -> Bool {
+            words.contains { word in list.title.localizedCaseInsensitiveContains(word) || list.items.contains { $0.contains(word) } }
+        }
+        let notes = board.archivedLists.filter { visible($0.personal) && ($0.personal || $0.useForSuggestions) && $0.id != attached }
+        let about = notes.filter(fits)
+        var room = room
+        var lines: [String] = []
+        for list in (about + notes.filter { note in !about.contains { $0.id == note.id } }).prefix(100) {
+            var line = "\(ref(list: list.id)!) “\(list.title)” \(list.kind.rawValue)\(list.personal ? " private" : "")"
+            line += " · started \(Day.text(list.created)) · archived \(Day.text(list.archived!))"
+            func names(_ items: [ListItem]) -> String {
+                items.prefix(60).map { String($0.title.prefix(80)) }.joined(separator: ", ")
+            }
+            let (done, left) = (list.checks.filter(\.checked), list.checks.filter { !$0.checked })
+            var more = done.isEmpty ? "" : " · ticked: \(names(done))"
+            if !left.isEmpty { more += " · \(done.isEmpty ? "had" : "left undone"): \(names(left))" }
+            let words = list.items.filter { $0.style == .text && $0.table == nil }.map(\.title).joined(separator: " ")
+            if !words.trimmed.isEmpty { more += " · text: \(words.prefix(400))" }
+            for table in list.items.compactMap(\.table) { more += " · table: " + table.texts.prefix(12).map { $0.joined(separator: " | ") }.joined(separator: " / ").prefix(400) }
+            if line.count + more.count <= room { line += more }
+            guard line.count <= room else { break }
+            room -= line.count
+            lines.append(line)
+        }
+        return lines
     }
 
     private func describe(_ task: NestTask) -> String {
@@ -309,7 +346,7 @@ final class AgentRun {
         return "l\(counter)"
     }
 
-    private func ref(item id: UUID, in list: UUID) -> String {
+    func ref(item id: UUID, in list: UUID) -> String {
         if let key = items.first(where: { $0.value.item == id })?.key { return key }
         let listRef = ref(list: list) ?? "l?"
         let count = items.keys.filter { $0.hasPrefix(listRef + ".") }.count
@@ -344,6 +381,19 @@ final class AgentRun {
         counter += 1
         dates["d\(counter)"] = id
         return "d\(counter)"
+    }
+
+    /// The ref of a record this chat may see.
+    func ref(for link: AgentLog.Link) -> String? {
+        guard title(of: link) != nil else { return nil }
+        switch link.kind {
+        case .task: return ref(task: link.id)
+        case .list: return ref(list: link.id)
+        case .routine: return ref(routine: link.id)
+        case .area: return ref(area: link.id)
+        case .memory: return board.memories[id: link.id].flatMap { visible($0.personal) ? ref(memory: link.id) : nil }
+        case .date: return board.dates[id: link.id].flatMap { visible($0.personal) ? ref(date: link.id) : nil }
+        }
     }
 
     func event(for ref: String) -> DayEvent? { shown[ref] }
@@ -504,7 +554,9 @@ final class AgentRun {
                     "kind": ["type": "string", "enum": ListKind.allCases.map(\.rawValue)],
                     "items": ["type": "array", "items": newItem], "pinned": flag,
                 ], ["title"]),
-            tool("update_list", "Rename, pin or unpin a note.", ["list": text, "title": text, "pinned": flag], ["list"]),
+            tool(
+                "update_list", "Rename, pin or unpin a note, or archive it. Archived false moves it back among the notes in use.",
+                ["list": text, "title": text, "pinned": flag, "archived": flag], ["list"]),
             tool("delete_list", "Delete a note and everything in it.", ["list": text], ["list"]),
             tool("add_items", "Add checklist items, text or tables to an existing note.", ["list": text, "items": ["type": "array", "items": newItem]], ["list", "items"]),
             tool(
@@ -922,13 +974,16 @@ final class AgentRun {
 
         case "update_list":
             var list = try findList(try args.required("list"))
-            let old = list.title
+            let old = list
             if let title = args.text("title"), !title.isEmpty { list.title = title }
             if let pinned = args.flag("pinned") { list.pinned = pinned }
+            if let archived = args.flag("archived"), archived != (list.archived != nil) { list.archived = archived ? .now : nil }
             guard list != board.lists[id: list.id] else { return "Nothing to change." }
             touch(list: list.id)
             board.lists[id: list.id] = list
-            say(old == list.title ? "\(list.pinned ? "Pinned" : "Unpinned") “\(list.title)”" : "Renamed “\(old)” to “\(list.title)”")
+            if old.title != list.title { say("Renamed “\(old.title)” to “\(list.title)”") }
+            if old.pinned != list.pinned { say("\(list.pinned ? "Pinned" : "Unpinned") “\(list.title)”") }
+            if old.archived != list.archived { say(list.archived == nil ? "Moved “\(list.title)” back to Notes" : "Archived “\(list.title)”") }
             return "Updated."
 
         case "delete_list":
@@ -940,6 +995,9 @@ final class AgentRun {
 
         case "add_items":
             var list = try findList(try args.required("list"))
+            guard list.archived == nil else {
+                throw AgentError(text: "“\(list.title)” is archived. Make a new note, or move it back first with update_list and archived false.")
+            }
             let entries = args.objects("items").compactMap(Self.item)
             guard !entries.isEmpty else { throw AgentError(text: "Give at least one item.") }
             guard list.items.count + entries.count <= 500 else { throw AgentError(text: "The note would be too long.") }
@@ -1242,7 +1300,7 @@ final class AgentRun {
         return ListItem(title: String(title.prefix(500)), section: args.text("section") ?? "", detail: args.text("detail") ?? "")
     }
 
-    static func stamp(_ date: Date) -> String {
+    nonisolated static func stamp(_ date: Date) -> String {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.dateFormat = "yyyy-MM-dd HH:mm"

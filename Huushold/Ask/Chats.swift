@@ -148,7 +148,7 @@ struct ChatsList: View {
                 Menu {
                     Button("New chat", systemImage: "plus.bubble") { open(.new(personal: personal)) }
                     Section("About a note") {
-                        ForEach(store.board.lists.filter { personal || !$0.personal }) { list in
+                        ForEach(store.board.openLists.filter { personal || !$0.personal }) { list in
                             Button(list.title, systemImage: list.kindIcon) {
                                 open(ChatThread(personal: personal, list: list.id))
                             }

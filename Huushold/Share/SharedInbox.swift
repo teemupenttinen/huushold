@@ -12,7 +12,7 @@ struct SharedItem: Codable, Equatable, Identifiable, Sendable {
     var text = ""
     var link: String? = nil
     var photos = 0
-    /// Shown once already. It then waits on Today instead of opening by itself.
+    /// Shown once already. It then waits on Home instead of opening by itself.
     var seen = false
 
     var isEmpty: Bool { text.isEmpty && link == nil && photos == 0 }

@@ -189,7 +189,7 @@ struct ChatView: View {
                 .disabled(privateSource || sending != nil)
                 .accessibilityLabel(isPrivate ? "Only you can see this chat" : "Visible to you and \(store.partner)")
                 .accessibilityIdentifier("chat.audience")
-                if !messages.isEmpty { chatOptions }
+                chatOptions
             }
             // Under the Ask sheet, that's the chat to use: it would be here twice.
             if store.chat == nil || openPage != nil {
@@ -226,12 +226,38 @@ struct ChatView: View {
 
     private var chatOptions: some View {
         Menu {
-            if current.canRename { Button("Rename chat", systemImage: "pencil") { startRenaming(current) } }
-            Button(current.deleteLabel, systemImage: "trash", role: .destructive) { clearing = current }
+            if current.canRename, !messages.isEmpty { Button("Rename chat", systemImage: "pencil") { startRenaming(current) } }
+            answersFrom
+            if !messages.isEmpty {
+                Button(current.deleteLabel, systemImage: "trash", role: .destructive) { clearing = current }
+            }
         } label: {
             dots.frame(width: 44, height: 32, alignment: .trailing)
         }
         .disabled(sending != nil).accessibilityLabel("Chat options").accessibilityIdentifier("ask.options")
+    }
+
+    /// Which AI answers, and its account.
+    private var answersFrom: some View {
+        Menu {
+            // What's really used: a choice that's no longer set up falls back to this iPhone.
+            Picker("Answers from", selection: Binding(get: { remote ? source : "local" }, set: { source = $0 })) {
+                Text("This iPhone").tag("local")
+                if account.canUsePlan { Text("ChatGPT plan").tag("plan") }
+                if apiKey.isReady { Text("My OpenAI key (\(apiKey.model))").tag("key") }
+                if LocalClaude.enabled { Text("Claude on this Mac").tag("claude") }
+            }
+            Divider()
+            Button(account.isConnected ? "ChatGPT account" : "Sign in with ChatGPT") { showAccount = true }
+            Button(apiKey.hasKey ? "OpenAI API key" : "Add an OpenAI API key") { showKey = true }
+            if usingKey {
+                Link("Usage", destination: OpenAIKey.usageURL)
+            } else if usingPlan {
+                Link("Manage usage", destination: ChatGPTAccount.usageURL)
+            }
+        } label: {
+            Label("Answers from", systemImage: "sparkles")
+        }.accessibilityIdentifier("ask.source")
     }
 
     private func recent(_ count: Int) -> [ChatLine] { showsAll ? messages : Array(messages.suffix(count)) }
@@ -325,10 +351,8 @@ struct ChatView: View {
     private var tabHeader: some View {
         PageHeader(title) {
             HStack(spacing: 0) {
-                if !messages.isEmpty {
-                    chatOptions
-                    newChatButton(size: 19, height: 40)
-                }
+                chatOptions
+                if !messages.isEmpty { newChatButton(size: 19, height: 40) }
                 Button(action: browse) {
                     Image(systemName: "list.bullet").font(.system(size: 19)).foregroundStyle(Color.muted)
                         .frame(width: 44, height: 40, alignment: .trailing).contentShape(Rectangle())
@@ -353,10 +377,8 @@ struct ChatView: View {
                     }
                     .buttonStyle(.plain).disabled(sending != nil).accessibilityIdentifier("ask.chats")
                     Spacer()
-                    if !messages.isEmpty {
-                        chatOptions
-                        newChatButton(size: 17, height: 32)
-                    }
+                    chatOptions
+                    if !messages.isEmpty { newChatButton(size: 17, height: 32) }
                 }
                 SheetTop(title: title)
             }
@@ -443,9 +465,6 @@ struct ChatView: View {
                 if let log = line.actions {
                     ActionsCard(messageID: line.id, log: log)
                 }
-                if line.via != "On this iPhone" || remote {
-                    Text(line.via).font(.nest(12)).foregroundStyle(Color.muted)
-                }
             }.frame(maxWidth: .infinity, alignment: .leading)
         } else {
             let mine = line.author == store.me
@@ -480,39 +499,7 @@ struct ChatView: View {
 
     private var composer: some View {
         VStack(spacing: 8) {
-            if !inline || engaged {
-            HStack {
-                Menu {
-                    Button("On this iPhone") { source = "local" }
-                    if account.canUsePlan {
-                        Button("Use ChatGPT plan") { source = "plan" }
-                    }
-                    if apiKey.isReady {
-                        Button("Use my OpenAI key (\(apiKey.model))") { source = "key" }
-                    }
-                    if LocalClaude.enabled {
-                        Button("Use Claude on this Mac") { source = "claude" }
-                    }
-                    Divider()
-                    Button(account.isConnected ? "ChatGPT account" : "Sign in with ChatGPT") { showAccount = true }
-                    Button(apiKey.hasKey ? "OpenAI API key" : "Add an OpenAI API key") { showKey = true }
-                } label: {
-                    Label(
-                        usingClaude
-                            ? "Using Claude on this Mac"
-                            : usingKey ? "Using \(apiKey.model)" : usingPlan ? "Using ChatGPT plan" : "On this iPhone",
-                        systemImage: "chevron.down")
-                }.disabled(sending != nil)
-                .accessibilityIdentifier("ask.source")
-                Spacer()
-                if usingKey {
-                    Link("Usage", destination: OpenAIKey.usageURL)
-                } else if usingPlan {
-                    Link("Manage usage", destination: ChatGPTAccount.usageURL)
-                }
-            }.font(.nest(12, .semibold)).foregroundStyle(Color.muted)
-            if remote { PhotoTray(images: $images) }
-            }
+            if remote, !inline || engaged { PhotoTray(images: $images) }
             HStack(spacing: 10) {
                 TextAttachmentButton(text: $draft, images: remote ? $images : nil)
                 TextField(placeholder, text: $draft, axis: .vertical)
@@ -634,7 +621,7 @@ private struct ReviewCard: View {
     @State private var error: String?
     private var label: String {
         switch card.kind {
-        case .tasks: "Add to Today"
+        case .tasks: "Add to Tasks"
         case .add: "Add to note"
         case .list: "Create note"
         case .link: "Link to day"

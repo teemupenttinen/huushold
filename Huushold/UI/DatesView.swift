@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// "Looking ahead" on Today: at most two things a day, each one tap away from being someone's task.
+/// "Looking ahead" on Home: a few things a day, each one tap away from being someone's task or already done.
 struct AheadSection: View {
     @Environment(NestStore.self) private var store
     @Environment(OpenAIKey.self) private var apiKey
@@ -14,29 +14,33 @@ struct AheadSection: View {
 
     private var route: OpenAIRoute? { OpenAIRoute.current(key: apiKey, account: account, source: source) }
     private var ahead: LookingAhead { store.ahead }
-    private var showsIntro: Bool { !introduced && store.board.dates.isEmpty && ahead.suggestions.isEmpty }
+    private var showsIntro: Bool { !introduced && !tailored && store.board.dates.isEmpty && ahead.suggestions.isEmpty }
+    private var offersAI: Bool { route != nil && !tailored && !offered }
 
     var body: some View {
         // A stack even when empty, so there's something for the work below to hang on.
         VStack(alignment: .leading, spacing: 0) {
-            if !ahead.suggestions.isEmpty || ahead.writing || showsIntro {
+            if !ahead.suggestions.isEmpty || ahead.writing || ahead.done != nil || showsIntro || offersAI {
                 LinkHeading(title: "Looking ahead", route: .dates, identifier: "dates.open", addLabel: "Add a date") { adding = true }
-                    .padding(.bottom, 8)
+                    .padding(.top, .sectionGap).padding(.bottom, 8)
                 if ahead.writing && ahead.suggestions.isEmpty {
                     HStack(spacing: 10) {
                         ProgressView()
                         Text("Seeing what’s coming…").font(.nest(15, .regular)).foregroundStyle(Color.muted)
                     }.frame(minHeight: 44)
                 }
+                if let done = ahead.done { AheadDone(text: done.text) { ahead.undo(in: store) } }
                 VStack(spacing: 12) { ForEach(ahead.suggestions) { AheadCard(suggestion: $0) } }
-                if ahead.suggestions.isEmpty, !ahead.writing { intro }
-                if route != nil, !tailored, !offered, !ahead.suggestions.isEmpty {
-                    Button("Let AI fit these to us", systemImage: "sparkles") { consent = true }
+                if showsIntro, !ahead.writing { intro }
+                if offersAI {
+                    Button("Let AI suggest things for us", systemImage: "sparkles") { consent = true }
                         .font(.nest(15, .medium)).foregroundStyle(Color.violet).frame(minHeight: 44).padding(.top, 4)
                 }
             }
         }
         .animation(.snappy, value: ahead.suggestions)
+        .animation(.snappy, value: ahead.done?.text)
+        .onDisappear { ahead.clearDone() }
         .task(id: stamp) { await store.lookAhead(route: tailored ? route : nil) }
         .sheet(isPresented: $adding) { DateEditor(item: KeyDate(title: "", day: Day.text(.now)), existing: false) }
         .modifier(AheadConsent(shown: $consent, service: route?.via == LocalClaude.via ? "Claude" : "OpenAI"))
@@ -55,12 +59,13 @@ struct AheadSection: View {
 
     /// When any of this changes, there may be something else to show.
     private struct Stamp: Hashable {
-        var day: String, dates: [KeyDate], memories: [Memory], tasks: [NestTask], calendar: Int, chosen: Set<String>, ai: String?
+        var day: String, dates: [KeyDate], memories: [Memory], tasks: [NestTask], lists: [NestList], routines: [Routine]
+        var calendar: Int, chosen: Set<String>, ai: String?
     }
     private var stamp: Stamp {
         Stamp(
             day: Day.text(.now), dates: store.board.dates, memories: store.board.memories, tasks: store.board.tasks,
-            calendar: CalendarFeed.shared.revision, chosen: CalendarFeed.shared.selected, ai: tailored ? route?.via : nil)
+            lists: store.board.lists, routines: store.board.routines, calendar: CalendarFeed.shared.revision, chosen: CalendarFeed.shared.selected, ai: tailored ? route?.via : nil)
     }
 }
 
@@ -70,12 +75,12 @@ private struct AheadConsent: ViewModifier {
     @Binding var shown: Bool
     let service: String
     func body(content: Content) -> some View {
-        content.alert("Let \(service) look ahead for you?", isPresented: $shown) {
+        content.alert("Let \(service) suggest things for you?", isPresented: $shown) {
             Button("Continue") { (tailored, offered) = (true, true) }
             Button("Not now", role: .cancel) { offered = true }
         } message: {
             Text(
-                "Once a day, when you open Today, Huushold sends your shared tasks, notes, routines, areas, memory and dates, and the next four months of the calendars you chose, to \(service). Private items aren’t sent. You can turn this off under Dates."
+                "Once a day, when you open Home, Huushold sends your shared tasks, notes, archived notes, routines, areas, memory and dates, how often tasks were put off and groceries bought, which suggestions you took or turned down, and the next four months of the calendars you chose, to \(service). Private items aren’t sent. Nothing changes until you tap a suggestion. You can turn this off under Dates."
             )
         }
     }
@@ -93,10 +98,12 @@ private struct AheadCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .top, spacing: 12) {
-                Image(systemName: suggestion.kind.icon).font(.system(size: 17)).foregroundStyle(Color.violet).frame(width: 22, height: 24)
+                Image(systemName: suggestion.options?.first?.first?.icon ?? suggestion.kind.icon).font(.system(size: 17)).foregroundStyle(Color.violet).frame(width: 22, height: 24)
                 VStack(alignment: .leading, spacing: 6) {
                     Text(suggestion.message).font(.nest(16, .regular)).foregroundStyle(Color.ink).fixedSize(horizontal: false, vertical: true)
-                    Text(detail).font(.nest(13, .regular)).foregroundStyle(Color.muted)
+                    ForEach(details, id: \.self) {
+                        Text($0).font(.nest(13, .regular)).foregroundStyle(Color.muted).fixedSize(horizontal: false, vertical: true)
+                    }
                     if !suggestion.steps.isEmpty {
                         VStack(alignment: .leading, spacing: 3) {
                             ForEach(suggestion.steps, id: \.self) { Text("• \($0)") }
@@ -106,7 +113,7 @@ private struct AheadCard: View {
                 Spacer(minLength: 0)
                 Menu {
                     Button("Remind me later", systemImage: "clock") { store.ahead.postpone(suggestion) }
-                    Button("Not needed this time", systemImage: "xmark") { store.ahead.decline(suggestion, in: store) }
+                    Button(suggestion.options == nil ? "Not needed this time" : "No thanks", systemImage: "xmark") { store.ahead.decline(suggestion, in: store) }
                     if let link = suggestion.link, store.exists(link) {
                         Button(link.kind == .date ? "Edit the date" : "Open where it’s from", systemImage: "arrow.up.right") { store.open(link) }
                     }
@@ -115,36 +122,85 @@ private struct AheadCard: View {
                         .contentShape(Rectangle())
                 }.accessibilityLabel("More about \(suggestion.title)").accessibilityIdentifier("ahead.more")
             }
-            if !suggestion.personal {
+            if !suggestion.personal, suggestion.options == nil {
                 Text("Who takes it?").font(.nest(14, .medium)).foregroundStyle(Color.ink).padding(.leading, 34).padding(.bottom, -4)
             }
-            HStack(spacing: 8) {
-                ForEach(people, id: \.self) { name in
-                    Button { store.ahead.take(suggestion, owner: name, in: store) } label: {
-                        HStack(spacing: 8) {
-                            NestAvatar(name: name, size: 22)
-                            Text(suggestion.personal ? "I’ll take it" : name).font(.nest(14, .medium)).foregroundStyle(Color.ink).lineLimit(1)
-                        }
-                        .padding(.leading, 8).padding(.trailing, 14).frame(minHeight: 38).background(Color.field, in: Capsule())
+            if let options = suggestion.options {
+                // Side by side when they fit.
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 8) {
+                        choices(options)
+                        Spacer(minLength: 0)
+                        help
                     }
-                    .buttonStyle(.plain).accessibilityLabel(suggestion.personal ? "I’ll take it" : "\(name) takes it")
-                }
-                Spacer(minLength: 0)
-                if !suggestion.help.isEmpty {
-                    Button("Get help", systemImage: "sparkles") { store.ask(prompt: suggestion.help) }
-                        .font(.nest(14, .medium)).foregroundStyle(Color.violet).frame(minHeight: 38)
-                        .accessibilityHint(suggestion.help)
-                }
-            }.padding(.leading, 34)
+                    VStack(alignment: .leading, spacing: 8) {
+                        choices(options)
+                        help
+                    }
+                }.padding(.leading, 34)
+            } else {
+                HStack(spacing: 8) {
+                    ForEach(people, id: \.self) { name in
+                        Button { store.ahead.take(suggestion, owner: name, in: store) } label: {
+                            HStack(spacing: 8) {
+                                NestAvatar(name: name, size: 22)
+                                Text(suggestion.personal ? "I’ll take it" : name).font(.nest(14, .medium)).foregroundStyle(Color.ink).lineLimit(1)
+                            }
+                            .padding(.leading, 8).padding(.trailing, 14).frame(minHeight: 38).background(Color.field, in: Capsule())
+                        }
+                        .buttonStyle(.plain).accessibilityLabel(suggestion.personal ? "I’ll take it" : "\(name) takes it")
+                    }
+                    Spacer(minLength: 0)
+                    help
+                }.padding(.leading, 34)
+            }
         }
         .panel()
         .accessibilityElement(children: .contain).accessibilityIdentifier("ahead.card")
     }
 
-    private var detail: String {
+    private func choices(_ options: [[IdeaChange]]) -> some View {
+        ForEach(Array(options.enumerated()), id: \.offset) { index, option in
+            Button { store.ahead.choose(option, of: suggestion, in: store) } label: {
+                Text(option.count > 1 && options.count == 1 ? "Do it" : option[0].label).font(.nest(14, .medium)).foregroundStyle(Color.ink)
+                    .lineLimit(1).padding(.horizontal, 16).frame(minHeight: 38).background(Color.field, in: Capsule())
+            }
+            .buttonStyle(.plain).accessibilityHint(option.map(\.summary).joined(separator: ", ")).accessibilityIdentifier("ahead.option.\(index)")
+        }
+    }
+
+    @ViewBuilder private var help: some View {
+        if !suggestion.help.isEmpty {
+            Button("Get help", systemImage: "sparkles") { store.ask(prompt: suggestion.help) }
+                .font(.nest(14, .medium)).foregroundStyle(Color.violet).lineLimit(1).frame(minHeight: 38)
+                .accessibilityHint(suggestion.help)
+        }
+    }
+
+    /// What a tap does, for each choice, then where it's from.
+    private var details: [String] {
+        if let options = suggestion.options {
+            return options.map { $0.map(\.summary).joined(separator: ". ") }
+        }
         let day = Date.FormatStyle.dateTime.day().month(.abbreviated)
+        let by = suggestion.timed == true ? IdeaChange.when(suggestion.by) : suggestion.by.formatted(day)
         let own = suggestion.personal ? "Only you see this" : ""
-        return ["“\(suggestion.task)” by \(suggestion.by.formatted(day))", suggestion.origin, own].filter { !$0.isEmpty }.joined(separator: " · ")
+        return [["“\(suggestion.task)” by \(by)", suggestion.origin, own].filter { !$0.isEmpty }.joined(separator: " · ")]
+    }
+}
+
+/// What the last tap did, while Home stays open.
+private struct AheadDone: View {
+    let text: String
+    let undo: () -> Void
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
+            Image(systemName: "checkmark").font(.system(size: 14, weight: .medium)).foregroundStyle(Color.muted).frame(width: 22)
+            Text(text).font(.nest(15, .regular)).foregroundStyle(Color.muted).fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+            Button("Undo", action: undo).font(.nest(15, .medium)).foregroundStyle(Color.violet).frame(minHeight: 44)
+                .accessibilityIdentifier("ahead.undo")
+        }.padding(.bottom, 12)
     }
 }
 
@@ -169,7 +225,7 @@ struct DatesView: View {
             VStack(alignment: .leading, spacing: .sectionGap) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Dates").font(.page).tracking(-0.9).accessibilityAddTraits(.isHeader)
-                    Text("Huushold brings these up on Today early enough to act on, at most two a day.")
+                    Text("Huushold brings these up on Home early enough to act on.")
                         .font(.nest(14, .regular)).foregroundStyle(Color.muted)
                 }
                 VStack(spacing: 0) {
@@ -190,17 +246,26 @@ struct DatesView: View {
                 }
                 VStack(alignment: .leading, spacing: 8) {
                     if route != nil {
-                        Toggle("Fit suggestions to us with \(service)", isOn: Binding(get: { tailored }, set: { $0 ? (consent = true) : (tailored = false) }))
+                        Toggle("Daily suggestions from \(service)", isOn: Binding(get: { tailored }, set: { $0 ? (consent = true) : (tailored = false) }))
                             .tint(.violet).accessibilityIdentifier("dates.ai")
                         if tailored, let problem = store.ahead.problem {
                             Text("The last try didn’t work, so suggestions come from the dates alone. \(problem)")
                                 .font(.nest(13, .regular)).foregroundStyle(Color.muted)
                         }
+                        if tailored {
+                            HStack(spacing: 10) {
+                                LittleButton(store.ahead.writing ? "Looking…" : "Look again now") {
+                                    store.ahead.again()
+                                    Task { await store.lookAhead(route: route) }
+                                }.disabled(store.ahead.writing).accessibilityIdentifier("dates.again")
+                                if store.ahead.writing { ProgressView() }
+                            }
+                        }
                     }
                     Text(
                         route == nil
-                            ? "Connect OpenAI in Household settings to have suggestions fitted to you, using your notes and memory."
-                            : "It uses your shared notes, memory and calendar to word suggestions, add steps and find other things worth preparing for."
+                            ? "Connect OpenAI in Household settings to get suggestions of things to add or do, from your notes, tasks and calendar."
+                            : "Once a day it looks through your shared tasks, notes, memory and calendar for what’s missing, what’s stuck and what’s coming. Up to three suggestions a day, and nothing changes until you tap one."
                     ).font(.nest(13, .regular)).foregroundStyle(Color.muted)
                 }
             }.page()

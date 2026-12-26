@@ -23,8 +23,9 @@ struct AskScope {
         giftDestination = personal ? board.lists.first { $0.personal && $0.title.listKey == "gift ideas" }?.id : nil
         // Explicit attachments are usable for this conversation. Other lists must be opted in.
         var filtered = board
+        // Of the archived ones only packing lists: they're what a new one starts from.
         filtered.lists = board.lists.filter {
-            (!$0.personal || personal) && ($0.id == context.list || (board.useSuggestions && $0.useForSuggestions))
+            (!$0.personal || personal) && ($0.archived == nil || $0.kind == .packing || $0.id == context.list) && ($0.id == context.list || (board.useSuggestions && $0.useForSuggestions))
         }
         filtered.memories = board.useSuggestions ? board.memories.filter { !$0.personal || personal } : []
         filtered.messages = board.messages(
@@ -39,7 +40,7 @@ struct AskScope {
         let terms = Set(
             query.lowercased().split(whereSeparator: { !$0.isLetter && !$0.isNumber }).filter { $0.count > 3 }.map(
                 String.init))
-        let ranked = board.lists.map { item -> (NestList, Int) in
+        let ranked = board.lists.filter { $0.archived == nil || $0.id == list?.id }.map { item -> (NestList, Int) in
             let words = Set(
                 item.title.lowercased().split(whereSeparator: { !$0.isLetter && !$0.isNumber }).map(String.init))
             return (item, words.intersection(terms).count)
@@ -185,7 +186,7 @@ enum LocalAssistant {
                     suggestion: Suggestion(kind: .add, title: current.title, lines: lines, target: current.id))
             }
             return Reply(
-                text: "Add to Today?", suggestion: Suggestion(kind: .tasks, title: "New tasks", lines: splitTasks(raw)))
+                text: "Add to Tasks?", suggestion: Suggestion(kind: .tasks, title: "New tasks", lines: splitTasks(raw)))
         }
         if q.contains("packing list") && (q.contains("make") || q.contains("create") || q.contains("new")) {
             let historical = board.lists.filter { $0.kind == .packing }.flatMap { $0.checks.map(\.title) }

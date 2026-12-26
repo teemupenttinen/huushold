@@ -9,7 +9,7 @@ struct DevNote: Codable, Identifiable, Equatable {
     var id = UUID()
     var kind: Kind
     var text: String
-    /// Where the app was when the note was started, for example "Today › Task “Buy milk” › Ask Huushold".
+    /// Where the app was when the note was started, for example "Home › Task “Buy milk” › Ask Huushold".
     var screen: String
     var date: Date
     var screenshot: Bool
@@ -172,6 +172,7 @@ extension NestStore {
             case .calendar: parts.append("Calendar")
             case .tasks: parts.append("Tasks")
             case .dates: parts.append("Dates")
+            case .archive: parts.append("Archive")
             }
         }
         if showSettings { parts.append("Settings") }

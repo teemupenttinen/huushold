@@ -39,7 +39,7 @@ final class HuusholdUITests: XCTestCase {
         XCTAssertFalse(app.buttons["shared.waiting"].exists)
     }
 
-    /// Closed without deciding, it waits on Today.
+    /// Closed without deciding, it waits on Home.
     func testSomethingSharedWaitsOnTodayUntilHandled() {
         let app = launch(["-uitestShared"])
         XCTAssertTrue(app.staticTexts["Shared with Huushold"].waitForExistence(timeout: 8))
@@ -64,7 +64,7 @@ final class HuusholdUITests: XCTestCase {
         let take = app.buttons["Mikko takes it"].firstMatch
         XCTAssertTrue(app.buttons["dates.open"].waitForExistence(timeout: 5))
         // Clear of the tab bar too, which would take the tap.
-        for _ in 0..<4 where take.frame.maxY > app.buttons["tab.Today"].frame.minY - 20 { app.swipeUp(velocity: .slow) }
+        for _ in 0..<4 where take.frame.maxY > app.buttons["tab.Home"].frame.minY - 20 { app.swipeUp(velocity: .slow) }
         XCTAssertTrue(app.staticTexts["Ella turns 8 in 3 weeks. Nobody has the gift yet."].exists)
         snapshot("nest-ahead")
         take.tap()
@@ -72,7 +72,7 @@ final class HuusholdUITests: XCTestCase {
         XCTAssertFalse(app.staticTexts["Ella turns 8 in 3 weeks. Nobody has the gift yet."].exists)
 
         let dates = app.buttons["dates.open"]
-        for _ in 0..<4 where dates.frame.maxY > app.buttons["tab.Today"].frame.minY - 20 { app.swipeUp(velocity: .slow) }
+        for _ in 0..<4 where dates.frame.maxY > app.buttons["tab.Home"].frame.minY - 20 { app.swipeUp(velocity: .slow) }
         dates.tap()
         XCTAssertTrue(app.staticTexts["Mikko’s passport"].waitForExistence(timeout: 5))
         snapshot("nest-dates")
@@ -84,6 +84,49 @@ final class HuusholdUITests: XCTestCase {
         snapshot("nest-date-editor")
         app.buttons["Save date"].tap()
         XCTAssertTrue(app.staticTexts["Grandpa’s birthday"].waitForExistence(timeout: 5))
+    }
+
+    /// The AI's ideas come with ready changes: one tap makes one, and Undo takes it back.
+    func testSuggestionsMakeChangesInOneTap() {
+        let app = launch(["-uitestIdeas"])
+        let add = app.buttons["Add to Groceries"]
+        XCTAssertTrue(add.waitForExistence(timeout: 8))
+        let edge = app.buttons["tab.Home"].frame.minY - 20
+        for _ in 0..<6 where add.frame.maxY > edge { app.swipeUp(velocity: .slow) }
+        XCTAssertTrue(app.staticTexts["Adds Flour and Strawberry jam to “Groceries”"].exists)
+        snapshot("nest-ideas")
+        add.tap()
+        let undo = app.buttons["ahead.undo"]
+        XCTAssertTrue(undo.waitForExistence(timeout: 5))
+        XCTAssertFalse(add.exists)
+        snapshot("nest-ideas-done")
+        undo.tap()
+        XCTAssertTrue(add.waitForExistence(timeout: 5))
+        XCTAssertFalse(undo.exists)
+
+        let delete = app.buttons["Delete it"]
+        for _ in 0..<6 where delete.frame.maxY > edge { app.swipeUp(velocity: .slow) }
+        XCTAssertTrue(app.buttons["Move it"].exists)
+        snapshot("nest-ideas-choice")
+        delete.tap()
+        XCTAssertTrue(undo.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Complete Book the daycare meeting"].exists)
+    }
+
+    /// Which AI answers is chosen in the chat's own menu, also before the first message.
+    func testChoosingWhatAnswers() {
+        let app = launch(["-localClaude"])
+        app.buttons["tab.Ask"].tap()
+        let options = app.buttons["ask.options"]
+        XCTAssertTrue(options.waitForExistence(timeout: 4))
+        snapshot("ask-plain")
+        options.tap()
+        XCTAssertTrue(app.buttons["Answers from"].waitForExistence(timeout: 4))
+        app.buttons["Answers from"].tap()
+        XCTAssertTrue(app.buttons["This iPhone"].waitForExistence(timeout: 4))
+        XCTAssertTrue(app.buttons["Claude on this Mac"].exists)
+        XCTAssertTrue(app.buttons["Add an OpenAI API key"].exists)
+        snapshot("ask-answers-from")
     }
 
     /// The pop-up chat about the open note, from its options.
@@ -110,9 +153,9 @@ final class HuusholdUITests: XCTestCase {
         history.tap()
     }
 
-    /// Every task, behind the "To do" title on Today.
+    /// Every task, behind the "Tasks" title on Home.
     private func openTasks(_ app: XCUIApplication) {
-        app.buttons["tab.Today"].tap()
+        app.buttons["tab.Home"].tap()
         XCTAssertTrue(app.buttons["tasks.open"].waitForExistence(timeout: 4))
         app.buttons["tasks.open"].tap()
         XCTAssertTrue(app.buttons["Everyone"].waitForExistence(timeout: 4))
@@ -124,9 +167,9 @@ final class HuusholdUITests: XCTestCase {
         snapshot("nest-today")
         let capture = app.buttons["capture.open"]
         XCTAssertEqual(capture.frame.midX, app.frame.midX, accuracy: 1, "Quick capture is in the middle of the bar")
-        app.buttons["tab.Home"].tap()
+        app.buttons["tab.Household"].tap()
         XCTAssertTrue(capture.isHittable, "on every tab")
-        for tab in ["Notes", "Home"] {
+        for tab in ["Notes", "Household"] {
             app.buttons["tab.\(tab)"].tap()
             XCTAssertTrue(app.buttons["tab.Ask"].firstMatch.waitForExistence(timeout: 4))
             XCTAssertTrue(app.buttons["tab.Ask"].firstMatch.isHittable, "Ask is in the bar on \(tab)")
@@ -153,7 +196,7 @@ final class HuusholdUITests: XCTestCase {
         XCTAssertTrue(field.waitForExistence(timeout: 4))
         XCTAssertTrue(app.staticTexts["Visible to you and Mikko"].exists)
         XCTAssertTrue(app.buttons["tab.Ask"].isSelected)
-        XCTAssertTrue(app.buttons["tab.Today"].isHittable, "the bar stays")
+        XCTAssertTrue(app.buttons["tab.Home"].isHittable, "the bar stays")
         XCTAssertFalse(app.buttons["Close"].exists, "it isn't a sheet")
         snapshot("ask-page")
 
@@ -161,13 +204,11 @@ final class HuusholdUITests: XCTestCase {
         field.typeText("Half a question")
         snapshot("ask-page-typing")
         // The bar is out of the way while typing: pull the keyboard down first.
-        app.scrollViews.firstMatch.swipeDown()
-        if app.keyboards.firstMatch.exists {
-            app.scrollViews.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-                .press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.98)))
-        }
-        XCTAssertTrue(app.buttons["tab.Today"].waitForExistence(timeout: 5))
-        app.buttons["tab.Today"].tap()
+        // By place: the keyboard's suggestions are a scroll view too. Beside the prompts, below the header.
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.45))
+            .press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.98)))
+        XCTAssertTrue(app.buttons["tab.Home"].waitForExistence(timeout: 5))
+        app.buttons["tab.Home"].tap()
         XCTAssertTrue(app.buttons["Household settings"].waitForExistence(timeout: 4))
         XCTAssertFalse(field.exists, "out of reach on another tab")
         app.buttons["tab.Ask"].tap()
@@ -205,6 +246,46 @@ final class HuusholdUITests: XCTestCase {
         mine.tap()
         XCTAssertTrue(mine.waitForNonExistence(timeout: 4))
         XCTAssertEqual(pinned.count, before)
+    }
+
+    func testSwipingArchivesAndDeletesANote() {
+        let app = launch()
+        app.buttons["tab.Notes"].tap()
+        func note(_ title: String) -> XCUIElement { app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch }
+        let christmas = note("Christmas 2026")
+        XCTAssertTrue(christmas.waitForExistence(timeout: 5))
+        christmas.swipeLeft()
+        XCTAssertTrue(app.buttons["Archive"].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.buttons["Delete"].exists)
+        snapshot("notes-swipe")
+        app.buttons["Archive"].tap()
+        XCTAssertTrue(app.buttons["notes.undo"].waitForExistence(timeout: 3))
+        XCTAssertTrue(christmas.waitForNonExistence(timeout: 3))
+        snapshot("notes-archived")
+
+        let archive = app.buttons["notes.archive"]
+        for _ in 0..<4 where !archive.isHittable { app.swipeUp() }
+        archive.tap()
+        XCTAssertTrue(app.staticTexts["Archive"].waitForExistence(timeout: 4))
+        XCTAssertTrue(christmas.waitForExistence(timeout: 4))
+        sleep(1)
+        snapshot("notes-archive")
+        christmas.tap()
+        XCTAssertTrue(app.buttons["note.unarchive"].waitForExistence(timeout: 4))
+        snapshot("notes-archived-open")
+        app.buttons["note.unarchive"].tap()
+        XCTAssertTrue(app.buttons["note.unarchive"].waitForNonExistence(timeout: 4))
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["Archive"].waitForExistence(timeout: 4))
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(app.buttons["New note"].waitForExistence(timeout: 4))
+        for _ in 0..<3 where !christmas.isHittable { app.swipeDown() }
+
+        christmas.swipeLeft()
+        app.buttons["Delete"].tap()
+        XCTAssertTrue(christmas.waitForNonExistence(timeout: 3))
+        app.buttons["notes.undo"].tap()
+        XCTAssertTrue(christmas.waitForExistence(timeout: 4))
     }
 
     func testChristmasLinkAndUndo() {
@@ -441,7 +522,7 @@ final class HuusholdUITests: XCTestCase {
         note.tap()
         note.typeText("Book the cabin")
         app.buttons["Review tasks"].tap()
-        app.buttons["Add to Today"].tap()
+        app.buttons["Add to Tasks"].tap()
         let done = app.buttons["Complete Book the cabin"]
         XCTAssertTrue(done.waitForExistence(timeout: 5))
         done.tap()
@@ -623,7 +704,6 @@ final class HuusholdUITests: XCTestCase {
         snapshot("tour-tasks")
         XCTAssertLessThan(
             app.buttons["capture"].firstMatch.frame.maxY,
-            // The back button is called Today too; the section is the lowest one.
             app.staticTexts.matching(identifier: "Today").allElementsBoundByIndex.map(\.frame.minY).max() ?? 0,
             "adding a task isn't part of a section")
         let fold = app.buttons.matching(NSPredicate(format: "label ENDSWITH 'completed'")).firstMatch
@@ -637,7 +717,7 @@ final class HuusholdUITests: XCTestCase {
         starting("Book the daycare meeting").tap()
         XCTAssertTrue(app.staticTexts["Ask Huushold"].waitForExistence(timeout: 4), "the chat is on the page")
         snapshot("tour-task")
-        app.buttons["tab.Home"].tap()
+        app.buttons["tab.Household"].tap()
         XCTAssertTrue(app.buttons["Manage areas"].waitForExistence(timeout: 4))
         snapshot("tour-home")
         app.swipeUp()
@@ -739,7 +819,6 @@ final class HuusholdUITests: XCTestCase {
             app.launchArguments += ["-uitest", "-localClaude", "-ask.source", "claude", "-ask.agentAgreed", "YES"]
             app.launch()
             app.buttons["tab.Ask"].tap()
-            XCTAssertTrue(app.buttons["Using Claude on this Mac"].waitForExistence(timeout: 4))
             let field = app.textFields["ask.message"]
             field.tap()
             field.typeText("Add a task for Mikko to fix the bike tomorrow")
@@ -790,7 +869,7 @@ final class HuusholdUITests: XCTestCase {
         note.tap()
         note.typeText("Book the cabin")
         app.buttons["Review tasks"].tap()
-        app.buttons["Add to Today"].tap()
+        app.buttons["Add to Tasks"].tap()
         XCTAssertTrue(app.buttons["Complete Book the cabin"].waitForExistence(timeout: 5))
         XCTAssertTrue(note.waitForNonExistence(timeout: 5), "the sheet has closed")
         sleep(1)
@@ -807,6 +886,30 @@ final class HuusholdUITests: XCTestCase {
             .firstMatch
         XCTAssertTrue(removal.waitForExistence(timeout: 5))
         snapshot("nest-history-restored")
+    }
+
+    /// A note started from Home is pinned, so it's there on the way back. One left empty isn't kept.
+    func testNewPinnedNoteFromToday() {
+        let app = launch()
+        let add = app.buttons["pinned.add"]
+        XCTAssertTrue(add.waitForExistence(timeout: 5))
+        let edge = app.buttons["tab.Home"].frame.minY - 20
+        for _ in 0..<6 where add.frame.maxY > edge - 80 { app.swipeUp(velocity: .slow) }
+        snapshot("pinned-add")
+        add.tap()
+        let title = app.descendants(matching: .any)["note.title"].firstMatch
+        XCTAssertTrue(title.waitForExistence(timeout: 5))
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(add.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["New note"].exists)
+        add.tap()
+        XCTAssertTrue(title.waitForExistence(timeout: 5))
+        title.tap()
+        title.typeText("Wifi and codes")
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(add.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Wifi and codes'")).firstMatch.waitForExistence(timeout: 5))
+        snapshot("pinned-added")
     }
 
     func testSectionsPerPerson() {

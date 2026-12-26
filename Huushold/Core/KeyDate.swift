@@ -333,6 +333,16 @@ struct AheadSuggestion: Codable, Equatable, Identifiable {
     var origin = ""
     var link: AgentLog.Link? = nil
     var ai = false
+    /// Ready changes to choose from, in place of a new task. Optional so suggestions saved before these still load.
+    var options: [[IdeaChange]]? = nil
+    /// `by` has a time of its own, such as when to be somewhere.
+    var timed: Bool? = nil
+    /// The calendar event it's about, by title and day. When that's moved or gone, so is this.
+    var event: String? = nil
+
+    static func eventKey(_ event: DayEvent) -> String { "\(event.title.trimmed.lowercased())|\(Day.text(event.start))" }
+    /// What it would do, in one line.
+    var offer: String { options.map { $0.map { $0.map(\.summary).joined(separator: ", ") }.joined(separator: " or ") } ?? task }
 
     /// The same task on both phones, so that both tapping at once doesn't make two.
     static func taskID(_ key: String) -> UUID {

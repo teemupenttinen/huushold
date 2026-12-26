@@ -122,10 +122,10 @@ final class WidgetTests: XCTestCase {
         store.open(list.url)
         try await Task.sleep(for: .milliseconds(700))
         XCTAssertEqual(store.path, [.list(list.id)])
-        store.tab = .home
+        store.tab = .household
         store.open(WidgetBoard.todayURL)
         try await Task.sleep(for: .milliseconds(700))
         XCTAssertEqual(store.path, [])
-        XCTAssertEqual(store.tab, .today)
+        XCTAssertEqual(store.tab, .home)
     }
 }

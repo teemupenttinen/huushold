@@ -1,10 +1,12 @@
 import SwiftUI
 
+/// The Home tab: what the day holds, what there is to do, and the pinned notes.
 struct TodayView: View {
+    @Environment(\.scenePhase) private var phase
     @Environment(NestStore.self) private var store
     @State private var showDone = false
     @State private var adding = false
-    private var pinned: [NestList] { Array(store.board.lists.filter(\.pinned).prefix(3)) }
+    private var pinned: [NestList] { Array(store.board.openLists.filter(\.pinned).prefix(3)) }
     private var open: [NestTask] { store.board.tasks.filter { $0.completed == nil } }
     private var complete: [NestTask] { store.board.tasks.filter { $0.completed != nil }.reversed() }
     private var routines: [Routine] { store.board.routines.filter(\.due) }
@@ -15,16 +17,18 @@ struct TodayView: View {
     }
 
     var body: some View {
+        // Read so the page is drawn again when the app is opened the next day.
+        let _ = phase
         ScrollViewReader { reader in
             ScrollView {
                 VStack(alignment: .leading, spacing: .sectionGap) {
                     PageHeader(
-                        "Today", subtitle: Date.now.formatted(.dateTime.weekday(.wide).day().month(.wide)),
+                        Date.now.formatted(.dateTime.weekday(.wide)), subtitle: Date.now.formatted(.dateTime.day().month(.wide)),
                         sparkle: PageSparkle(label: "Plan my day. \(briefingHint)", identifier: "briefing") { store.showBriefing = true })
                     SharedWaiting()
                     TodayCalendarSection()
                     VStack(spacing: 0) {
-                        LinkHeading(title: "To do", route: .tasks, identifier: "tasks.open", addLabel: "Add a task", addIdentifier: "capture") {
+                        LinkHeading(title: "Tasks", route: .tasks, identifier: "tasks.open", addLabel: "Add a task", addIdentifier: "capture") {
                             adding = true
                         }
                         if open.isEmpty && routines.isEmpty && !adding {
@@ -37,7 +41,7 @@ struct TodayView: View {
                             HStack(spacing: 14) {
                                 TickButton(false, label: "Complete \(routine.title)") { store.finishRoutine(routine) }
                                 Button {
-                                    store.tab = .home
+                                    store.tab = .household
                                 } label: {
                                     RowText(
                                         title: routine.title, detail: "\(routine.room) · \(routine.minutes) min",
@@ -51,11 +55,18 @@ struct TodayView: View {
                             Color.clear.frame(height: 26).id("newtask.end")
                         }
                         CompletedTasks(tasks: complete, expanded: $showDone)
+                        // In this stack, not its own section: with nothing to show it must take no space.
+                        AheadSection()
                     }
-                    AheadSection()
                     if !pinned.isEmpty {
                         VStack(spacing: 0) {
-                            NestHeading("Pinned notes") { EmptyView() }
+                            NestHeading("Pinned notes") {
+                                // Pinned, so it's here afterwards.
+                                Button { store.startNote(pinned: true) } label: {
+                                    Image(systemName: "plus").font(.system(size: 16)).frame(width: 44, height: 44, alignment: .trailing)
+                                        .contentShape(Rectangle())
+                                }.accessibilityLabel("New pinned note").accessibilityIdentifier("pinned.add")
+                            }
                             ForEach(pinned) { list in
                                 NavigationLink(value: Route.list(list.id)) {
                                     LibraryRow(
@@ -353,7 +364,7 @@ struct CaptureView: View {
                 .foregroundStyle(Color.violet).font(.nest(15, .semibold))
         }
         PrimaryButton(
-            drafts.isEmpty ? "Review tasks" : "Add to Today", icon: drafts.isEmpty ? "sparkles" : "checkmark"
+            drafts.isEmpty ? "Review tasks" : "Add to Tasks", icon: drafts.isEmpty ? "sparkles" : "checkmark"
         ) {
             if drafts.isEmpty {
                 drafts = LocalAssistant.splitTasks(note).map { title in

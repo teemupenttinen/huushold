@@ -29,6 +29,44 @@ final class NoteTests: XCTestCase {
         XCTAssertTrue(try JSONDecoder().decode(ListItem.self, from: old).isCheck)
     }
 
+    func testArchivingAndDeletingCanBeUndone() throws {
+        let store = NestStore(ephemeral: true)
+        let note = try XCTUnwrap(store.board.lists.first { note in store.board.lists.contains { $0.linkedID == note.id } })
+        let before = store.board.lists
+        store.board.lists[id: note.id]?.pinned = true
+        store.archive(note.id)
+        XCTAssertFalse(store.board.openLists.contains { $0.id == note.id })
+        XCTAssertEqual(store.board.archivedLists.map(\.id), [note.id])
+        XCTAssertFalse(SpokenActions.lists(store).contains { $0.id == note.id })
+        XCTAssertTrue(store.board.history.contains { $0.summary.hasPrefix("archived the note") })
+        XCTAssertEqual(try BoardCodec.decode(BoardCodec.encode(store.board, previous: [])).archivedLists.map(\.id), [note.id])
+        store.undoRemovedNote()
+        XCTAssertTrue(store.board.archivedLists.isEmpty)
+        XCTAssertEqual(store.board.lists[id: note.id]?.pinned, true)
+
+        store.board.lists = before
+        store.deleteNote(note.id)
+        XCTAssertNil(store.board.lists[id: note.id])
+        XCTAssertFalse(store.board.lists.contains { $0.linkedID == note.id })
+        store.undoRemovedNote()
+        XCTAssertEqual(store.board.lists, before, "The note is back in its place, with its links")
+        store.undoRemovedNote()
+        XCTAssertEqual(store.board.lists, before)
+    }
+
+    func testAskArchivesANoteAndPutsItBack() throws {
+        let store = NestStore(ephemeral: true)
+        let note = try XCTUnwrap(store.board.lists.first { !$0.personal && $0.linkedID == nil })
+        let run = AgentRun(store: store, personal: false)
+        let ref = try XCTUnwrap(run.ref(for: AgentLog.Link(kind: .list, id: note.id)))
+        XCTAssertEqual(run.perform("update_list", arguments: #"{"list":"\#(ref)","archived":true}"#), "Updated.")
+        XCTAssertEqual(run.lines, ["Archived “\(note.title)”"])
+        XCTAssertNotNil(store.board.lists[id: note.id]?.archived)
+        XCTAssertTrue(run.perform("add_items", arguments: #"{"list":"\#(ref)","items":[{"title":"Tacos"}]}"#).contains("archived"))
+        XCTAssertEqual(run.perform("update_list", arguments: #"{"list":"\#(ref)","archived":false}"#), "Updated.")
+        XCTAssertEqual(store.board.lists[id: note.id], note)
+    }
+
     func testTwoPeopleFillingDifferentCellsBothKeepTheirs() throws {
         var board = Board.fresh("Anna", "Mikko")
         board.lists = [note()]

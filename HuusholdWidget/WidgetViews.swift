@@ -25,11 +25,11 @@ struct TodoView: View {
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(due == 0 ? "Nothing due today" : "\(due) to do today")
             case .accessoryRectangular:
-                LockList(title: "To do", icon: "checklist", rows: open, empty: "Nothing left to do", ready: entry.board != nil)
+                LockList(title: "Tasks", icon: "checklist", rows: open, empty: "Nothing left to do", ready: entry.board != nil)
             default:
                 if let board = entry.board {
                     Panel(
-                        title: "To do", count: open.count, link: WidgetBoard.todayURL, rows: rows,
+                        title: "Tasks", count: open.count, link: WidgetBoard.todayURL, rows: rows,
                         empty: "Nothing left to do", first: board.first, now: entry.date)
                 } else {
                     Setup()

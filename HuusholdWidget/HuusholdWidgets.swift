@@ -34,7 +34,7 @@ struct BoardEntry: TimelineEntry {
 struct TodoWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "todo", provider: TodoProvider()) { TodoView(entry: $0) }
-            .configurationDisplayName("To do")
+            .configurationDisplayName("Tasks")
             .description("Your household’s tasks and routines. Tick them off right here.")
             .supportedFamilies([
                 .systemSmall, .systemMedium, .systemLarge, .accessoryRectangular, .accessoryCircular, .accessoryInline,

@@ -381,7 +381,7 @@ private struct SaveLinkButton: View {
                 }
             }
             Menu("Save to a note", systemImage: "note.text") {
-                ForEach(store.board.lists.filter { $0.personal == personal }) { list in
+                ForEach(store.board.openLists.filter { $0.personal == personal }) { list in
                     Button(list.title, systemImage: list.kindIcon) { store.board.save(link, list: list.id) }
                 }
             }

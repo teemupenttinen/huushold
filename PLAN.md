@@ -73,7 +73,7 @@ A tick has a small, crisp animation. Finishing a whole list ("All packed") gets 
 
 Cleaning is mostly physical work, but around it sits a lot of meta work: remembering when the sheets were last changed, noticing the bathroom is due, deciding who does what. That meta part is what lands on one person. The app should take it over completely, so cleaning just shows up when it's due and gets split fairly.
 
-Cleaning chores are **routines**, not tasks. They have no phases. They don't go on the board. They live in their own **Home** tab, and today's chores also show in the Today view and the widget.
+Cleaning chores are **routines**, not tasks. They have no phases. They don't go on the board. They live in the **Household** tab, and today's chores also show on Home and the widget.
 
 **A routine has**
 - **Room(s):** Kitchen, Bathroom, Bedroom, Whole home…

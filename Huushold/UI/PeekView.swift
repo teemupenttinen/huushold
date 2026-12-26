@@ -22,6 +22,7 @@ struct RoutePage: View {
             case .calendar: CalendarMonthView()
             case .tasks: TasksView()
             case .dates: DatesView()
+            case .archive: ArchiveView()
             }
         }
         .background(Color.snow.ignoresSafeArea())

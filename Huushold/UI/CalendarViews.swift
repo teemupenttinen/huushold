@@ -182,7 +182,7 @@ extension CalendarFeed {
     }
 }
 
-/// Pick which calendars Today shows. The choice stays on this iPhone.
+/// Pick which calendars Home shows. The choice stays on this iPhone.
 struct CalendarPickerView: View {
     @Environment(\.openURL) private var openURL
     @State private var feed = CalendarFeed.shared
@@ -214,12 +214,12 @@ struct CalendarPickerView: View {
                 }
             } else if feed.denied {
                 Section {
-                    Text("Huushold can’t read your calendars. Allow full access in Settings to show events on Today.")
+                    Text("Huushold can’t read your calendars. Allow full access in Settings to show events on Home.")
                     Button("Open Settings") { openURL(URL(string: UIApplication.openSettingsURLString)!) }
                 }
             } else {
                 Section {
-                    Text("Show events from the calendars you choose on Today. They stay on this iPhone and aren’t shared with the household.")
+                    Text("Show events from the calendars you choose on Home. They stay on this iPhone and aren’t shared with the household.")
                     Button("Allow calendar access") { Task { await feed.requestAccess() } }
                         .accessibilityIdentifier("calendar.allow")
                 }

@@ -134,9 +134,9 @@ struct AppRoot: View {
                     NavigationStack(path: $store.path) {
                         ZStack {
                             switch store.tab {
-                            case .today: TodayView()
+                            case .home: TodayView()
                             case .lists: ListsView()
-                            case .home: HomeView()
+                            case .household: HouseholdView()
                             case .ask: EmptyView()
                             }
                             // Once opened, Ask stays loaded: a half-written question, the open chat
@@ -148,7 +148,7 @@ struct AppRoot: View {
                         .onChange(of: store.tab) { if store.tab == .ask { askVisited = true } }
                         .tabEdges()
                         .background(Color.snow.ignoresSafeArea())
-                        // Names the back button "‹ Today", "‹ Notes"… as in Paper.
+                        // Names the back button "‹ Home", "‹ Notes"… as in Paper.
                         .navigationTitle(store.tab.rawValue)
                         .toolbar(.hidden, for: .navigationBar)
                         .tint(.violet)
@@ -248,15 +248,17 @@ struct NestDock: View {
     var body: some View {
         // Two on each side, which keeps Quick capture in the middle of the screen.
         HStack(spacing: 0) {
-            tab(.today)
-            tab(.lists)
-            CaptureButton()
             tab(.home)
+            tab(.lists)
+            Spacer(minLength: 0)
+            CaptureButton()
+            Spacer(minLength: 0)
+            tab(.household)
             tab(.ask)
         }
         .buttonStyle(.plain)
-        // Side margins keep the small items near each other instead of spread to the edges.
-        .padding(.horizontal, 28).padding(.top, 8)
+        // Each pair stays close together near its edge, and the room left goes around the big button.
+        .padding(.horizontal, 10).padding(.top, 8)
         .background(Color.snow)
     }
 
@@ -283,7 +285,7 @@ private struct DockItem: View {
             Image(systemName: symbol).font(.system(size: 19, weight: .regular)).frame(height: 22)
             Text(title).font(.nest(11, selected ? .semibold : .medium)).lineLimit(1)
         }
-        .frame(maxWidth: .infinity, minHeight: 49)
+        .frame(maxWidth: 68, minHeight: 49)
         .foregroundStyle(selected ? Color.violet : .muted)
         .contentShape(Rectangle())
     }

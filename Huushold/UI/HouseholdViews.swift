@@ -1,6 +1,6 @@
 import SwiftUI
 
-struct HomeView: View {
+struct HouseholdView: View {
     @Environment(NestStore.self) private var store
     @State private var edited: Routine?
     @State private var allRoutines = false
@@ -16,7 +16,7 @@ struct HomeView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: .sectionGap) {
-                PageHeader("Home")
+                PageHeader("Household")
                 VStack(spacing: 0) {
                     NestHeading(allRoutines ? "All routines" : "Routines") {
                         if !routines.isEmpty {
@@ -302,7 +302,7 @@ struct WeeklyView: View {
                             task.title, note: task.due?.formatted(date: .abbreviated, time: .omitted) ?? task.area,
                             owner: task.owner)
                     }
-                    let pending = store.board.lists.filter {
+                    let pending = store.board.openLists.filter {
                         !$0.personal && $0.kind == .packing && $0.pinned && $0.remaining > 0
                     }
                     ForEach(pending) { list in

@@ -107,7 +107,7 @@ struct ListDetailView: View {
                                 .toolbar { Button("Done") { showHistory = false } }
                         }
                     }
-                    .alert("Added to Today", isPresented: $promoted) {
+                    .alert("Added to Tasks", isPresented: $promoted) {
                         Button("OK", role: .cancel) {}
                     }
                     .alert(
@@ -176,6 +176,15 @@ struct ListDetailView: View {
         let sections = list.headings(for: visible)
         return List {
             Group {
+                if let day = list.archived {
+                    HStack {
+                        Label("Archived \(day.formatted(.dateTime.day().month(.wide).year()))", systemImage: "archivebox")
+                            .foregroundStyle(Color.muted)
+                        Spacer()
+                        Button("Move back") { store.unarchive(id) }.foregroundStyle(Color.violet).buttonStyle(.plain)
+                            .accessibilityIdentifier("note.unarchive")
+                    }.font(.nest(14, .medium)).frame(minHeight: 44)
+                }
                 summary(list)
                 if visible.isEmpty {
                     if list.items.isEmpty {
@@ -517,7 +526,9 @@ struct ListDetailView: View {
                         }
                     }))
         }
-        Button(list.pinned ? "Unpin" : "Pin note", systemImage: "pin") { change { $0.pinned.toggle() } }
+        if list.archived == nil {
+            Button(list.pinned ? "Unpin" : "Pin note", systemImage: "pin") { change { $0.pinned.toggle() } }
+        }
         Button("Paste from Apple Notes", systemImage: "doc.on.clipboard") { editor = .paste }
         Button("Reorder", systemImage: "line.3.horizontal") { sorting = .active }
         if list.kind != .schedule {
@@ -549,6 +560,14 @@ struct ListDetailView: View {
         }
         Button("History", systemImage: "clock.arrow.circlepath") { showHistory = true }
         Divider()
+        if list.archived != nil {
+            Button("Move back to Notes", systemImage: "tray.and.arrow.up") { store.unarchive(id) }
+        } else if store.board.lists[id: id] != nil {
+            Button("Archive note", systemImage: "archivebox") {
+                store.archive(id)
+                dismiss()
+            }
+        }
         Button("Delete note", systemImage: "trash", role: .destructive) { confirmingDelete = true }
     }
 
@@ -831,13 +850,7 @@ struct ListDetailView: View {
     }
 
     private func deleteList(_ list: NestList) {
-        var lists = store.board.lists
-        lists.removeAll { $0.id == id }
-        for index in lists.indices where lists[index].linkedID == id {
-            lists[index].linkedID = nil
-            for row in lists[index].items.indices { lists[index].items[row].linkedItemID = nil }
-        }
-        store.board.lists = lists
+        store.deleteNote(id)
         dismiss()
     }
 

@@ -268,7 +268,7 @@ private struct SuggestedRow: View {
     }
 }
 
-/// On Today, while something shared waits.
+/// On Home, while something shared waits.
 struct SharedWaiting: View {
     @Environment(NestStore.self) private var store
     var body: some View {

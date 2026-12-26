@@ -26,6 +26,7 @@ extension NestList {
     var checkedCount: Int { items.filter(\.checked).count }
     var isChristmas: Bool { title.localizedCaseInsensitiveContains("christmas") }
     var listSubtitle: String {
+        if archived != nil { return "Archived" }
         if personal { return "Private" }
         switch kind {
         case .schedule:
@@ -206,6 +207,7 @@ enum ListPlanning {
                 index == 0 ? title : (year == nil ? "\(original.title) copy" : redated(original.title, year: year))
             if copy.kind == .template { copy.kind = .checklist }
             copy.pinned = false
+            copy.archived = nil
             copy.items = original.items.compactMap { row in
                 guard let newID = itemIDs[row.id] else { return nil }
                 var item = row

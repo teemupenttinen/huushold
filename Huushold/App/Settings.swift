@@ -120,7 +120,7 @@ struct SettingsView: View {
                         LabeledContent {
                             Text(calendarSummary)
                         } label: {
-                            Label("Calendars on Today", systemImage: "calendar")
+                            Label("Calendars on Home", systemImage: "calendar")
                         }
                     }
                     .accessibilityIdentifier("settings.calendars")

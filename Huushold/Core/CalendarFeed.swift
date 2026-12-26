@@ -2,7 +2,7 @@ import CryptoKit
 import EventKit
 import SwiftUI
 
-/// An event from one of the calendars chosen on this iPhone, as Today shows it.
+/// An event from one of the calendars chosen on this iPhone, as Home shows it.
 struct DayEvent: Identifiable, Hashable {
     /// The event and its start, since every occurrence of a repeating event shares one identifier.
     var id: String
@@ -84,7 +84,7 @@ final class CalendarFeed {
         return store.calendars(for: .event).first { selected.contains($0.calendarIdentifier) && $0.allowsContentModifications }
     }
 
-    /// Whether Today should show events: real ones once a calendar is picked,
+    /// Whether Home should show events: real ones once a calendar is picked,
     /// or the sample household's own.
     func isSetUp(sample: Bool) -> Bool { sample && selected.isEmpty || canRead && !selected.isEmpty }
 

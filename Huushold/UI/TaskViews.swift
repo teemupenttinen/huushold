@@ -284,7 +284,7 @@ struct TaskEditor: View {
                 }
                 Picker("Note", selection: $task.listID) {
                     Text("None").tag(UUID?.none)
-                    ForEach(store.board.lists.filter { !$0.personal || task.personal }) {
+                    ForEach(store.board.lists.filter { (!$0.personal || task.personal) && ($0.archived == nil || $0.id == task.listID) }) {
                         Text($0.title).tag(Optional($0.id))
                     }
                 }
@@ -409,9 +409,9 @@ struct CompletionView: View {
                     }.buttonStyle(.plain).disabled(thanked)
                 }
                 if !suggestions.isEmpty || !kept.isEmpty { remember }
-                PrimaryButton("Back to Today") {
+                PrimaryButton("Back to Home") {
                     store.path = []
-                    store.tab = .today
+                    store.tab = .home
                     dismiss()
                 }
                 Button("Undo completion") {

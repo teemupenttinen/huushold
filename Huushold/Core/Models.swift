@@ -18,6 +18,8 @@ struct NestList: Identifiable, Codable, Hashable {
     /// Headings in order, including ones with no items yet, like "Anna" and "Mikko"
     /// on a packing list. Optional so lists saved before sections still load.
     var sections: [String]? = nil
+    /// When it was put away. It's out of the lists then, but kept to look back at and to learn from.
+    var archived: Date? = nil
 
     /// The entries with a tick. Free text and tables have none.
     var checks: [ListItem] { items.filter(\.isCheck) }
@@ -257,6 +259,11 @@ struct Board: Codable, Equatable {
         let keys = Set(event.commentKeys)
         return eventComments.filter { !keys.isDisjoint(with: $0.event) }.map(\.comment).sorted { $0.created < $1.created }
     }
+
+    /// The notes in use.
+    var openLists: [NestList] { lists.filter { $0.archived == nil } }
+    /// Those put away, latest first.
+    var archivedLists: [NestList] { lists.filter { $0.archived != nil }.sorted { $0.archived! > $1.archived! } }
 
     var useSuggestions: Bool {
         get { household.useSuggestions }

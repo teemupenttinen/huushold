@@ -3,15 +3,15 @@ import Observation
 import UIKit
 
 enum Tab: String, CaseIterable {
-    case today = "Today"
-    case lists = "Notes"
     case home = "Home"
+    case lists = "Notes"
+    case household = "Household"
     case ask = "Ask"
     var symbol: String {
         switch self {
-        case .today: "sun.max"
-        case .lists: "note.text"
         case .home: "house"
+        case .lists: "note.text"
+        case .household: "person.2"
         case .ask: "bubble.left"
         }
     }
@@ -20,7 +20,7 @@ enum Tab: String, CaseIterable {
 enum Route: Hashable {
     case list(UUID)
     case task(UUID)
-    case packing, memory, areas, tasks, dates
+    case packing, memory, areas, tasks, dates, archive
     case event(DayEvent)
     case calendar
 }
@@ -34,16 +34,27 @@ struct ChatContext: Identifiable {
     var prompt: String = ""
 }
 
+struct RemovedNote: Identifiable {
+    let id = UUID()
+    var note: NestList
+    var deleted: Bool
+    var index = 0
+    /// The notes linked to it, as they were.
+    var linked: [NestList] = []
+}
+
 @MainActor @Observable
 final class NestStore: CloudReplica {
     static let shared = NestStore()
     let cloud = CloudService()
-    var tab = Tab.today
+    var tab = Tab.home
     var path: [Route] = []
     var chat: ChatContext?
     var showSettings = false
     /// A note just started. It joins the board once something is written in it.
     var newNote: NestList?
+    /// The note just archived or deleted, for Undo.
+    private(set) var removedNote: RemovedNote?
     var showCapture = false
     var showWeekly = false
     var finished: NestTask?
@@ -202,7 +213,7 @@ final class NestStore: CloudReplica {
             started = false
             demo = false
             path = []
-            tab = .today
+            tab = .home
             showSettings = false
             if !ephemeral { UserDefaults.standard.removeObject(forKey: "exampleBoard") }
         } catch { message = error.localizedDescription }
@@ -239,6 +250,67 @@ final class NestStore: CloudReplica {
 
     func ask(list: UUID? = nil, task: UUID? = nil, prompt: String = "") {
         chat = ChatContext(list: list, task: task, prompt: prompt)
+    }
+
+    /// Open an empty note, ready for its title.
+    func startNote(pinned: Bool = false) {
+        let note = NestList(title: "", pinned: pinned)
+        newNote = note
+        path.append(.list(note.id))
+    }
+
+    func archive(_ id: UUID) {
+        guard let note = board.lists[id: id], note.archived == nil else { return }
+        board.lists[id: id]?.archived = .now
+        offerUndo(RemovedNote(note: note, deleted: false))
+    }
+
+    func unarchive(_ id: UUID) {
+        board.lists[id: id]?.archived = nil
+        removedNote = nil
+    }
+
+    /// Linked notes stay, without their link.
+    func deleteNote(_ id: UUID) {
+        guard let index = board.lists.firstIndex(where: { $0.id == id }) else { return }
+        var lists = board.lists
+        let note = lists.remove(at: index)
+        let linked = lists.filter { $0.linkedID == id }
+        for index in lists.indices where lists[index].linkedID == id {
+            lists[index].linkedID = nil
+            for row in lists[index].items.indices { lists[index].items[row].linkedItemID = nil }
+        }
+        board.lists = lists
+        offerUndo(RemovedNote(note: note, deleted: true, index: index, linked: linked))
+    }
+
+    /// Brings back the note just archived or deleted, with its links. Other changes made since stay.
+    func undoRemovedNote() {
+        guard let last = removedNote else { return }
+        removedNote = nil
+        guard last.deleted else {
+            board.lists[id: last.note.id]?.archived = nil
+            return
+        }
+        guard board.lists[id: last.note.id] == nil else { return }
+        var lists = board.lists
+        lists.insert(last.note, at: min(last.index, lists.count))
+        for old in last.linked {
+            guard var now = lists[id: old.id], now.linkedID == nil else { continue }
+            now.linkedID = old.linkedID
+            for row in now.items.indices { now.items[row].linkedItemID = old.items[id: now.items[row].id]?.linkedItemID }
+            lists[id: old.id] = now
+        }
+        board.lists = lists
+    }
+
+    /// For a few seconds, whichever page is open.
+    private func offerUndo(_ removed: RemovedNote) {
+        removedNote = removed
+        Task { [weak self] in
+            try? await Task.sleep(for: .seconds(8))
+            if self?.removedNote?.id == removed.id { self?.removedNote = nil }
+        }
     }
 
     /// The Ask page in the tab bar. `ask` opens a chat about something over the page it's on.
@@ -297,10 +369,15 @@ final class NestStore: CloudReplica {
 
     /// Work out what's worth bringing up today. With a route, the AI fits it to the household once a day.
     func lookAhead(route: OpenAIRoute?) async {
-        // On its own, so a change on Today while the AI is reading doesn't cut it off.
+        // On its own, so a change on Home while the AI is reading doesn't cut it off.
         await Task {
-            await ahead.update(
-                self, write: route.map { route in { input in try await AheadWriter.write(input, store: self, route: route) } })
+            var write: ((AheadInput) async throws -> AheadAnswer)? = route.map { route in
+                { input in try await AheadWriter.write(input, store: self, route: route) }
+            }
+            #if DEBUG
+                if ephemeral, ProcessInfo.processInfo.arguments.contains("-uitestIdeas") { write = sampleIdeas }
+            #endif
+            await ahead.update(self, write: write)
         }.value
     }
 
@@ -342,7 +419,7 @@ final class NestStore: CloudReplica {
         } else if url == WidgetBoard.todayURL {
             show {
                 self.path = []
-                self.tab = .today
+                self.tab = .home
             }
         }
     }
@@ -386,10 +463,15 @@ final class NestStore: CloudReplica {
     /// Undo everything one AI reply changed. Records edited again since are kept.
     func undoActions(of messageID: UUID) {
         guard let log = board.messages[id: messageID]?.actions, log.undone != true else { return }
+        revert(log) { $0.messages[id: messageID]?.actions?.undone = true }
+    }
+
+    /// Puts back what a reply or a suggestion changed. What someone changed since stays. False when nothing was put back.
+    @discardableResult func revert(_ log: AgentLog, also mark: (inout Board) -> Void = { _ in }) -> Bool {
         var next = board
         var kept = 0
         for change in log.changes.reversed() where !AgentLog.revert(change, in: &next) { kept += 1 }
-        next.messages[id: messageID]?.actions?.undone = true
+        mark(&next)
         board = next
         let left = (log.events ?? []).filter { !removeEvent($0) }.count
         if left > 0 {
@@ -399,6 +481,7 @@ final class NestStore: CloudReplica {
                 ? "One item was changed again since, so it was left as it is."
                 : "\(kept) items were changed again since, so they were left as they are."
         }
+        return kept < log.changes.count
     }
 
     func reopen(_ id: UUID) {
@@ -552,6 +635,32 @@ final class NestStore: CloudReplica {
                 author: "Huushold", text: "I’d start with the used pair: it’s the cheapest.\n" + pages.joined(separator: "\n"),
                 personal: false, assistant: true, via: "Via your OpenAI key", created: question.created.addingTimeInterval(1),
                 taskID: task.id, replyTo: question.id))
+    }
+
+    /// An AI's answer for the sample household, read like a real one.
+    private func sampleIdeas(_ input: AheadInput) throws -> AheadAnswer {
+        let run = AgentRun(store: self, personal: false)
+        let known = AheadWriter.known(input)
+        _ = AheadWriter.prompt(input, store: self, known: known, run: run)
+        func ref(_ kind: AgentLog.Change.Kind, _ id: UUID?) -> String { id.flatMap { run.ref(for: AgentLog.Link(kind: kind, id: $0)) } ?? "" }
+        let groceries = ref(.list, board.openLists.first { $0.kind == .groceries }?.id)
+        let meeting = ref(.task, board.tasks.first { $0.completed == nil }?.id)
+        let dinner = input.events.first { $0.title.contains("Dinner") }.map(run.ref(event:)) ?? ""
+        func change(_ kind: String, _ ref: String, items: String = "", due: String = "") -> String {
+            #"{"change":"\#(kind)","ref":"\#(ref)","title":"","owner":"","due":"\#(due)","items":[\#(items)],"days":0}"#
+        }
+        func idea(_ ref: String, _ date: String, _ message: String, task: String = "", by: String = "", options: [String] = []) -> String {
+            let options = options.map { #"{"changes":[\#($0)]}"# }.joined(separator: ",")
+            return #"{"ref":"\#(ref)","date":"\#(date)","message":"\#(message)","task":"\#(task)","by":"\#(by)","owner":"","help":"","steps":[],"options":[\#(options)]}"#
+        }
+        let later = Day.text(Day.calendar.date(byAdding: .day, value: 3, to: input.now)!)
+        let ideas = [
+            idea(groceries, "", "Pancakes are planned for Sunday, and the flour and jam have run out.", options: [change("add_items", groceries, items: #""Flour","Strawberry jam""#)]),
+            idea(meeting, "", "Booking the daycare meeting has been put off three times.", options: [change("move_task", meeting, due: later), change("delete_task", meeting)]),
+            idea(dinner, "", "Dinner at Liisa’s is in two days and nobody has the dessert yet.", task: "Make a dessert for Liisa’s", by: later),
+        ]
+        return try AheadWriter.decode(
+            #"{"suggestions":[\#(ideas.joined(separator: ","))],"covered":[]}"#, input: input, known: known, run: run, store: self)
     }
 
     /// A school message shared from another app.

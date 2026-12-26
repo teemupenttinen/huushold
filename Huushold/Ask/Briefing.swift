@@ -67,7 +67,7 @@ enum BriefingMaker {
                 could.append(.init(title: routine.title, why: "\(routine.owner)’s turn · \(routine.minutes) min", weight: .could, link: link))
             }
         }
-        for list in board.lists where list.kind == .groceries && list.remaining > 0 && (!list.personal) {
+        for list in board.openLists where list.kind == .groceries && list.remaining > 0 && (!list.personal) {
             could.append(
                 .init(
                     title: "Shop for \(list.title)", why: "\(list.remaining) item\(list.remaining == 1 ? "" : "s") on the list",

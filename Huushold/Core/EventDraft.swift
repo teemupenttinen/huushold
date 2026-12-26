@@ -86,11 +86,11 @@ extension CalendarFeed {
     func add(_ draft: EventDraft) throws -> (id: String, calendar: String) {
         guard canRead else {
             throw Problem(
-                text: "Huushold isn’t allowed to use the calendar on this iPhone. The user can allow it in Household settings → Calendars on Today, then ask again.")
+                text: "Huushold isn’t allowed to use the calendar on this iPhone. The user can allow it in Household settings → Calendars on Home, then ask again.")
         }
         let options = writable
         guard !options.isEmpty else {
-            throw Problem(text: "None of the chosen calendars takes new events. The user can choose another in Household settings → Calendars on Today.")
+            throw Problem(text: "None of the chosen calendars takes new events. The user can choose another in Household settings → Calendars on Home.")
         }
         var target = options[0]
         if let name = draft.calendar {

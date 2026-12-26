@@ -217,6 +217,8 @@ enum History {
             return "edited \(Self.name(a)) in \(name)"
         case (.list(let b)?, .list(let a)?):
             if b.title != a.title { return "renamed the note \(quoted(b.title)) to \(quoted(a.title))" }
+            if b.archived == nil, a.archived != nil { return "archived the note \(quoted(a.title))" }
+            if b.archived != nil, a.archived == nil { return "took the note \(quoted(a.title)) out of the archive" }
             return "changed the note \(quoted(a.title))"
         case (.routine(let b)?, .routine(let a)?):
             if b.lastDone != a.lastDone, a.lastDone != nil { return "did \(quoted(a.title))" }

@@ -85,7 +85,7 @@ struct ListLinkSheet: View {
     @State private var title = ""
 
     private var choices: [NestList] {
-        store.board.lists.filter { $0.kind == .schedule && $0.linkedID == nil && $0.personal == source.personal }
+        store.board.openLists.filter { $0.kind == .schedule && $0.linkedID == nil && $0.personal == source.personal }
     }
 
     var body: some View {
