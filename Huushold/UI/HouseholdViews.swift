@@ -11,7 +11,6 @@ struct HouseholdView: View {
     private var active: [Routine] { routines.filter { !$0.paused } }
     private var due: [Routine] { routines.filter(\.due) }
     private var rooms: [String] { Array(Set(routines.map(\.room))).sorted() }
-    private var offers: [Area] { store.board.areas.filter { $0.offeredTo == store.me && $0.owner != store.me } }
 
     var body: some View {
         ScrollView {
@@ -41,26 +40,6 @@ struct HouseholdView: View {
                             if !active.isEmpty { Text("\(freshness(active))% fresh").foregroundStyle(Color.muted) }
                         }
                         ForEach(rooms, id: \.self) { name in room(name) }
-                    }
-                }
-                VStack(spacing: 0) {
-                    NestHeading("Areas") {
-                        Button("Manage") { store.path.append(.areas) }.accessibilityLabel("Manage areas")
-                    }
-                    ForEach(offers) { area in
-                        Button {
-                            store.path.append(.areas)
-                        } label: {
-                            HStack(spacing: 10) {
-                                NestAvatar(name: area.owner)
-                                Text("\(area.owner) offered you \(area.title)").font(.nest(15, .regular))
-                                Spacer()
-                                Text("Review").font(.nest(15, .medium)).foregroundStyle(Color.violet)
-                            }.panel()
-                        }.buttonStyle(.plain).padding(.bottom, 8)
-                    }
-                    ForEach(store.board.areas) { area in
-                        AreaRow(area: area) { store.path.append(.areas) }
                     }
                 }
                 VStack(spacing: 0) {
@@ -162,108 +141,6 @@ struct LinkRow: View {
     }
 }
 
-struct AreasView: View {
-    @Environment(NestStore.self) private var store
-    @State private var edit: Area?
-    private var incoming: [Area] { store.board.areas.filter { $0.offeredTo == store.me && $0.owner != store.me } }
-
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: .sectionGap) {
-                Text("Areas").font(.page).tracking(-0.9).padding(.top, 4)
-                ForEach(incoming) { area in
-                    VStack(alignment: .leading, spacing: 12) {
-                        HStack(spacing: 10) {
-                            NestAvatar(name: area.owner)
-                            Text("\(area.owner) offered you \(area.title)").font(.nest(16, .medium))
-                        }
-                        Text("Accept to take over this area and its open shared tasks from \(area.owner).")
-                            .font(.nest(14, .regular)).foregroundStyle(Color.muted)
-                        HStack(spacing: 9) {
-                            LittleButton("Accept", dark: true) { respond(to: area, accept: true) }
-                            LittleButton("Decline") { respond(to: area, accept: false) }
-                        }
-                    }.panel()
-                }
-                VStack(spacing: 0) {
-                    NestHeading("Your household") { EmptyView() }
-                    ForEach(store.board.areas) { area in tile(area) }
-                    AddRow("New area") { edit = Area(title: "", owner: store.me) }
-                }
-            }.page()
-        }
-        .background(Color.snow).foregroundStyle(Color.ink)
-        .navigationBarTitleDisplayMode(.inline).toolbar(.visible, for: .navigationBar)
-        .refreshable { await store.refresh() }
-        .sheet(item: $edit) { AreaEditor(area: $0) }
-        .task(id: store.focusArea) {
-            guard let id = store.focusArea else { return }
-            store.focusArea = nil
-            edit = store.board.areas[id: id]
-        }
-    }
-
-    private func tile(_ area: Area) -> some View {
-        AreaRow(area: area) { edit = area }
-    }
-
-    private func respond(to area: Area, accept: Bool) {
-        AreaHandover.respond(to: area, accept: accept, store: store)
-    }
-}
-
-/// An area as a Paper row: its icon, name, how many shared tasks are open, and who owns it.
-struct AreaRow: View {
-    @Environment(NestStore.self) private var store
-    let area: Area
-    var action: () -> Void
-
-    var body: some View {
-        let count = store.board.tasks.filter { !$0.personal && $0.area == area.title && $0.completed == nil }.count
-        let detail = count == 0 ? "" : "\(count) open \(count == 1 ? "task" : "tasks")"
-        return Button(action: action) {
-            HStack(spacing: 14) {
-                Image(systemName: area.icon).font(.system(size: 17, weight: .regular))
-                    .foregroundStyle(Color.muted).frame(width: 22)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(area.title).font(.nest(17, .regular)).lineLimit(1)
-                    if area.offeredTo != nil || !detail.isEmpty {
-                        Text(area.offeredTo == nil ? detail : "Handover pending")
-                            .font(.nest(13, .regular)).foregroundStyle(area.offeredTo == nil ? Color.muted : .violet)
-                    }
-                }
-                Spacer()
-                Text(area.owner).font(.nest(14, .regular)).foregroundStyle(Color.muted)
-            }.frame(minHeight: 54).contentShape(Rectangle())
-        }.buttonStyle(.plain)
-    }
-}
-
-enum AreaHandover {
-    @MainActor static func respond(to area: Area, accept: Bool, store: NestStore) {
-        var board = store.board
-        guard let current = board.areas[id: area.id], current.offeredTo == store.me,
-            current.owner != store.me
-        else { return }
-        board.areas[id: area.id]?.offeredTo = nil
-        if accept {
-            board.areas[id: area.id]?.owner = store.me
-            for index in board.tasks.indices {
-                var task = board.tasks[index]
-                guard !task.personal, task.area == current.title, task.completed == nil,
-                    task.owner == current.owner
-                else { continue }
-                task.owner = store.me
-                for step in task.steps.indices where !task.steps[step].done && task.steps[step].owner == current.owner {
-                    task.steps[step].owner = store.me
-                }
-                board.tasks[index] = task
-            }
-        }
-        store.board = board
-    }
-}
-
 struct WeeklyView: View {
     @Environment(NestStore.self) private var store
     @Environment(\.dismiss) private var dismiss
@@ -292,7 +169,7 @@ struct WeeklyView: View {
                     .font(.nest(15)).foregroundStyle(Color.muted)
                     if !finished.isEmpty {
                         DisclosureGroup("See completed tasks") {
-                            ForEach(finished) { task in weeklyRow(task.title, note: task.area, owner: task.owner) }
+                            ForEach(finished) { task in weeklyRow(task.title, note: "", owner: task.owner) }
                         }.font(.nest(15, .semibold))
                     }
                 }
@@ -300,7 +177,7 @@ struct WeeklyView: View {
                     Text("Coming up").font(.nest(18, .medium))
                     ForEach(next) { task in
                         weeklyRow(
-                            task.title, note: task.due?.formatted(date: .abbreviated, time: .omitted) ?? task.area,
+                            task.title, note: task.due?.formatted(date: .abbreviated, time: .omitted) ?? "",
                             owner: task.owner)
                     }
                     let pending = store.board.openLists.filter {

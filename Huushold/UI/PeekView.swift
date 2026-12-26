@@ -16,7 +16,6 @@ struct RoutePage: View {
             case .list(let id): ListDetailView(id: id)
             case .task(let id): TaskDetailView(id: id)
             case .memory: MemoryView()
-            case .areas: AreasView()
             case .event(let event): EventDetailView(event: event)
             case .calendar: CalendarMonthView()
             case .tasks: TasksView()
@@ -34,7 +33,6 @@ struct RoutePage: View {
 private enum Peek: Identifiable {
     case page(Route)
     case routine(Routine)
-    case area(Area)
     case memory(Memory)
     case date(KeyDate)
 
@@ -42,7 +40,6 @@ private enum Peek: Identifiable {
         switch self {
         case .page(let route): "page-\(route.hashValue)"
         case .routine(let routine): "routine-\(routine.id)"
-        case .area(let area): "area-\(area.id)"
         case .memory(let memory): "memory-\(memory.id)"
         case .date(let item): "date-\(item.id)"
         }
@@ -57,7 +54,7 @@ private enum Peek: Identifiable {
             case .task: self = .page(.task(record.id))
             case .list: self = .page(.list(record.id))
             case .routine: self = .routine(store.board.routines[id: record.id]!)
-            case .area: self = .area(store.board.areas[id: record.id]!)
+            case .area: return nil
             case .memory: self = .memory(store.board.memories[id: record.id]!)
             case .date: self = .date(store.board.dates[id: record.id]!)
             }
@@ -82,7 +79,6 @@ private struct LinksOnTop: ViewModifier {
                     switch peek {
                     case .page(let route): PeekPage(route: route)
                     case .routine(let routine): RoutineEditor(routine: routine)
-                    case .area(let area): AreaEditor(area: area)
                     case .date(let item): DateEditor(item: item, existing: true)
                     case .memory(let memory):
                         MemoryEditor(memory: memory, existing: true) { store.board.memories[id: $0.id] = $0 }

@@ -14,6 +14,7 @@ struct TaskDetailView: View {
     @State private var address = ""
     @FocusState private var commenting: Bool
     @State private var chatting = false
+    @State private var describing = false
     var body: some View {
         if let task = store.board.tasks[id: id] {
             ScrollViewReader { scroller in
@@ -28,12 +29,12 @@ struct TaskDetailView: View {
                                 Text("·")
                                 Text("\(TaskRow.day(due)) \(due.formatted(.dateTime.hour().minute()))")
                             }
-                            Text("·")
-                            Label(task.area, systemImage: task.personal ? "lock" : "tag").labelStyle(.titleOnly)
+                            if task.personal {
+                                Text("·")
+                                Text("Only you")
+                            }
                         }.font(.nest(14, .regular)).foregroundStyle(Color.muted).lineLimit(1)
-                        if !task.notes.isEmpty {
-                            Text(task.notes).font(.nest(15, .regular)).foregroundStyle(Color.muted).padding(.top, 2)
-                        }
+                        TaskDescription(task: task) { describing = $0 }
                     }
                     VStack(spacing: 0) {
                         NestHeading("Steps") { EmptyView() }
@@ -82,6 +83,11 @@ struct TaskDetailView: View {
                 }.page()
             }
             .scrollDismissesKeyboard(.interactively)
+            // A tap beside a field ends typing, also with a hardware keyboard, which can't be pulled down.
+            .contentShape(Rectangle())
+            .onTapGesture {
+                UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+            }
             .onChange(of: task.thread.count) { _, _ in
                 withAnimation { scroller.scrollTo("comment.field", anchor: .bottom) }
             }
@@ -90,8 +96,8 @@ struct TaskDetailView: View {
             }
             }
             .safeAreaInset(edge: .bottom) {
-                // Typing a comment needs the room; the button returns when the keyboard goes.
-                if !commenting && !chatting {
+                // Typing needs the room; the button returns when the keyboard goes.
+                if !commenting && !chatting && !describing {
                 PrimaryButton(task.completed == nil ? "Mark as done" : "Reopen task", icon: "checkmark") {
                     if task.completed == nil {
                         store.complete(task)
@@ -226,6 +232,47 @@ struct CommentThread: View {
     }
 }
 
+/// The task's description, written right on its page. Saved when typing ends, so it's one change in the history.
+private struct TaskDescription: View {
+    @Environment(NestStore.self) private var store
+    @Environment(\.scenePhase) private var phase
+    let task: NestTask
+    let onTyping: (Bool) -> Void
+    @State private var text: String
+    /// What it said when typing began. Unchanged text isn't saved over what a partner wrote meanwhile.
+    @State private var before: String
+    @FocusState private var focused: Bool
+
+    init(task: NestTask, onTyping: @escaping (Bool) -> Void) {
+        self.task = task
+        self.onTyping = onTyping
+        _text = State(initialValue: task.notes)
+        _before = State(initialValue: task.notes)
+    }
+
+    var body: some View {
+        TextField("Add a description", text: $text, axis: .vertical)
+            .focused($focused).font(.nest(15, .regular)).foregroundStyle(focused ? Color.ink : .muted)
+            .frame(minHeight: 36, alignment: .topLeading).padding(.top, 2)
+            .accessibilityLabel("Description").accessibilityIdentifier("task.description")
+            .onChange(of: focused) {
+                onTyping(focused)
+                if !focused { save() }
+            }
+            .onChange(of: task.notes) { if !focused { (text, before) = (task.notes, task.notes) } }
+            .onChange(of: phase) { if phase != .active { save() } }
+            .onDisappear { save() }
+    }
+
+    private func save() {
+        let new = text.trimmed
+        guard text != before, new != before.trimmed else { return }
+        store.board.tasks[id: task.id]?.notes = new
+        before = new
+        if !focused { text = new }
+    }
+}
+
 private struct CommentRow: View {
     let comment: TaskComment
     let mine: Bool
@@ -272,15 +319,12 @@ struct TaskEditor: View {
         NavigationStack {
             Form {
                 TextField("Title", text: $task.title)
-                TextField("Notes", text: $task.notes, axis: .vertical).lineLimit(3...8)
+                TextField("Description", text: $task.notes, axis: .vertical).lineLimit(3...8)
                 if !task.personal {
                     Picker("Owner", selection: $task.owner) {
                         Text(store.me).tag(store.me)
                         Text(store.partner).tag(store.partner)
                     }
-                }
-                Picker("Area", selection: $task.area) {
-                    ForEach(Array(Set(store.board.areas.map(\.title) + [task.area])).sorted(), id: \.self) { Text($0) }
                 }
                 Picker("Note", selection: $task.listID) {
                     Text("None").tag(UUID?.none)
@@ -338,7 +382,6 @@ extension TaskEditor {
         apply(\.title)
         apply(\.notes)
         apply(\.owner)
-        apply(\.area)
         apply(\.listID)
         apply(\.due)
         if task.steps != original.steps {

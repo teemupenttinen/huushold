@@ -134,17 +134,6 @@ extension KeyDate.Kind {
         case .holiday, .other: 0
         }
     }
-    /// The area icon a task from it belongs under.
-    var areaIcons: [String] {
-        switch self {
-        case .birthday: ["gift"]
-        case .inspection: ["car"]
-        case .insurance: ["house", "wrench"]
-        case .passport: ["person.2"]
-        case .holiday: ["graduationcap", "person.2"]
-        case .other: []
-        }
-    }
     /// How it's written in calendars and memories, in English, Finnish and Swedish.
     fileprivate var pattern: String? {
         switch self {
@@ -389,10 +378,9 @@ extension AheadSuggestion {
             case .holiday: ("\(title) starts \(away). Nobody has a plan for it yet.", "Plan: \(title)")
             case .other: ("\(title) is \(away). Is there something to do first?", "Prepare for \(title)")
             }
-        let area = store.board.areas.first { item.kind.areaIcons.contains($0.icon) }
         self.init(
             id: item.key, kind: item.kind, title: item.title, date: item.date, message: message, task: task,
-            by: Self.deadline(item.kind, item.date, now: now), owner: area?.owner, notes: item.notes,
+            by: Self.deadline(item.kind, item.date, now: now), owner: nil, notes: item.notes,
             personal: item.personal || item.surprise)
         place(item)
     }

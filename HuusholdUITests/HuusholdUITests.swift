@@ -11,9 +11,10 @@ final class HuusholdUITests: XCTestCase {
     /// Overrides what a developer chose in this simulator, such as Claude on the Mac or their calendars.
     static let cleanSettings = ["-ask.source", "local", "-dev.localClaude", "NO", "-calendar.selected", "()", "-ask.agentAgreed", "NO", "-calendar.mode", "month"]
 
-    private func launch(_ extra: [String] = []) -> XCUIApplication {
+    private func launch(_ extra: [String] = [], saying speech: String? = nil) -> XCUIApplication {
         continueAfterFailure = false
         let app = XCUIApplication()
+        app.launchEnvironment["UITEST_SPEECH"] = speech
         app.launchArguments += ["-uitest"] + Self.cleanSettings + extra
         app.launch()
         XCTAssertTrue(app.buttons["tab.Notes"].waitForExistence(timeout: 8))
@@ -175,8 +176,6 @@ final class HuusholdUITests: XCTestCase {
             XCTAssertTrue(app.buttons["tab.Ask"].firstMatch.isHittable, "Ask is in the bar on \(tab)")
         }
         XCTAssertTrue(app.buttons["Plan a 30-minute reset"].waitForExistence(timeout: 4))
-        app.buttons["Manage areas"].tap()
-        XCTAssertTrue(app.staticTexts["Your household"].waitForExistence(timeout: 4))
         app.buttons["tab.Ask"].tap()
         app.buttons["Private"].tap()
         XCTAssertTrue(app.staticTexts["Only you can see this chat"].waitForExistence(timeout: 4))
@@ -254,6 +253,58 @@ final class HuusholdUITests: XCTestCase {
         mine.tap()
         XCTAssertTrue(mine.waitForNonExistence(timeout: 4))
         XCTAssertEqual(pinned.count, before)
+    }
+
+    func testHoldingTheMiddleButtonSuggestsFromWhatIsSaid() {
+        let app = launch(saying: "We're out of milk and honey. Call the plumber tomorrow")
+        let button = app.buttons["capture.open"]
+        button.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            .press(forDuration: 1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)))
+        XCTAssertFalse(app.staticTexts["You said"].waitForExistence(timeout: 2), "sliding away cancels")
+
+        button.press(forDuration: 2)
+        XCTAssertTrue(app.staticTexts["You said"].waitForExistence(timeout: 5))
+        let titles = app.descendants(matching: .any).matching(identifier: "shared.title")
+        XCTAssertTrue(titles.firstMatch.waitForExistence(timeout: 5))
+        XCTAssertEqual(titles.allElementsBoundByIndex.map { $0.value as? String }, ["Milk", "Honey", "Call the plumber"])
+        snapshot("recording-suggestions")
+        app.buttons["Leave out Milk"].tap()
+        let add = app.buttons["shared.add"]
+        XCTAssertEqual(add.label, "Add 2")
+        scroll(to: add, in: app)
+        add.tap()
+        XCTAssertTrue(app.buttons["Complete Call the plumber"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["shared.waiting"].exists)
+
+        button.tap()
+        XCTAssertTrue(app.staticTexts["Quick capture"].waitForExistence(timeout: 4), "a tap opens it as before")
+    }
+
+    func testWritingADescriptionOnTheTaskPage() {
+        let app = launch()
+        let task = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Book the daycare meeting'")).firstMatch
+        XCTAssertTrue(task.waitForExistence(timeout: 5))
+        XCTAssertFalse(task.label.contains("School"), "no area")
+        task.tap()
+        let field = app.descendants(matching: .any)["task.description"].firstMatch
+        let done = app.buttons["Mark as done"]
+        XCTAssertTrue(field.waitForExistence(timeout: 4))
+        XCTAssertTrue(done.isHittable)
+        snapshot("task-description")
+        field.tap()
+        field.typeText("Bring the form. ")
+        field.tap()
+        field.typeText("Ask about lunch. ")
+        XCTAssertTrue((field.value as? String ?? "").contains("Ask about lunch."), "a tap in the field keeps it open")
+        snapshot("task-description-typing")
+        app.staticTexts["Book the daycare meeting"].firstMatch.tap()
+        XCTAssertTrue(done.waitForExistence(timeout: 4), "a tap elsewhere ends typing")
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(task.waitForExistence(timeout: 4))
+        task.tap()
+        XCTAssertTrue(field.waitForExistence(timeout: 4))
+        let saved = field.value as? String ?? ""
+        XCTAssertTrue(saved.contains("Bring the form.") && saved.contains("Ask about lunch.") && saved.contains("Email Ella"), saved)
     }
 
     func testSwipingDeletesATask() {
@@ -626,7 +677,7 @@ final class HuusholdUITests: XCTestCase {
 
         app.buttons["tab.Household"].tap()
         let memory = app.buttons["Household memory"]
-        XCTAssertTrue(app.buttons["Manage areas"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Weekly check-in"].waitForExistence(timeout: 5))
         scroll(to: memory, in: app)
         memory.tap()
         let search = app.textFields["memory.search"]
@@ -675,16 +726,37 @@ final class HuusholdUITests: XCTestCase {
 
     func testBriefingShowsWhatToDoAndOpensIt() {
         let app = launch()
-        XCTAssertTrue(app.buttons["briefing"].label.contains("3 things for today"))
+        XCTAssertTrue(app.buttons["briefing"].label.contains("2 things for today"), app.buttons["briefing"].label)
         app.buttons["briefing"].tap()
-        let item = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Book the daycare meeting'")).firstMatch
-        XCTAssertTrue(item.waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["Should do today"].exists)
-        XCTAssertTrue(app.staticTexts["Could do soon"].exists)
+        let sheet = app.otherElements["briefing.Today"]
+        XCTAssertTrue(sheet.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.otherElements["briefing.Soon"].exists)
         snapshot("nest-briefing")
-        item.tap()
-        XCTAssertTrue(
-            app.staticTexts["Email Ella’s teacher with times that work for both of us."].waitForExistence(timeout: 5))
+        let tick = sheet.buttons["Complete Clean the shower"]
+        tick.tap()
+        XCTAssertFalse(tick.isEnabled, "ticked right in the briefing")
+        sheet.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Book the daycare meeting'")).firstMatch.tap()
+        let description = app.descendants(matching: .any)["task.description"].firstMatch
+        XCTAssertTrue(description.waitForExistence(timeout: 5))
+        XCTAssertEqual(description.value as? String, "Email Ella’s teacher with times that work for both of us.")
+    }
+
+    func testBriefingWithClaudeOnThisMac() async throws {
+        let bridge = URL(string: "http://127.0.0.1:8787/v1/models")!
+        let status = try? await (URLSession.shared.data(from: bridge).1 as? HTTPURLResponse)?.statusCode
+        try XCTSkipUnless(status == 200, "Start python3 Tools/claude-bridge.py to run this test.")
+        await MainActor.run {
+            continueAfterFailure = false
+            let app = XCUIApplication()
+            app.launchArguments += ["-uitest", "-localClaude", "-ask.source", "claude", "-ask.agentAgreed", "YES"]
+            app.launch()
+            app.buttons["briefing"].tap()
+            let via = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Via Claude'")).firstMatch
+            XCTAssertTrue(via.waitForExistence(timeout: 90))
+            snapshot("briefing-claude")
+            app.swipeUp()
+            snapshot("briefing-claude-end")
+        }
     }
 
     func testAddTasksInPlaceThenOpenOne() {
@@ -712,15 +784,18 @@ final class HuusholdUITests: XCTestCase {
     func testTheNewTaskLineLeavesWhenItIsNotUsed() {
         let app = launch()
         let field = app.textFields["newtask.field"]
+        var top: CGFloat = 0
         func start() {
             app.buttons["capture"].tap()
             XCTAssertTrue(field.waitForExistence(timeout: 4))
             XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 4))
             sleep(1)
+            top = app.buttons["tasks.open"].frame.minY
         }
         func gone(_ how: String) {
             XCTAssertTrue(field.waitForNonExistence(timeout: 4), "the line goes on \(how)")
             XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 4), "the keyboard closes on \(how)")
+            XCTAssertEqual(app.buttons["tasks.open"].frame.minY, top, accuracy: 30, "the page stays put on \(how)")
         }
         start()
         XCTAssertLessThan(field.frame.maxY, app.keyboards.firstMatch.frame.minY - 15, "clear of the keyboard")
@@ -742,6 +817,19 @@ final class HuusholdUITests: XCTestCase {
         app.buttons["tasks.open"].coordinate(withNormalizedOffset: CGVector(dx: 2.5, dy: 0.5)).tap()
         gone("a tap elsewhere")
         XCTAssertTrue(app.buttons["Complete Water the plants"].exists, "what was typed is kept")
+
+        start()
+        field.typeText("\n")
+        gone("return in an empty line")
+
+        start()
+        field.typeText("Sweep the hall")
+        app.buttons["capture"].tap()
+        XCTAssertTrue(app.buttons["Complete Sweep the hall"].waitForExistence(timeout: 4))
+        sleep(1)
+        XCTAssertTrue(field.exists && app.keyboards.firstMatch.exists, "+ starts another line right away")
+        field.typeText("Oil the door\n")
+        XCTAssertTrue(app.buttons["Complete Oil the door"].waitForExistence(timeout: 4))
     }
 
     func testTourOfTheScreens() {
@@ -768,7 +856,7 @@ final class HuusholdUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Ask Huushold"].waitForExistence(timeout: 4), "the chat is on the page")
         snapshot("tour-task")
         app.buttons["tab.Household"].tap()
-        XCTAssertTrue(app.buttons["Manage areas"].waitForExistence(timeout: 4))
+        XCTAssertTrue(app.buttons["Weekly check-in"].waitForExistence(timeout: 4))
         snapshot("tour-home")
         app.swipeUp()
         snapshot("tour-home-end")
@@ -782,7 +870,7 @@ final class HuusholdUITests: XCTestCase {
         snapshot("tour-schedule")
         app.buttons["tab.Household"].tap()
         let memory = app.buttons["Household memory"]
-        XCTAssertTrue(app.buttons["Manage areas"].waitForExistence(timeout: 4))
+        XCTAssertTrue(app.buttons["Weekly check-in"].waitForExistence(timeout: 4))
         scroll(to: memory, in: app)
         memory.tap()
         XCTAssertTrue(app.textFields["memory.search"].waitForExistence(timeout: 4))

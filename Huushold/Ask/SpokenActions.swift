@@ -238,5 +238,5 @@ enum SpokenReminder {
 }
 
 extension String {
-    fileprivate var sentenceCased: String { prefix(1).uppercased() + dropFirst() }
+    var sentenceCased: String { prefix(1).uppercased() + dropFirst() }
 }

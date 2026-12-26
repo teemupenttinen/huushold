@@ -80,7 +80,7 @@ private struct AheadConsent: ViewModifier {
             Button("Not now", role: .cancel) { offered = true }
         } message: {
             Text(
-                "Once a day, when you open Home, Huushold sends your shared tasks, notes, archived notes, routines, areas, memory and dates, how often tasks were put off and groceries bought, which suggestions you took or turned down, and the next four months of the calendars you chose, to \(service). Private items aren’t sent. Nothing changes until you tap a suggestion. You can turn this off under Dates."
+                "Once a day, when you open Home, Huushold sends your shared tasks, notes, archived notes, routines, memory and dates, how often tasks were put off and groceries bought, which suggestions you took or turned down, and the next four months of the calendars you chose, to \(service). Private items aren’t sent. Nothing changes until you tap a suggestion. You can turn this off under Dates."
             )
         }
     }

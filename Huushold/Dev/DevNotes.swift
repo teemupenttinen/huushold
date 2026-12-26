@@ -166,7 +166,6 @@ extension NestStore {
             case .task(let id): parts.append("Task “\(board.tasks[id: id]?.title ?? "deleted")”")
             case .list(let id): parts.append("Note “\(board.lists[id: id]?.title ?? "deleted")”")
             case .memory: parts.append("Memory")
-            case .areas: parts.append("Areas")
             case .event(let event): parts.append("Event “\(event.title)”")
             case .calendar: parts.append("Calendar")
             case .tasks: parts.append("Tasks")

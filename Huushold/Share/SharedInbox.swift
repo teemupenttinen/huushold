@@ -14,6 +14,8 @@ struct SharedItem: Codable, Equatable, Identifiable, Sendable {
     var photos = 0
     /// Shown once already. It then waits on Home instead of opening by itself.
     var seen = false
+    /// Said in Huushold while holding the middle button, not shared from another app.
+    var spoken: Bool? = nil
 
     var isEmpty: Bool { text.isEmpty && link == nil && photos == 0 }
     /// One line that says what this is.

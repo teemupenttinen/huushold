@@ -256,13 +256,14 @@ struct NoticeBanner: View {
 
 struct NestDock: View {
     @Environment(NestStore.self) private var store
+    @State private var recording = HeldRecording()
     var body: some View {
         // Two on each side, which keeps Quick capture in the middle of the screen.
         HStack(spacing: 0) {
             tab(.home)
             tab(.lists)
             Spacer(minLength: 0)
-            CaptureButton()
+            CaptureButton(recording: recording)
             Spacer(minLength: 0)
             tab(.household)
             tab(.ask)
@@ -271,6 +272,16 @@ struct NestDock: View {
         // Each pair stays close together near its edge, and the room left goes around the big button.
         .padding(.horizontal, 10).padding(.top, 8)
         .background(Color.snow)
+        .overlay(alignment: .top) {
+            // No height of its own, so the card grows upwards from the bar and never covers the button being held.
+            ZStack {
+                if recording.showing {
+                    RecordingCard(recording: recording).transition(.offset(y: 12).combined(with: .opacity))
+                }
+            }
+            .frame(height: 0, alignment: .bottom).offset(y: -14)
+        }
+        .animation(.snappy, value: recording.showing)
     }
 
     private func tab(_ item: Tab) -> some View {

@@ -63,7 +63,7 @@ struct DictationButton: View {
 }
 
 @MainActor @Observable
-private final class DictationSession {
+final class DictationSession {
     private(set) var listening = false
     private(set) var waiting = false
     private(set) var needsPermission = false
@@ -77,7 +77,8 @@ private final class DictationSession {
     private var timeout: Task<Void, Never>?
     private var activated = false
 
-    func begin(draft: Binding<String>) {
+    /// `wanted` is asked again once permissions are settled, for a recording that only lasts while a button is held.
+    func begin(draft: Binding<String>, wanted: @escaping () -> Bool = { true }) {
         guard !waiting && !listening else { return }
         guard let recognizer = SFSpeechRecognizer(locale: Locale.current),
             recognizer.supportsOnDeviceRecognition
@@ -105,7 +106,7 @@ private final class DictationSession {
                 permissionError("Allow microphone access in Settings to use dictation.")
                 return
             }
-            guard UIApplication.shared.applicationState != .background else {
+            guard UIApplication.shared.applicationState != .background, wanted() else {
                 cancel()
                 return
             }

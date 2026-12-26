@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// What was shared from another app, and what Huushold suggests doing about it. Only what's ticked is added.
+/// What was shared from another app or said while holding the middle button, and what Huushold suggests doing about it. Only what's ticked is added.
 struct SharedReviewView: View {
     @Environment(NestStore.self) private var store
     @Environment(OpenAIKey.self) private var apiKey
@@ -21,18 +21,19 @@ struct SharedReviewView: View {
 
     private var route: OpenAIRoute? { OpenAIRoute.current(key: apiKey, account: account, source: source) }
     private var service: String { route?.via == LocalClaude.via ? "Claude" : "OpenAI" }
+    private var spoken: Bool { item.spoken == true }
     private var chosen: Int { drafts.filter { $0.chosen && !$0.title.trimmed.isEmpty }.count }
     private var calendarReady: Bool { !CalendarFeed.shared.writableNames.isEmpty }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
-                SheetTop(title: "Shared with Huushold")
+                SheetTop(title: spoken ? "You said" : "Shared with Huushold")
                 original
                 if reading {
                     HStack(spacing: 10) {
                         ProgressView()
-                        Text("Looking for tasks and dates…").font(.nest(15, .regular)).foregroundStyle(Color.muted)
+                        Text(spoken ? "Sorting it out…" : "Looking for tasks and dates…").font(.nest(15, .regular)).foregroundStyle(Color.muted)
                     }
                 } else {
                     suggestions
@@ -51,10 +52,10 @@ struct SharedReviewView: View {
             Button("Cancel", role: .cancel) {}
         } message: {
             Text(
-                "Huushold sends what you shared, both your names and your areas to \(service). This also lets Huushold use \(service) elsewhere in the app, where it can send your tasks, notes, routines, areas and memory and file what you ask for."
+                "Huushold sends what you \(spoken ? "said, your notes’ titles" : "shared") and both your names to \(service). This also lets Huushold use \(service) elsewhere in the app, where it can send your tasks, notes, routines and memory and file what you ask for."
             )
         }
-        .confirmationDialog("Discard what you shared?", isPresented: $discarding, titleVisibility: .visible) {
+        .confirmationDialog(spoken ? "Discard what you said?" : "Discard what you shared?", isPresented: $discarding, titleVisibility: .visible) {
             Button("Discard", role: .destructive) { finish() }
         }
     }
@@ -63,13 +64,13 @@ struct SharedReviewView: View {
 
     private var original: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(item.headline).font(.nest(16, .medium)).lineLimit(2)
+            if !spoken { Text(item.headline).font(.nest(16, .medium)).lineLimit(2) }
             if let link = item.link, let url = URL(string: link) {
                 Link(destination: url) { Label(url.host() ?? link, systemImage: "link").lineLimit(1) }
                     .font(.nest(14, .regular)).foregroundStyle(Color.violet)
             }
-            if !item.text.isEmpty, item.text != item.headline {
-                Text(item.text).font(.nest(14, .regular)).foregroundStyle(Color.muted).lineLimit(showsAll ? nil : 4)
+            if !item.text.isEmpty, spoken || item.text != item.headline {
+                Text(item.text).font(.nest(spoken ? 16 : 14, .regular)).foregroundStyle(spoken ? Color.ink : .muted).lineLimit(showsAll ? nil : 4)
                 if item.text.count > 160 || item.text.filter(\.isNewline).count > 3 {
                     Button(showsAll ? "Show less" : "Show all") { showsAll.toggle() }
                         .font(.nest(14, .medium)).foregroundStyle(Color.violet)
@@ -154,10 +155,14 @@ struct SharedReviewView: View {
                 problem = error.localizedDescription
             }
         }
+        if spoken {
+            set(SharedFinder.spoken(item.text, me: store.me, lists: SpokenActions.lists(store)), via: Self.local)
+            return
+        }
         let text = [item.text, await SharedFinder.read(photos)].filter { !$0.isEmpty }.joined(separator: "\n")
         guard !Task.isCancelled else { return }
         set(
-            SharedFinder.drafts(title: item.title.isEmpty && text.isEmpty ? item.headline : item.title, text: text, me: store.me, areas: store.board.areas),
+            SharedFinder.drafts(title: item.title.isEmpty && text.isEmpty ? item.headline : item.title, text: text, me: store.me),
             via: Self.local)
     }
 
@@ -201,9 +206,9 @@ private struct SuggestedRow: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel(draft.chosen ? "Leave out \(draft.title)" : "Include \(draft.title)")
             VStack(alignment: .leading, spacing: 6) {
-                TextField("Task", text: $draft.title, axis: .vertical).font(.nest(16, .medium)).frame(minHeight: 30)
+                TextField("What", text: $draft.title, axis: .vertical).font(.nest(16, .medium)).frame(minHeight: 30)
                     .accessibilityIdentifier("shared.title")
-                if let date = draft.date {
+                if dated, let date = draft.date {
                     DatePicker(
                         "When", selection: Binding(get: { date }, set: { move(to: $0) }),
                         displayedComponents: draft.timed ? [.date, .hourAndMinute] : .date
@@ -212,13 +217,21 @@ private struct SuggestedRow: View {
                 }
                 HStack(spacing: 14) {
                     Menu {
-                        if calendarReady, draft.date != nil {
-                            Picker("Add as", selection: $draft.kind) {
-                                Label("Task", systemImage: "circle").tag(SharedDraft.Kind.task)
+                        Picker("Add as", selection: $draft.kind) {
+                            Label("Task", systemImage: "circle").tag(SharedDraft.Kind.task)
+                            if calendarReady, draft.date != nil {
                                 Label("Calendar event", systemImage: "calendar").tag(SharedDraft.Kind.event)
                             }
+                            Label("Memory", systemImage: "brain.head.profile").tag(SharedDraft.Kind.memory)
+                            if !personal {
+                                ForEach(SpokenActions.lists(store)) { list in
+                                    Label(list.title, systemImage: list.kindIcon).tag(SharedDraft.Kind.item(list.id))
+                                }
+                            }
                         }
-                        if draft.date == nil {
+                        if !dated {
+                            // Only tasks and events have a date.
+                        } else if draft.date == nil {
                             Button("Add a date", systemImage: "calendar.badge.plus") { draft.date = Calendar.current.startOfDay(for: .now) }
                         } else {
                             Button(draft.timed ? "Without a time" : "Set a time", systemImage: "clock") {
@@ -230,14 +243,8 @@ private struct SuggestedRow: View {
                                 (draft.date, draft.end, draft.timed, draft.kind) = (nil, nil, false, .task)
                             }
                         }
-                    } label: { choice(draft.kind == .event ? "Calendar event" : "Task") }
+                    } label: { choice(kindName) }
                     .accessibilityIdentifier("shared.kind")
-                    if draft.kind == .task {
-                        Menu {
-                            Button("Household") { draft.area = "Household" }
-                            ForEach(store.board.areas) { area in Button(area.title) { draft.area = area.title } }
-                        } label: { choice(draft.area) }
-                    }
                     Spacer()
                     if draft.kind == .task, !personal {
                         Menu {
@@ -252,6 +259,24 @@ private struct SuggestedRow: View {
                 }
             }
         }.opacity(draft.chosen ? 1 : 0.45)
+    }
+
+    private var dated: Bool {
+        switch draft.kind {
+        case .task, .event: true
+        case .memory: false
+        case .item: personal
+        }
+    }
+
+    private var kindName: String {
+        switch draft.kind {
+        case .task: "Task"
+        case .event: "Calendar event"
+        case .memory: "Memory"
+        // A shared note isn't for "Only me".
+        case .item(let id): personal ? "Task" : store.board.lists[id: id]?.title ?? "Task"
+        }
     }
 
     private func choice(_ title: String) -> some View {
@@ -277,7 +302,7 @@ struct SharedWaiting: View {
                 HStack(spacing: 14) {
                     Image(systemName: "tray.and.arrow.down").font(.system(size: 17)).foregroundStyle(Color.violet).frame(width: 22)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(store.shared.count == 1 ? "1 shared thing to review" : "\(store.shared.count) shared things to review")
+                        Text(store.shared.count == 1 ? "1 thing to review" : "\(store.shared.count) things to review")
                             .font(.nest(16, .regular)).foregroundStyle(Color.ink)
                         Text(next.headline).font(.nest(13, .regular)).foregroundStyle(Color.muted).lineLimit(1)
                     }

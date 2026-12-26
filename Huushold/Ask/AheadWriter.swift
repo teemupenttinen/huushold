@@ -78,7 +78,7 @@ enum AheadWriter {
 
         Then either a new task or options, never both:
         - task: a short title when someone needs to do something, naming the doing, like "Take Ella to swimming", never "Sort out who takes Ella". The app asks who takes it. by: when it should be done, YYYY-MM-DD, or YYYY-MM-DD HH:MM when the time matters, never after the event. \
-        steps: up to four short steps when it takes several, otherwise none. owner: \(store.me) or \(store.partner) when their area covers it, otherwise "". options: [].
+        steps: up to four short steps when it takes several, otherwise none. owner: \(store.me) or \(store.partner) when the notes make clear whose it is, otherwise "". options: [].
         - options: one ready change, or two when there's a real choice. Each has one to three changes. task: "".
         Changes, with "" or [] or 0 for what isn't used: \
         add_items (ref of a note, items), new_note (title, items), move_task (ref, due as YYYY-MM-DD or with HH:MM), give_task (ref, owner), \

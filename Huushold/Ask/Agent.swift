@@ -4,6 +4,7 @@ import Foundation
 /// record before and after so the whole reply can be undone.
 struct AgentLog: Codable, Hashable {
     struct Change: Codable, Hashable {
+        /// `area` is only in replies from earlier versions. Without it their chats couldn't be read.
         enum Kind: String, Codable { case task, list, memory, routine, area, date }
         var kind: Kind
         var id: UUID
@@ -35,7 +36,7 @@ struct AgentLog: Codable, Hashable {
         case .list: revert(change, in: &board.lists)
         case .memory: revert(change, in: &board.memories)
         case .routine: revert(change, in: &board.routines)
-        case .area: revert(change, in: &board.areas)
+        case .area: true
         case .date: revert(change, in: &board.dates)
         }
     }
@@ -81,7 +82,6 @@ final class AgentRun {
     private var steps: [String: (task: UUID, step: UUID)] = [:]
     private var memories: [String: UUID] = [:]
     private var routines: [String: UUID] = [:]
-    private var areas: [String: UUID] = [:]
     private var dates: [String: UUID] = [:]
     private var touched: [String: AgentLog.Change] = [:]
     private var order: [String] = []
@@ -168,15 +168,6 @@ final class AgentRun {
                 if !item.detail.isEmpty, item.link == nil { line += " · detail: \(item.detail)" }
                 out.append(line)
             }
-        }
-
-        out.append("\nAreas (a task's area must be one of these, or Household):")
-        if board.areas.isEmpty { out.append("(none)") }
-        for area in board.areas {
-            let open = board.tasks.filter { !$0.personal && $0.area == area.title && $0.completed == nil }.count
-            var line = "\(ref(area: area.id)) “\(area.title)” owner \(area.owner) · icon \(area.icon) · \(open) open tasks"
-            if let offered = area.offeredTo { line += " · offered to \(offered), waiting for an answer" }
-            out.append(line)
         }
 
         out.append("\nCleaning routines:")
@@ -287,7 +278,6 @@ final class AgentRun {
         var line = "\(ref) “\(task.title)” owner \(task.owner)"
         if let due = task.due { line += " · due \(Self.stamp(due))" }
         if let done = task.completed { line += " · done \(Self.stamp(done))" }
-        if task.area != "Household" { line += " · area \(task.area)" }
         if task.repeatDays > 0 { line += " · repeats every \(task.repeatDays) days" }
         if task.personal { line += " · private" }
         if !task.notes.isEmpty { line += " · notes: \(task.notes.prefix(300))" }
@@ -362,13 +352,6 @@ final class AgentRun {
         return "r\(counter)"
     }
 
-    private func ref(area id: UUID) -> String {
-        if let key = areas.first(where: { $0.value == id })?.key { return key }
-        counter += 1
-        areas["a\(counter)"] = id
-        return "a\(counter)"
-    }
-
     private func ref(memory id: UUID) -> String {
         if let key = memories.first(where: { $0.value == id })?.key { return key }
         counter += 1
@@ -390,7 +373,7 @@ final class AgentRun {
         case .task: return ref(task: link.id)
         case .list: return ref(list: link.id)
         case .routine: return ref(routine: link.id)
-        case .area: return ref(area: link.id)
+        case .area: return nil
         case .memory: return board.memories[id: link.id].flatMap { visible($0.personal) ? ref(memory: link.id) : nil }
         case .date: return board.dates[id: link.id].flatMap { visible($0.personal) ? ref(date: link.id) : nil }
         }
@@ -438,8 +421,17 @@ final class AgentRun {
         case .list: board.lists[id: link.id]?.title
         case .memory: board.memories[id: link.id]?.text
         case .routine: board.routines[id: link.id]?.title
-        case .area: board.areas[id: link.id]?.title
+        case .area: nil
         case .date: board.dates[id: link.id]?.title
+        }
+    }
+
+    /// Who a task is for, or whose turn a routine is.
+    func owner(of link: AgentLog.Link) -> String? {
+        switch link.kind {
+        case .task: board.tasks[id: link.id]?.owner
+        case .routine: board.routines[id: link.id]?.owner
+        default: nil
         }
     }
 
@@ -449,7 +441,6 @@ final class AgentRun {
         if let id = tasks[key] { return AgentLog.Link(kind: .task, id: id) }
         if let id = lists[key] { return AgentLog.Link(kind: .list, id: id) }
         if let id = routines[key] { return AgentLog.Link(kind: .routine, id: id) }
-        if let id = areas[key] { return AgentLog.Link(kind: .area, id: id) }
         if let id = memories[key] { return AgentLog.Link(kind: .memory, id: id) }
         if let id = dates[key] { return AgentLog.Link(kind: .date, id: id) }
         if let item = items[key] { return AgentLog.Link(kind: .list, id: item.list) }
@@ -463,7 +454,6 @@ final class AgentRun {
     private func touch(list id: UUID) { touch(.list, id, board.lists) }
     private func touch(memory id: UUID) { touch(.memory, id, board.memories) }
     private func touch(routine id: UUID) { touch(.routine, id, board.routines) }
-    private func touch(area id: UUID) { touch(.area, id, board.areas) }
     private func touch(date id: UUID) { touch(.date, id, board.dates) }
 
     private func touch<T: Codable & Identifiable>(_ kind: AgentLog.Change.Kind, _ id: UUID, _ array: [T])
@@ -486,7 +476,7 @@ final class AgentRun {
             case .list: change.after = AgentLog.encode(board.lists[id: change.id])
             case .memory: change.after = AgentLog.encode(board.memories[id: change.id])
             case .routine: change.after = AgentLog.encode(board.routines[id: change.id])
-            case .area: change.after = AgentLog.encode(board.areas[id: change.id])
+            case .area: break
             case .date: change.after = AgentLog.encode(board.dates[id: change.id])
             }
             if change.after != change.before { changes.append(change) }
@@ -531,13 +521,13 @@ final class AgentRun {
             tool(
                 "create_task", "Create a task. Owner defaults to the person you act for.",
                 [
-                    "title": text, "owner": owner, "due": date, "notes": text, "area": text, "steps": texts,
+                    "title": text, "owner": owner, "due": date, "notes": text, "steps": texts,
                     "repeat_days": ["type": "integer", "description": "0 for no repeat."],
                 ], ["title"]),
             tool(
                 "update_task", "Change fields of a task. Only the fields given change.",
                 [
-                    "task": text, "title": text, "owner": owner, "due": date, "notes": text, "area": text,
+                    "task": text, "title": text, "owner": owner, "due": date, "notes": text,
                     "repeat_days": ["type": "integer"],
                 ], ["task"]),
             tool("complete_task", "Mark a task done, or reopen it with done false.", ["task": text, "done": flag], ["task", "done"]),
@@ -601,19 +591,6 @@ final class AgentRun {
                 ], ["routine"]),
             tool("finish_routine", "Mark a routine done today. Alternating routines pass the turn on.", ["routine": text], ["routine"]),
             tool("delete_routine", "Delete a routine.", ["routine": text], ["routine"]),
-            tool(
-                "create_area", "Create an area of responsibility owned by the person you act for.",
-                ["title": text, "icon": ["type": "string", "enum": Area.icons]], ["title"]),
-            tool(
-                "update_area", "Rename an area or change its icon. Only its owner can. Its tasks follow a rename.",
-                ["area": text, "title": text, "icon": ["type": "string", "enum": Area.icons]], ["area"]),
-            tool(
-                "offer_area", "Offer one of your areas to your partner, or withdraw the offer. They must accept it.",
-                ["area": text, "offer": flag], ["area", "offer"]),
-            tool(
-                "answer_area_offer", "Accept or decline an area your partner offered you. Accepting moves its open tasks to you.",
-                ["area": text, "accept": flag], ["area", "accept"]),
-            tool("delete_area", "Delete one of your areas. It must have no tasks; move them first.", ["area": text], ["area"]),
             tool(
                 "remember", "Save a fact to the household memory under a short topic.", ["text": text, "topic": text],
                 ["text"]),
@@ -759,32 +736,6 @@ final class AgentRun {
         return routine
     }
 
-    private func findArea(_ args: Args) throws -> Area {
-        let key = try args.required("area")
-        guard let id = areas[key], let area = board.areas[id: id] else {
-            throw AgentError(text: "No area \(key). It may have been deleted.")
-        }
-        return area
-    }
-
-    private func ownArea(_ args: Args) throws -> Area {
-        let area = try findArea(args)
-        guard area.owner == me else {
-            throw AgentError(text: "Only \(area.owner) can change “\(area.title)”. Suggest it to them instead.")
-        }
-        return area
-    }
-
-    /// A task's area must exist, so the AI can't scatter new area names.
-    private func areaName(_ text: String?) throws -> String? {
-        guard let text, !text.isEmpty else { return nil }
-        if text.lowercased() == "household" { return "Household" }
-        guard let area = board.areas.first(where: { $0.title.lowercased() == text.lowercased() }) else {
-            throw AgentError(text: "There is no area “\(text)”. Use an existing area, or create it first.")
-        }
-        return area.title
-    }
-
     /// Reuses an existing topic's spelling, so "kids" files with "Kids".
     private func topicName(_ text: String?) -> String? {
         guard let text = text?.trimmed, !text.isEmpty else { return nil }
@@ -863,7 +814,6 @@ final class AgentRun {
             var task = NestTask(title: title, owner: try person(args.text("owner")) ?? me, personal: personal)
             if let due = try date(args.text("due")) { task.due = due }
             task.notes = args.text("notes") ?? ""
-            if let area = try areaName(args.text("area")) { task.area = area }
             task.repeatDays = max(0, args.int("repeat_days") ?? 0)
             task.steps = args.texts("steps").filter { !$0.isEmpty }.map { WorkStep(title: $0, owner: task.owner) }
             touch(task: task.id)
@@ -890,10 +840,6 @@ final class AgentRun {
             if let notes = args.text("notes"), notes != task.notes {
                 task.notes = notes
                 changed.append("notes")
-            }
-            if let area = try areaName(args.text("area")), area != task.area {
-                task.area = area
-                changed.append("area \(area)")
             }
             if let days = args.int("repeat_days"), max(0, days) != task.repeatDays {
                 task.repeatDays = max(0, days)
@@ -1100,85 +1046,6 @@ final class AgentRun {
             touch(routine: routine.id)
             board.routines[id: routine.id] = nil
             say("Deleted routine “\(routine.title)”")
-            return "Deleted."
-
-        case "create_area":
-            let title = try args.required("title")
-            guard !board.areas.contains(where: { $0.title.lowercased() == title.lowercased() }),
-                title.lowercased() != "household"
-            else { throw AgentError(text: "An area called “\(title)” already exists.") }
-            let icon = args.text("icon").flatMap { Area.icons.contains($0) ? $0 : nil } ?? "square.grid.2x2"
-            let area = Area(title: title, icon: icon, owner: me)
-            touch(area: area.id)
-            board.areas.append(area)
-            say("Added area “\(title)”")
-            return "Created \(ref(area: area.id))."
-
-        case "update_area":
-            var area = try ownArea(args)
-            let old = area.title
-            if let title = args.text("title"), !title.isEmpty, title != old {
-                guard !board.areas.contains(where: { $0.id != area.id && $0.title.lowercased() == title.lowercased() })
-                else { throw AgentError(text: "An area called “\(title)” already exists.") }
-                area.title = title
-            }
-            if let icon = args.text("icon"), Area.icons.contains(icon) { area.icon = icon }
-            guard area != board.areas[id: area.id] else { return "Nothing to change." }
-            touch(area: area.id)
-            if area.title != old {
-                // Like the area editor: the area's tasks follow the new name.
-                for task in board.tasks where task.area == old {
-                    if visible(task.personal) { touch(task: task.id) }
-                    board.tasks[id: task.id]?.area = area.title
-                }
-            }
-            board.areas[id: area.id] = area
-            say(area.title == old ? "Changed the icon of “\(old)”" : "Renamed area “\(old)” to “\(area.title)”")
-            return "Updated."
-
-        case "offer_area":
-            var area = try ownArea(args)
-            let offer = args.flag("offer") ?? true
-            guard (area.offeredTo != nil) != offer else { return offer ? "Already offered." : "Not offered." }
-            area.offeredTo = offer ? partner : nil
-            touch(area: area.id)
-            board.areas[id: area.id] = area
-            say(offer ? "Offered “\(area.title)” to \(partner)" : "Withdrew the offer of “\(area.title)”")
-            return offer ? "Offered. \(partner) must accept it." : "Withdrawn."
-
-        case "answer_area_offer":
-            let area = try findArea(args)
-            guard area.offeredTo == me, area.owner != me else {
-                throw AgentError(text: "“\(area.title)” hasn’t been offered to \(me).")
-            }
-            let accept = args.flag("accept") ?? true
-            touch(area: area.id)
-            board.areas[id: area.id]?.offeredTo = nil
-            if accept {
-                // Like accepting in the Areas screen: open shared tasks and their open steps move too.
-                board.areas[id: area.id]?.owner = me
-                for task in board.tasks
-                where !task.personal && task.area == area.title && task.completed == nil && task.owner == area.owner {
-                    touch(task: task.id)
-                    var moved = task
-                    moved.owner = me
-                    for index in moved.steps.indices where !moved.steps[index].done && moved.steps[index].owner == area.owner {
-                        moved.steps[index].owner = me
-                    }
-                    board.tasks[id: task.id] = moved
-                }
-            }
-            say(accept ? "Took over “\(area.title)” from \(area.owner)" : "Declined “\(area.title)”")
-            return accept ? "Accepted." : "Declined."
-
-        case "delete_area":
-            let area = try ownArea(args)
-            guard !board.tasks.contains(where: { $0.area == area.title }) else {
-                throw AgentError(text: "“\(area.title)” still has tasks. Move or delete them first.")
-            }
-            touch(area: area.id)
-            board.areas[id: area.id] = nil
-            say("Deleted area “\(area.title)”")
             return "Deleted."
 
         case "remember":

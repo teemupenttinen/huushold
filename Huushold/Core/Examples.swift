@@ -3,17 +3,9 @@ import Foundation
 extension Board {
     static func example() -> Self {
         var b = Board()
-        b.areas = [
-            Area(title: "School", icon: "graduationcap", owner: "Anna"),
-            Area(title: "Car", icon: "car", owner: "Mikko", offeredTo: "Anna"),
-            Area(title: "Family", icon: "person.2", owner: "Mikko"),
-            Area(title: "Gifts", icon: "gift", owner: "Anna"),
-            Area(title: "Trips", icon: "suitcase", owner: "Mikko"),
-            Area(title: "Home upkeep", icon: "wrench", owner: "Mikko"),
-        ]
         b.tasks = [
             NestTask(
-                title: "Book the daycare meeting", owner: "Anna", area: "School",
+                title: "Book the daycare meeting", owner: "Anna",
                 notes: "Email Ella’s teacher with times that work for both of us.", due: .now,
                 steps: [
                     WorkStep(title: "Notice the letter", owner: "Mikko", done: true),
@@ -25,7 +17,7 @@ extension Board {
                         author: "Mikko", text: "Tuesday afternoon works for me. I’m away on Thursday.",
                         created: .now.addingTimeInterval(-3600))
                 ]),
-            NestTask(title: "Order school photos", owner: "Mikko", area: "School", completed: .now),
+            NestTask(title: "Order school photos", owner: "Mikko", completed: .now),
         ]
         b.routines = [
             Routine(title: "Change the sheets", room: "Bedroom", owner: "Mikko", interval: 14, alternating: true),

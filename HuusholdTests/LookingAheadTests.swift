@@ -81,7 +81,7 @@ final class LookingAheadTests: XCTestCase {
         two.ahead.take(try XCTUnwrap(two.ahead.suggestions.first), owner: "Anna", in: two, now: now)
         let task = try XCTUnwrap(one.board.tasks.first)
         XCTAssertEqual(task.id, two.board.tasks.first?.id)
-        XCTAssertEqual([task.title, task.owner, task.area], ["Get a gift for Ella", "Mikko", "Gifts"])
+        XCTAssertEqual([task.title, task.owner], ["Get a gift for Ella", "Mikko"])
         XCTAssertEqual(task.due.map(Day.text), day(16))
         XCTAssertTrue(one.ahead.suggestions.isEmpty)
         // The partner's phone sees the task and stops asking.

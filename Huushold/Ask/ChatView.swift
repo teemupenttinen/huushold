@@ -128,7 +128,7 @@ struct ChatView: View {
             Button("Cancel", role: .cancel) { waiting = nil }
         } message: {
             Text(
-                "Each question sends this chat’s tasks, notes, routines, areas and memory to \(usingClaude ? "Claude" : "OpenAI"). To look something up, it also searches the web, with only the search words. Huushold then adds, changes, completes and deletes things for you right away, and shows every change under its reply with Undo."
+                "Each question sends this chat’s tasks, notes, routines and memory to \(usingClaude ? "Claude" : "OpenAI"). To look something up, it also searches the web, with only the search words. Huushold then adds, changes, completes and deletes things for you right away, and shows every change under its reply with Undo."
             )
         }
     }

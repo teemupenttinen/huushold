@@ -78,7 +78,7 @@ struct OpenAIKeyView: View {
 
             Section {
                 Text(
-                    "In Ask Huushold, open the ⋯ menu and choose “Use my OpenAI key” under “Answers from”. Huushold then adds, changes, completes and deletes tasks, notes, routines, areas and memories for you, and lists every change under its reply with Undo. Each question sends that chat’s tasks, notes and archived notes, routines, areas and memory to OpenAI."
+                    "In Ask Huushold, open the ⋯ menu and choose “Use my OpenAI key” under “Answers from”. Huushold then adds, changes, completes and deletes tasks, notes, routines and memories for you, and lists every change under its reply with Undo. Each question sends that chat’s tasks, notes and archived notes, routines, areas and memory to OpenAI."
                 )
                 .font(.nest(14))
             }

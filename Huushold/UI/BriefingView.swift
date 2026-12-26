@@ -40,7 +40,7 @@ struct BriefingView: View {
             Button("Cancel", role: .cancel) {}
         } message: {
             Text(
-                "Huushold sends your tasks, notes, routines, areas and memory to OpenAI to write the briefing. Your private items are included, and the briefing is only shown to you."
+                "Huushold sends your tasks, notes, routines and memory to OpenAI to write the briefing. Your private items are included, and the briefing is only shown to you."
             )
         }
     }
@@ -53,8 +53,8 @@ struct BriefingView: View {
                 Text("Updating…").font(.nest(14)).foregroundStyle(Color.muted)
             }
         }
-        if !briefing.should.isEmpty { section("Should do today", briefing.should) }
-        if !briefing.could.isEmpty { section("Could do soon", briefing.could) }
+        if !briefing.should.isEmpty { section("Today", briefing.should) }
+        if !briefing.could.isEmpty { section("Soon", briefing.could) }
         if let note { Text(note).font(.nest(13)).foregroundStyle(Color.muted) }
         HStack {
             Text("\(briefing.via) · \(briefing.made.formatted(date: .omitted, time: .shortened))")
@@ -80,28 +80,21 @@ struct BriefingView: View {
         .accessibilityElement(children: .contain).accessibilityIdentifier("briefing.\(title)")
     }
 
+    /// The same row as on Home, so it reads the same way: what it is on the left, one fact under the title, who on the right.
     private func row(_ item: Briefing.Item) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            let opens = item.link.map(store.exists) ?? false
-            Button {
-                if let link = item.link { store.open(link) }
-            } label: {
-                HStack(alignment: .firstTextBaseline) {
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(item.title).font(.nest(17, .regular)).multilineTextAlignment(.leading)
-                        if !item.why.isEmpty {
-                            Text(item.why).font(.nest(13)).foregroundStyle(Color.muted).multilineTextAlignment(.leading)
-                        }
-                    }
-                    Spacer(minLength: 8)
-                    if opens {
-                        Image(systemName: "chevron.right").font(.system(size: 12, weight: .medium))
-                            .foregroundStyle(Color.faint)
-                    }
-                }.contentShape(Rectangle())
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 14) {
+                mark(item)
+                let text = RowText(title: item.title, detail: item.why, owner: item.owner, done: done(item))
+                if let event = item.event {
+                    Button { store.open(event) } label: { text }.buttonStyle(.plain)
+                } else if let link = item.link, store.exists(link) {
+                    Button { store.open(link) } label: { text }.buttonStyle(.plain)
+                } else {
+                    text.accessibilityElement(children: .combine)
+                }
             }
-            .buttonStyle(.plain).foregroundStyle(Color.ink).disabled(!opens)
-            if let ask = item.ask {
+            if let ask = item.ask, !done(item) {
                 Button {
                     store.showBriefing = false
                     Task {
@@ -109,12 +102,52 @@ struct BriefingView: View {
                         store.ask(prompt: ask)
                     }
                 } label: {
-                    Label(ask, systemImage: "sparkles").font(.nest(13, .semibold)).multilineTextAlignment(.leading)
+                    HStack(spacing: 7) {
+                        Image(systemName: "sparkles").font(.system(size: 13)).foregroundStyle(Color.violet)
+                        Text(item.button ?? ask).font(.nest(14, .medium)).foregroundStyle(Color.ink).lineLimit(1)
+                    }
+                    .padding(.horizontal, 14).frame(minHeight: 36).background(Color.field, in: Capsule())
+                    .padding(.vertical, 4).contentShape(Rectangle())
                 }
-                .foregroundStyle(Color.violet)
-                .accessibilityHint("Opens Ask Huushold with this request")
+                .buttonStyle(.plain).padding(.leading, 36).padding(.bottom, 8)
+                .accessibilityHint("Asks Huushold: \(ask)")
             }
-        }.padding(.vertical, 8)
+        }
+    }
+
+    /// A ring to tick for tasks and routines, otherwise what kind of thing it is.
+    @ViewBuilder private func mark(_ item: Briefing.Item) -> some View {
+        let finished = done(item)
+        if let link = item.link, link.kind == .task, let task = store.board.tasks[id: link.id] {
+            TickButton(finished, label: "\(finished ? "Reopen" : "Complete") \(task.title)") {
+                if finished { store.reopen(task.id) } else { store.complete(task, quietly: true) }
+            }
+        } else if let link = item.link, link.kind == .routine, let routine = store.board.routines[id: link.id] {
+            TickButton(finished, label: "Complete \(routine.title)") { store.finishRoutine(routine) }.disabled(finished)
+        } else {
+            Image(systemName: icon(item)).font(.system(size: 17)).foregroundStyle(Color.muted).frame(width: 22)
+                .accessibilityHidden(true)
+        }
+    }
+
+    private func done(_ item: Briefing.Item) -> Bool {
+        guard let link = item.link else { return false }
+        switch link.kind {
+        case .task: return store.board.tasks[id: link.id]?.completed != nil
+        case .routine: return store.board.routines[id: link.id]?.lastDone.map { Calendar.current.isDateInToday($0) } ?? false
+        default: return false
+        }
+    }
+
+    private func icon(_ item: Briefing.Item) -> String {
+        if item.event != nil { return "calendar" }
+        guard let link = item.link else { return "lightbulb" }
+        switch link.kind {
+        case .list: return store.board.lists[id: link.id]?.kindIcon ?? "note.text"
+        case .date: return store.board.dates[id: link.id]?.kind.icon ?? "calendar"
+        case .memory: return "brain.head.profile"
+        default: return "lightbulb"
+        }
     }
 
     private func make() {

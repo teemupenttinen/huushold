@@ -95,6 +95,33 @@ final class CollaborationTests: XCTestCase {
         XCTAssertTrue(task.thread.isEmpty)
     }
 
+    /// Areas are gone from the app. What earlier versions saved about them must neither break nor change anything.
+    @MainActor func testAreasFromEarlierVersionsAreLeftAlone() throws {
+        var board = Board()
+        board.tasks = [NestTask(title: "Book the meeting", owner: "Anna")]
+        board.tasks[0].area = "School"
+        var rows = try BoardCodec.encode(board, previous: [], now: time)
+        let id = UUID()
+        let area = SyncRow(
+            id: "home-area-\(id)", modified: time, personal: false,
+            payload: Data(#"{"area":{"_0":{"icon":"car","id":"\#(id)","owner":"Mikko","title":"Car"}}}"#.utf8))
+        rows.append(area)
+        var next = try BoardCodec.decode(rows)
+        XCTAssertEqual(next.tasks, board.tasks)
+        next.memories = [Memory(text: "New")]
+        let saved = try BoardCodec.encode(next, previous: rows, now: time.addingTimeInterval(1))
+        XCTAssertEqual(saved.first { $0.id == area.id }, area, "the area stays in iCloud")
+        XCTAssertEqual(saved.first { $0.id.hasPrefix("home-task-") }, rows.first { $0.id.hasPrefix("home-task-") }, "tasks don't sync again")
+
+        let log = #"{"lines":["Added area “Car”"],"changes":[{"kind":"area","id":"\#(id)","index":0}],"links":[{"kind":"area","id":"\#(id)"}]}"#
+        let old = try JSONDecoder().decode(AgentLog.self, from: Data(log.utf8))
+        let store = NestStore(ephemeral: true)
+        XCTAssertFalse(store.exists(try XCTUnwrap(old.link(at: 0))))
+        let before = store.board
+        store.revert(old)
+        XCTAssertEqual(store.board, before)
+    }
+
     // MARK: Chats
 
     func testEachListAndTaskHasItsOwnChat() throws {

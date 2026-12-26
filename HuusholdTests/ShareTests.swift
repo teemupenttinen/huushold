@@ -10,7 +10,7 @@ final class ShareTests: XCTestCase {
         Calendar.current.date(from: DateComponents(year: year, month: month, day: day, hour: hour, minute: minute))!
     }
     private func find(_ text: String, title: String = "") -> [SharedDraft] {
-        SharedFinder.drafts(title: title, text: text, me: "Anna", areas: Board.example().areas, now: now)
+        SharedFinder.drafts(title: title, text: text, me: "Anna", now: now)
     }
 
     func testASchoolMessageBecomesAnEventAndATask() throws {
@@ -70,7 +70,7 @@ final class ShareTests: XCTestCase {
         let item = SharedItem(title: "News", link: "https://school.example/news")
         var events: [EventDraft] = []
         let drafts = [
-            SharedDraft(title: "Return the form", date: at(2027, 1, 8), owner: "Mikko", area: "School"),
+            SharedDraft(title: "Return the form", date: at(2027, 1, 8), owner: "Mikko"),
             SharedDraft(title: "Left out", owner: "Anna", chosen: false),
             SharedDraft(kind: .event, title: "Concert", date: at(2027, 1, 15, 17), timed: true, owner: "Anna"),
         ]
@@ -100,24 +100,65 @@ final class ShareTests: XCTestCase {
         XCTAssertEqual(store.board.tasks.last?.owner, store.me)
     }
 
+    func testWhatWasSaidIsTakenApartOnTheIPhone() throws {
+        let store = NestStore(ephemeral: true)
+        let lists = SpokenActions.lists(store)
+        let groceries = try XCTUnwrap(lists.first { $0.kind == .groceries })
+        let found = SharedFinder.spoken(
+            "We're out of milk and eggs. Remember that the gate code is 4512. We need to call the plumber by 8.1.2027. Buy a gift for Ella.",
+            me: "Anna", lists: lists, now: now)
+        XCTAssertEqual(found.map(\.title), ["Milk", "Eggs", "The gate code is 4512", "Call the plumber", "Buy a gift for Ella"])
+        XCTAssertEqual(found.map(\.kind), [.item(groceries.id), .item(groceries.id), .memory, .task, .task])
+        XCTAssertEqual(found[3].date, at(2027, 1, 8))
+
+        let count = store.board.tasks.count
+        XCTAssertNil(store.approve(found, from: SharedItem(text: "x", spoken: true), personal: false).problem)
+        XCTAssertEqual(store.board.tasks.count, count + 2)
+        XCTAssertTrue(store.board.memories.contains { $0.text == "The gate code is 4512" && !$0.personal })
+        XCTAssertTrue(try XCTUnwrap(store.board.lists[id: groceries.id]).items.contains { $0.title == "Milk" && !$0.checked })
+    }
+
+    func testAPrivateRecordingStaysOutOfSharedNotes() throws {
+        let store = NestStore(ephemeral: true)
+        let before = store.board.lists
+        let found = SharedFinder.spoken("Buy chocolate. Remember that Mikko wants skis", me: "Anna", lists: SpokenActions.lists(store), now: now)
+        _ = store.approve(found, from: SharedItem(text: "x", spoken: true), personal: true)
+        XCTAssertEqual(store.board.lists, before)
+        XCTAssertEqual(store.board.tasks.last?.title, "Chocolate")
+        XCTAssertEqual(store.board.tasks.last?.personal, true)
+        XCTAssertEqual(store.board.memories.last?.personal, true)
+    }
+
+    func testAIAnswersAboutARecordingFindTheirNote() throws {
+        let store = NestStore(ephemeral: true)
+        let trip = try XCTUnwrap(SpokenActions.lists(store).first { $0.title == "Lapland trip" })
+        let groceries = try XCTUnwrap(SpokenActions.lists(store).first { $0.kind == .groceries })
+        func entry(_ kind: String, _ title: String, _ note: String) -> String {
+            #"{"kind":"\#(kind)","title":"\#(title)","start":"","end":"","location":"","owner":"","notes":"","note":"\#(note)"}"#
+        }
+        let json = #"{"suggestions":["# + [
+            entry("item", "Mittens", "lapland trip"), entry("item", "Milk", "Unknown"), entry("memory", "Size 28", ""), entry("event", "No day", ""),
+        ].joined(separator: ",") + "]}"
+        let found = try SharedReader.decode(json, store: store, now: now)
+        XCTAssertEqual(found.map(\.kind), [.item(trip.id), .item(groceries.id), .memory, .task])
+    }
+
     func testAIAnswersAreCheckedAgainstTheHousehold() throws {
         let store = NestStore(ephemeral: true)
         let json = """
             {"suggestions":[
-            {"kind":"event","title":"Concert","start":"2027-01-15 17:30","end":"2027-01-15 19:00","location":"Gym","owner":"mikko","area":"school","notes":""},
-            {"kind":"event","title":"Gone","start":"2026-01-15 17:30","end":"","location":"","owner":"Stranger","area":"Nowhere","notes":""},
-            {"kind":"task","title":"  ","start":"","end":"","location":"","owner":"","area":"","notes":""}]}
+            {"kind":"event","title":"Concert","start":"2027-01-15 17:30","end":"2027-01-15 19:00","location":"Gym","owner":"mikko","notes":""},
+            {"kind":"event","title":"Gone","start":"2026-01-15 17:30","end":"","location":"","owner":"Stranger","notes":""},
+            {"kind":"task","title":"  ","start":"","end":"","location":"","owner":"","notes":""}]}
             """
         let found = try SharedReader.decode(json, store: store, now: now)
         XCTAssertEqual(found.count, 2)
         XCTAssertEqual(found[0].kind, .event)
         XCTAssertEqual(found[0].owner, store.partner)
-        XCTAssertEqual(found[0].area, "School")
         XCTAssertEqual(found[0].end, at(2027, 1, 15, 19))
         XCTAssertEqual(found[1].kind, .task)
         XCTAssertNil(found[1].date)
         XCTAssertEqual(found[1].owner, store.me)
-        XCTAssertEqual(found[1].area, "Household")
         XCTAssertThrowsError(try SharedReader.decode("not json", store: store))
     }
 }

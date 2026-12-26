@@ -282,8 +282,7 @@ private struct ReplyCard: View {
                         "arrow.trianglehead.2.clockwise", routine.title,
                         "\(routine.room) · \(routine.minutes) min\(routine.due ? " · due" : "")", routine.owner)
                 } else { gone }
-            case .area:
-                if let area = store.board.areas[id: record.id] { row(area.icon, area.title, "", area.owner) } else { gone }
+            case .area: gone
             case .memory:
                 if let memory = store.board.memories[id: record.id] {
                     row("brain.head.profile", memory.text, memory.topic ?? "", nil)
@@ -307,7 +306,7 @@ private struct ReplyCard: View {
             due = TaskRow.day(date)
             if date != Calendar.current.startOfDay(for: date) { due += " " + date.formatted(.dateTime.hour().minute()) }
         }
-        return [task.personal ? "Only you" : task.area, due].filter { !$0.isEmpty }.joined(separator: " · ")
+        return [task.personal ? "Only you" : "", due].filter { !$0.isEmpty }.joined(separator: " · ")
     }
 
     private func row(_ icon: String, _ title: String, _ detail: String, _ owner: String?) -> some View {

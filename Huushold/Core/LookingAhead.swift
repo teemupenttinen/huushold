@@ -210,7 +210,6 @@ final class LookingAhead {
     func take(_ suggestion: AheadSuggestion, owner: String, in store: NestStore, now: Date = .now) {
         let id = AheadSuggestion.taskID(suggestion.id)
         let owner = suggestion.personal ? store.me : owner
-        let area = store.board.areas.first { suggestion.kind.areaIcons.contains($0.icon) }?.title ?? "Household"
         if store.board.tasks[id: id] == nil {
             // One without a day of its own has nothing to say here.
             let day = suggestion.id.hasSuffix("|any")
@@ -219,7 +218,7 @@ final class LookingAhead {
             var due = suggestion.timed == true ? suggestion.by : Calendar.current.date(bySettingHour: 9, minute: 0, second: 0, of: suggestion.by)
             if let time = due, time <= now { due = TaskEditor.nextHour(after: now) }
             let task = NestTask(
-                id: id, title: suggestion.task, owner: owner, personal: suggestion.personal, area: area,
+                id: id, title: suggestion.task, owner: owner, personal: suggestion.personal,
                 notes: [day, suggestion.notes].filter { !$0.isEmpty }.joined(separator: "\n"),
                 due: due, steps: suggestion.steps.map { WorkStep(title: $0, owner: owner) })
             store.board.tasks.append(task)

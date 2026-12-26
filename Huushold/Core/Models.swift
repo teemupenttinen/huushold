@@ -102,6 +102,7 @@ struct NestTask: Identifiable, Codable, Hashable {
     var owner: String
     var listID: UUID? = nil
     var personal = false
+    /// No longer used or shown. Kept as it was, so existing tasks don't all sync again and older versions can read new ones.
     var area = "Household"
     var notes = ""
     var due: Date? = nil
@@ -141,19 +142,6 @@ struct WorkStep: Identifiable, Codable, Hashable {
     var title: String
     var owner: String
     var done = false
-}
-
-struct Area: Identifiable, Codable, Hashable {
-    var id = UUID()
-    var title: String
-    var icon: String = "square.grid.2x2"
-    var owner: String
-    var offeredTo: String? = nil
-
-    static let icons = [
-        "house", "car", "wrench", "gift", "graduationcap", "person.2",
-        "suitcase", "basket", "heart", "pawprint", "leaf", "square.grid.2x2",
-    ]
 }
 
 struct Routine: Identifiable, Codable, Hashable {
@@ -248,7 +236,6 @@ struct Board: Codable, Equatable {
     var tasks: [NestTask] = []
     var memories: [Memory] = []
     var routines: [Routine] = []
-    var areas: [Area] = []
     var messages: [ChatLine] = []
     var history: [HistoryEntry] = []
     var eventComments: [EventComment] = []
@@ -272,10 +259,6 @@ struct Board: Codable, Equatable {
 
     static func fresh(_ first: String, _ second: String) -> Self {
         var board = Board(household: Household(first: first, second: second))
-        board.areas = [
-            Area(title: "Household", icon: "house", owner: first),
-            Area(title: "Trips", icon: "suitcase", owner: second),
-        ]
         board.lists = [NestList(title: "Groceries", kind: .groceries, pinned: true)]
         return board
     }

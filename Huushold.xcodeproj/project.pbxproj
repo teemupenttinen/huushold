@@ -123,6 +123,7 @@
 		D8C63FCE8F27E36C0406DCDD /* LinkTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EBABD79A7878F6AD972663A4 /* LinkTests.swift */; };
 		DA74C9BAEE01FAE6B57AA5F7 /* ChatView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B4BE1766FB380F89F53CD414 /* ChatView.swift */; };
 		DC229BC01BDF35F6A12FF2B9 /* WidgetViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = B9C42DF6ACF83D927B46FF83 /* WidgetViews.swift */; };
+		E2F3E5DB3800F08CD13E82B6 /* HoldToSpeak.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9527BB1DB29A2239315500C6 /* HoldToSpeak.swift */; };
 		E4128EDA2FE23967A5EB6BFC /* Settings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9C65E3A8870215FCF6B8E040 /* Settings.swift */; };
 		E451CA91B03B3FC93FD77BD8 /* CloudShareView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D64C461459FB959F04D48E4E /* CloudShareView.swift */; };
 		E473981E30F7F6B4C2473779 /* Reminders.swift in Sources */ = {isa = PBXBuildFile; fileRef = BAA0608C72A43A62B53C4078 /* Reminders.swift */; };
@@ -261,6 +262,7 @@
 		90EF918E50EA551F010684F3 /* RowSync.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RowSync.swift; sourceTree = "<group>"; };
 		9310E48B120BB6DB7EAB017E /* ReplyFormat.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReplyFormat.swift; sourceTree = "<group>"; };
 		94F63366EECEEA93963ACD90 /* CalendarMonthView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalendarMonthView.swift; sourceTree = "<group>"; };
+		9527BB1DB29A2239315500C6 /* HoldToSpeak.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HoldToSpeak.swift; sourceTree = "<group>"; };
 		97CBC2C13CB936C7628E5F3E /* nest-laundry.jpeg */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; path = "nest-laundry.jpeg"; sourceTree = "<group>"; };
 		9800AD289A5C5C4EEC15AE68 /* HuusholdWidgets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HuusholdWidgets.swift; sourceTree = "<group>"; };
 		99DCC2B7B03D18CC298D4A38 /* SyncEngineTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SyncEngineTests.swift; sourceTree = "<group>"; };
@@ -375,6 +377,7 @@
 				760FC2EF62C901A1A9128421 /* CalendarViews.swift */,
 				2CF1518D2468BD8040D4DB65 /* DatesView.swift */,
 				23180FE09901CC974F8D8599 /* HistoryView.swift */,
+				9527BB1DB29A2239315500C6 /* HoldToSpeak.swift */,
 				4C763424311AC88968ABA3B7 /* HouseholdEditors.swift */,
 				0EB09BBE60DE1059453B9C40 /* HouseholdViews.swift */,
 				C5EFDFEB0097944B3FFA18E0 /* LineField.swift */,
@@ -843,6 +846,7 @@
 				FC7D633BD23B58177663C7DC /* Examples.swift in Sources */,
 				1B9E295B26DC2F28330F61CA /* History.swift in Sources */,
 				44BA78C268BB4B1BA0BF772A /* HistoryView.swift in Sources */,
+				E2F3E5DB3800F08CD13E82B6 /* HoldToSpeak.swift in Sources */,
 				4359595A578BD6D3CF8CC9AB /* HouseholdEditors.swift in Sources */,
 				87AD35388D342D630D71B382 /* HouseholdViews.swift in Sources */,
 				1B3AEC8681C8E141896C7584 /* HuusholdApp.swift in Sources */,

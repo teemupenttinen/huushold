@@ -135,46 +135,6 @@ final class AgentTests: XCTestCase {
         XCTAssertEqual(store.board.routines, original)
     }
 
-    func testAreasFollowTheOwnershipRules() throws {
-        let store = NestStore(ephemeral: true)
-        let theirs = Area(title: "Garden", icon: "leaf", owner: store.partner)
-        let offered = Area(title: "Pets", icon: "pawprint", owner: store.partner, offeredTo: store.me)
-        store.board.areas += [theirs, offered]
-        store.board.tasks.append(NestTask(title: "Walk the dog", owner: store.partner, area: "Pets"))
-        let run = AgentRun(store: store, personal: false)
-        let context = run.context(question: "", attachedList: nil, attachedTask: nil)
-        let garden = ref("Garden", in: context)
-        let pets = ref("Pets", in: context)
-
-        XCTAssertTrue(run.perform("update_area", arguments: #"{"area":"\#(garden)","title":"Yard"}"#).contains("Only \(store.partner)"))
-        XCTAssertTrue(run.perform("create_task", arguments: #"{"title":"Mow","area":"Lawn"}"#).contains("no area"))
-
-        XCTAssertEqual(run.perform("answer_area_offer", arguments: #"{"area":"\#(pets)","accept":true}"#), "Accepted.")
-        XCTAssertEqual(store.board.areas[id: offered.id]?.owner, store.me)
-        XCTAssertEqual(store.board.tasks.first { $0.title == "Walk the dog" }?.owner, store.me)
-
-        XCTAssertEqual(run.perform("update_area", arguments: #"{"area":"\#(pets)","title":"Animals"}"#), "Updated.")
-        XCTAssertEqual(store.board.tasks.first { $0.title == "Walk the dog" }?.area, "Animals", "tasks follow a rename")
-        XCTAssertTrue(run.perform("delete_area", arguments: #"{"area":"\#(pets)"}"#).contains("still has tasks"))
-
-        let made = run.perform("create_area", arguments: #"{"title":"Bills","icon":"house"}"#)
-        let bills = String(made.dropFirst("Created ".count).dropLast())
-        XCTAssertTrue(run.perform("create_area", arguments: #"{"title":"bills"}"#).contains("already exists"))
-        XCTAssertTrue(run.perform("offer_area", arguments: #"{"area":"\#(bills)","offer":true}"#).hasPrefix("Offered"))
-        XCTAssertEqual(store.board.areas.first { $0.title == "Bills" }?.offeredTo, store.partner)
-
-        var line = ChatLine(author: "Huushold", text: "Done.", personal: false, assistant: true)
-        line.actions = try XCTUnwrap(run.log())
-        store.board.messages.append(line)
-        store.undoActions(of: line.id)
-        XCTAssertEqual(store.board.areas[id: offered.id]?.owner, store.partner)
-        XCTAssertEqual(store.board.areas[id: offered.id]?.offeredTo, store.me)
-        let dog = try XCTUnwrap(store.board.tasks.first { $0.title == "Walk the dog" })
-        XCTAssertEqual(dog.owner, store.partner)
-        XCTAssertEqual(dog.area, "Pets")
-        XCTAssertFalse(store.board.areas.contains { $0.title == "Bills" })
-    }
-
     func testMemoriesGetTopicsThatReuseExistingSpelling() throws {
         let store = NestStore(ephemeral: true)
         store.board.memories.append(Memory(text: "Lumi naps at 12", topic: "Kids"))
@@ -210,17 +170,16 @@ final class AgentTests: XCTestCase {
 
     func testEachChangeLinksToWhatItChanged() throws {
         let store = NestStore(ephemeral: true)
-        let area = Area(title: "Pets", icon: "pawprint", owner: store.me)
-        store.board.areas.append(area)
-        store.board.tasks.append(NestTask(title: "Walk the dog", owner: store.me, area: "Pets"))
+        let task = NestTask(title: "Walk the dog", owner: store.me)
+        store.board.tasks.append(task)
         let run = AgentRun(store: store, personal: false)
         let context = run.context(question: "", attachedList: nil, attachedTask: nil)
-        _ = run.perform("update_area", arguments: #"{"area":"\#(ref("Pets", in: context))","title":"Animals"}"#)
+        _ = run.perform("update_task", arguments: #"{"task":"\#(ref("Walk the dog", in: context))","title":"Walk Rex"}"#)
         _ = run.perform("remember", arguments: #"{"text":"The vet is open on Saturdays"}"#)
         _ = run.perform("delete_task", arguments: #"{"task":"t999"}"#)
         let log = try XCTUnwrap(run.log())
         XCTAssertEqual(log.lines.count, 2)
-        XCTAssertEqual(log.link(at: 0), AgentLog.Link(kind: .area, id: area.id), "a rename links to the area, not its tasks")
+        XCTAssertEqual(log.link(at: 0), AgentLog.Link(kind: .task, id: task.id))
         let memory = try XCTUnwrap(store.board.memories.first { $0.text.hasPrefix("The vet") })
         XCTAssertEqual(log.link(at: 1), AgentLog.Link(kind: .memory, id: memory.id))
         XCTAssertNil(log.link(at: 2))

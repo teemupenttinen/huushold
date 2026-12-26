@@ -86,7 +86,8 @@ final class LocalStore {
 
 enum BoardCodec {
     enum Piece: Codable {
-        case household(Household), area(Area), task(NestTask), routine(Routine), memory(Memory)
+        // Areas, from earlier versions, aren't read any more. Their rows stay as they are.
+        case household(Household), task(NestTask), routine(Routine), memory(Memory)
         // The item's position is a stable sort key (see `StableOrder`). Rows
         // written as whole numbers by earlier builds still decode.
         case list(NestList), item(UUID, ListItem, Double, Bool), message(ChatLine)
@@ -97,7 +98,6 @@ enum BoardCodec {
         var identity: (String, Bool) {
             switch self {
             case .household: ("settings", false)
-            case .area(let a): ("area-\(a.id)", false)
             case .task(let t): ("task-\(t.id)", t.personal)
             case .routine(let r): ("routine-\(r.id)", false)
             case .memory(let m): ("memory-\(m.id)", m.personal)
@@ -116,7 +116,6 @@ enum BoardCodec {
     static func encode(_ board: Board, previous: [SyncRow], now: Date = .now) throws -> [SyncRow] {
         var old = Dictionary(uniqueKeysWithValues: previous.map { ($0.id, $0) })
         var pieces: [Piece] = [.household(board.household)]
-        pieces += board.areas.map(Piece.area)
         pieces += board.tasks.map(Piece.task)
         pieces += board.routines.map(Piece.routine)
         pieces += board.memories.map(Piece.memory)
@@ -204,7 +203,6 @@ enum BoardCodec {
             case .household(let h):
                 board.household = h
                 hasHousehold = true
-            case .area(let a): board.areas.append(a)
             case .task(let t): board.tasks.append(t)
             case .routine(let r): board.routines.append(r)
             case .memory(let m): board.memories.append(m)
@@ -232,7 +230,6 @@ enum BoardCodec {
         board.eventComments.sort { $0.comment.created < $1.comment.created }
         board.dates.sort { $0.added < $1.added }
         board.tasks.sort { $0.created < $1.created }
-        board.areas.sort { $0.title < $1.title }
         board.routines.sort { $0.title < $1.title }
         // The same item can exist in both zones after it moved between private and
         // household while a partner edited it offline. Keep the private copy:

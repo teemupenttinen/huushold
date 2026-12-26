@@ -5,12 +5,14 @@ struct TodayView: View {
     @Environment(\.scenePhase) private var phase
     @Environment(NestStore.self) private var store
     @State private var showDone = false
-    @State private var adding = false
+    /// The new task line being typed in. Each has its own id, so + can start another while the last one is closing.
+    @State private var line: UUID?
+    private var adding: Bool { line != nil }
     private var pinned: [NestList] { Array(store.board.openLists.filter(\.pinned).prefix(3)) }
     private var open: [NestTask] { store.board.tasks.filter { $0.completed == nil } }
     private var complete: [NestTask] { store.board.tasks.filter { $0.completed != nil }.reversed() }
     private var routines: [Routine] { store.board.routines.filter(\.due) }
-    /// The same count the briefing shows, from dates, routines and offers alone.
+    /// The same count the briefing shows, from dates and routines alone.
     private var briefingHint: String {
         let due = BriefingMaker.local(store).should.count
         return due == 0 ? "Nothing urgent. See what could be done" : "\(due) thing\(due == 1 ? "" : "s") for today, and what could be done next"
@@ -29,7 +31,7 @@ struct TodayView: View {
                     TodayCalendarSection()
                     VStack(spacing: 0) {
                         LinkHeading(title: "Tasks", route: .tasks, identifier: "tasks.open", addLabel: "Add a task", addIdentifier: "capture") {
-                            adding = true
+                            line = UUID()
                         }
                         if open.isEmpty && routines.isEmpty && !adding {
                             Text(complete.isEmpty ? "Nothing to do yet. Tap + to add a task." : "Nothing left to do")
@@ -49,8 +51,9 @@ struct TodayView: View {
                                 }.buttonStyle(.plain)
                             }
                         }
-                        if adding {
-                            NewTaskField(adding: $adding)
+                        if let line {
+                            NewTaskField(adding: Binding(get: { self.line == line }, set: { if !$0, self.line == line { self.line = nil } }))
+                                .id(line)
                             // Kept in view with the line, so the keyboard's edge doesn't touch it.
                             Color.clear.frame(height: 26).id("newtask.end")
                         }
@@ -123,7 +126,7 @@ struct CompletedTasks: View {
     }
 }
 
-/// A task as a Paper row: tick, title, area and date, owner. Opens the task.
+/// A task as a Paper row: tick, title, date, owner. Opens the task.
 struct TaskRow: View {
     @Environment(NestStore.self) private var store
     let task: NestTask
@@ -131,7 +134,7 @@ struct TaskRow: View {
     var body: some View {
         let done = task.completed != nil
         let info = done ? "" : task.due.map(Self.day) ?? ""
-        let detail = [task.personal ? "Only you" : task.area, info].filter { !$0.isEmpty }.joined(separator: " · ")
+        let detail = [task.personal ? "Only you" : "", info].filter { !$0.isEmpty }.joined(separator: " · ")
         HStack(spacing: 14) {
             TickButton(done, label: done ? "Reopen \(task.title)" : "Complete \(task.title)") {
                 if done { store.reopen(task.id) } else { store.complete(task) }
@@ -169,39 +172,45 @@ struct NewTaskRow: View {
     }
 }
 
-/// The row being typed in. It clears `adding` when it's done.
+/// The row being typed in. It clears `adding` when it's done and the keyboard has gone: taken away any sooner,
+/// the page jumps down by the height of the keyboard.
 struct NewTaskField: View {
     @Environment(NestStore.self) private var store
     var owner: String? = nil
     @Binding var adding: Bool
     @State private var draft = ""
+    @State private var closing = false
 
     var body: some View {
         HStack(spacing: 14) {
             Tick(false).accessibilityHidden(true)
-            LineField(prompt: "New task", text: $draft, identifier: "newtask.field", onReturn: next, onEnd: finish)
+            LineField(prompt: "New task", text: $draft, identifier: "newtask.field", onReturn: { save() != nil }, onEnd: finish)
             if !draft.trimmed.isEmpty {
                 Button("Details", systemImage: "info.circle") { openDetails() }
                     .labelStyle(.iconOnly).font(.system(size: 20)).foregroundStyle(Color.violet)
             }
         }
         .frame(minHeight: 52)
+        .allowsHitTesting(!closing)
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidHideNotification)) { _ in
+            if closing { adding = false }
+        }
         .onDisappear { save() }
-    }
-
-    /// Return: keep the title and start the next one, or stop on an empty row.
-    private func next() {
-        if save() == nil { finish() }
     }
 
     private func finish() {
         save()
-        adding = false
+        closing = true
+        Task {
+            // With a hardware keyboard, or when another field takes over, no keyboard goes away.
+            try? await Task.sleep(for: .milliseconds(600))
+            adding = false
+        }
     }
 
     private func openDetails() {
         guard let task = save() else { return }
-        adding = false
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
         store.path.append(.task(task.id))
     }
 
@@ -212,23 +221,6 @@ struct NewTaskField: View {
         store.board.tasks.append(task)
         draft = ""
         return task
-    }
-}
-
-/// Opens Quick capture, for many things at once, dictation or photos. It's in the middle of the tab bar
-/// because what it takes can become tasks, notes, routines or memories, wherever you are.
-struct CaptureButton: View {
-    @Environment(NestStore.self) private var store
-    var body: some View {
-        Button {
-            store.showCapture = true
-        } label: {
-            Image(systemName: "square.and.pencil").font(.system(size: 19, weight: .medium)).foregroundStyle(Color.paper)
-                .offset(x: 1, y: -1)
-                .frame(width: 48, height: 48).background(Color.ink, in: Circle())
-                .padding(.horizontal, 6).contentShape(Rectangle())
-        }
-        .buttonStyle(.plain).accessibilityLabel("Quick capture").accessibilityIdentifier("capture.open")
     }
 }
 
@@ -281,7 +273,7 @@ struct CaptureView: View {
             Button("Cancel", role: .cancel) {}
         } message: {
             Text(
-                "Huushold sends what you capture, any photos, and your tasks, notes, routines, areas and memory to OpenAI. It then files everything right away and shows each change with Undo."
+                "Huushold sends what you capture, any photos, and your tasks, notes, routines and memory to OpenAI. It then files everything right away and shows each change with Undo."
             )
         }
     }
@@ -340,12 +332,7 @@ struct CaptureView: View {
                     } label: {
                         Image(systemName: "minus.circle").foregroundStyle(Color.muted)
                     }.accessibilityLabel("Remove \(task.title)")
-                    VStack(alignment: .leading) {
-                        TextField("Task", text: $task.title, axis: .vertical).font(.nest(16, .semibold))
-                        Menu(task.area) {
-                            ForEach(store.board.areas) { area in Button(area.title) { task.area = area.title } }
-                        }.font(.nest(14))
-                    }
+                    TextField("Task", text: $task.title, axis: .vertical).font(.nest(16, .semibold))
                     Spacer()
                     if !personal {
                         Menu {
@@ -369,10 +356,7 @@ struct CaptureView: View {
             drafts.isEmpty ? "Review tasks" : "Add to Tasks", icon: drafts.isEmpty ? "sparkles" : "checkmark"
         ) {
             if drafts.isEmpty {
-                drafts = LocalAssistant.splitTasks(note).map { title in
-                    let area = store.board.areas.first { title.localizedCaseInsensitiveContains($0.title) }
-                    return NestTask(title: title, owner: area?.owner ?? store.me, area: area?.title ?? "Household")
-                }
+                drafts = LocalAssistant.splitTasks(note).map { NestTask(title: $0, owner: store.me) }
             } else {
                 store.board.tasks.append(
                     contentsOf: drafts.filter { !$0.title.trimmed.isEmpty }.map {

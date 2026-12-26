@@ -45,7 +45,7 @@ enum WidgetFeed {
         var tasks = store.board.tasks.filter { !$0.personal && ($0.completed == nil || ticked[$0.id] != nil) }
             .map { task in
                 WidgetBoard.Row(
-                    kind: .task, id: task.id, title: task.title, detail: task.area, owner: task.owner, due: task.due,
+                    kind: .task, id: task.id, title: task.title, detail: "", owner: task.owner, due: task.due,
                     doneAt: task.completed == nil ? nil : ticked[task.id]?.doneAt)
             }
         // The ones with a date first, so a long list without dates doesn't push them out.

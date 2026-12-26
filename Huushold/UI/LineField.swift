@@ -8,8 +8,8 @@ struct LineField: UIViewRepresentable {
     let prompt: String
     @Binding var text: String
     let identifier: String
-    /// Return was pressed. The keyboard stays unless this ends the editing.
-    let onReturn: () -> Void
+    /// Return was pressed. The keyboard stays for the next one if this returns true.
+    let onReturn: () -> Bool
     /// The line lost the keyboard.
     let onEnd: () -> Void
 
@@ -83,7 +83,7 @@ struct LineField: UIViewRepresentable {
         }
 
         func textFieldShouldReturn(_ field: UITextField) -> Bool {
-            parent.onReturn()
+            if !parent.onReturn() { field.resignFirstResponder() }
             return false
         }
 

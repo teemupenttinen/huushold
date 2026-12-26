@@ -20,7 +20,7 @@ enum Tab: String, CaseIterable {
 enum Route: Hashable {
     case list(UUID)
     case task(UUID)
-    case memory, areas, tasks, dates, archive
+    case memory, tasks, dates, archive
     case event(DayEvent)
     case calendar
 }
@@ -78,12 +78,11 @@ final class NestStore: CloudReplica {
     /// Suggestions already made for them, kept while the app runs.
     @ObservationIgnored var suggested: [UUID: (drafts: [SharedDraft], via: String)] = [:]
     @ObservationIgnored let inbox: SharedInbox?
-    /// Set when the chat opens a routine, area or memory; the screen showing it picks it up.
+    /// Set when the chat opens a routine or memory; the screen showing it picks it up.
     var focusRoutine: UUID?
     var showBriefing = false
     /// The last briefing, kept while the app runs so reopening it is free.
     var briefing: Briefing?
-    var focusArea: UUID?
     var focusMemory: UUID?
     var focusDate: UUID?
     @ObservationIgnored let ahead: LookingAhead
@@ -375,7 +374,7 @@ final class NestStore: CloudReplica {
         case .list: board.lists[id: link.id] != nil
         case .memory: board.memories[id: link.id] != nil
         case .routine: board.routines[id: link.id] != nil
-        case .area: board.areas[id: link.id] != nil
+        case .area: false
         case .date: board.dates[id: link.id] != nil
         }
     }
@@ -392,6 +391,10 @@ final class NestStore: CloudReplica {
     func open(_ link: AgentLog.Link) {
         guard exists(link) else { return }
         show { self.showPage(link) }
+    }
+
+    func open(_ event: DayEvent) {
+        show { self.path = [.event(self.current(event))] }
     }
 
     /// Work out what's worth bringing up today. With a route, the AI fits it to the household once a day.
@@ -424,6 +427,14 @@ final class NestStore: CloudReplica {
         shared = inbox.items()
         guard let item = shared.first(where: { $0.id == id }), reviewing?.id != id else { return }
         show { self.review(item) }
+    }
+
+    /// What was said becomes suggestions to approve. Closed without an answer, it waits on Home like anything shared.
+    func review(spoken text: String) {
+        let item = SharedItem(text: text, spoken: true)
+        try? inbox?.add(item)
+        shared = inbox?.items() ?? []
+        review(item)
     }
 
     private func review(_ item: SharedItem) {
@@ -481,10 +492,7 @@ final class NestStore: CloudReplica {
                 path = []
                 tab = .household
                 focusRoutine = link.id
-            case .area:
-                tab = .household
-                path = [.areas]
-                focusArea = link.id
+            case .area: break
             }
     }
 
