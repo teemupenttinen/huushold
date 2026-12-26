@@ -92,7 +92,7 @@ struct OneThingView: View {
                 }
             case .check:
                 Text("Every step is done").font(.nest(15, .regular)).foregroundStyle(Color.muted)
-                title("Is “\(task.title)” finished?")
+                title(String(localized: "Is “\(task.title)” finished?"))
             default:
                 title(task.title)
             }
@@ -131,7 +131,7 @@ struct OneThingView: View {
                 VStack(alignment: .leading, spacing: 10) {
                     ProgressView(value: min(1, max(0, 1 - ends.timeIntervalSince(context.date) / Self.length))).tint(Color.violet)
                         .accessibilityHidden(true)
-                    Text(over ? "That was five minutes. Go on if you like, or stop here. Both are fine." : OneThing.left(until: ends, now: context.date))
+                    Text(over ? String(localized: "That was five minutes. Go on if you like, or stop here. Both are fine.") : OneThing.left(until: ends, now: context.date))
                         .font(.nest(14, .regular)).foregroundStyle(Color.muted)
                     if over { LittleButton("5 more minutes") { ends = .now.addingTimeInterval(Self.length) } }
                 }
@@ -172,7 +172,7 @@ struct OneThingView: View {
         }
     }
 
-    private func quiet(_ title: String, action: @escaping () -> Void) -> some View {
+    private func quiet(_ title: LocalizedStringKey, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(title).font(.nest(15, .medium)).foregroundStyle(Color.muted).frame(maxWidth: .infinity, minHeight: 44)
                 .contentShape(Rectangle())
@@ -186,7 +186,7 @@ struct OneThingView: View {
 
     private func tick() {
         if let task, let step {
-            store.board.tasks[id: task.id]?.steps[id: step.id]?.done = true
+            store.board.tasks[id: task.id]?.steps[id: step.id]?.tick(true, by: store.me)
             ticks += 1
             if store.board.tasks[id: task.id]?.part(for: store.me) == .partner { ending = .partner(title: task.title) }
         } else if let task {
@@ -218,7 +218,7 @@ struct OneThingView: View {
         switch ending {
         case .finished(let title):
             mark
-            words("Done", title)
+            words("Done", "\(title)")
             Button("Undo") { undo() }.font(.nest(14, .medium)).foregroundStyle(Color.muted).frame(minHeight: 44)
         case .partner(let title):
             mark
@@ -243,7 +243,7 @@ struct OneThingView: View {
             .transition(reduceMotion ? .opacity : .scale(scale: 0.7).combined(with: .opacity))
     }
 
-    private func words(_ title: String, _ detail: String) -> some View {
+    private func words(_ title: LocalizedStringKey, _ detail: LocalizedStringKey) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(title).font(.display(30)).tracking(-0.5).accessibilityAddTraits(.isHeader)
             Text(detail).font(.nest(16, .regular)).foregroundStyle(Color.muted).fixedSize(horizontal: false, vertical: true)
@@ -262,7 +262,7 @@ struct OneThingView: View {
 
 /// The way in, a small pill that never asks for attention by itself.
 struct OneThingButton: View {
-    let title: String
+    let title: LocalizedStringKey
     let things: [OneThing]
     @State private var start: OneThingStart?
     var body: some View {

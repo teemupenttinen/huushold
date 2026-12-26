@@ -50,6 +50,21 @@ final class AgentTests: XCTestCase {
         XCTAssertNil(store.message)
     }
 
+    func testTheLatestMessagesAreSentWhole() {
+        let store = NestStore(ephemeral: true)
+        store.board.messages = []
+        let long = (1...300).map { "Thing \($0)" }.joined(separator: "\n")
+        store.board.messages.append(ChatLine(author: store.me, text: "OLD " + long + " OLDEND", personal: false))
+        for index in 1...3 { store.board.messages.append(ChatLine(author: store.me, text: "Message \(index)", personal: false)) }
+        store.board.messages.append(ChatLine(author: store.me, text: long + " END", personal: false))
+        let context = AgentRun(store: store, personal: false).context(question: "Add the rest", attachedList: nil, attachedTask: nil)
+        XCTAssertTrue(context.contains("Thing 300 END"))
+        XCTAssertFalse(context.contains("OLDEND"))
+        XCTAssertTrue(context.contains("(shortened)"))
+        XCTAssertEqual(AgentRun.room(for: [900, 10, 50_000, 30_000, 20]), [400, 400, 29_980, 30_000, 400])
+        XCTAssertEqual(AgentRun.room(for: []), [])
+    }
+
     func testUndoKeepsWhatWasChangedAgainSince() throws {
         let store = NestStore(ephemeral: true)
         let run = AgentRun(store: store, personal: false)

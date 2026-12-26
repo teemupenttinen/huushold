@@ -49,6 +49,70 @@ final class ShareTests: XCTestCase {
         XCTAssertTrue(found[0].notes.contains("Lessons end at 14:00."))
     }
 
+    func testALongListCanGiveMoreSuggestions() throws {
+        XCTAssertEqual(SharedFinder.limit(for: "One line"), 8)
+        XCTAssertEqual(SharedFinder.limit(for: (1...25).map { "Thing \($0)" }.joined(separator: "\n\n")), 25)
+        XCTAssertEqual(SharedFinder.limit(for: String(repeating: "Thing\n", count: 300)), 40)
+        let found = find((1...20).map { "Call number \($0) by 8.1.2027" }.joined(separator: "\n"))
+        XCTAssertEqual(found.count, 20)
+        let entry = #"{"kind":"task","title":"Call","start":"","end":"","location":"","owner":"","notes":""}"#
+        let json = #"{"suggestions":["# + Array(repeating: entry, count: 20).joined(separator: ",") + "]}"
+        XCTAssertEqual(try SharedReader.decode(json, store: NestStore(ephemeral: true), limit: 15).count, 15)
+    }
+
+    func testASharedListBecomesANoteWithEveryLine() {
+        let things = (1...200).map { "Thing \($0)" }
+        let long = ListPlanning.note(from: SharedItem(text: things.joined(separator: "\n")), personal: false)
+        XCTAssertEqual(long.items.map(\.title), things, "the first line may be an entry, so it stays")
+        XCTAssertEqual(long.title, "Thing 1")
+
+        let ticked = ListPlanning.note(from: SharedItem(text: "Trip\n- [x] Passport\n- [ ] Socks\nAnna:\nMikko:\n- [ ] Skis"), personal: true)
+        XCTAssertEqual(ticked.title, "Trip")
+        XCTAssertEqual(ticked.items.map(\.title), ["Passport", "Socks", "Skis"])
+        XCTAssertEqual(ticked.items.map(\.checked), [true, false, false])
+        XCTAssertEqual(ticked.items.last?.section, "Mikko")
+        XCTAssertEqual(ticked.sections, ["Anna", "Mikko"], "a heading with nothing under it stays")
+        XCTAssertTrue(ticked.personal)
+
+        // A title set apart by an empty line isn't repeated, but a list with a gap after every line loses nothing.
+        XCTAssertEqual(ListPlanning.note(from: SharedItem(text: "Shop\n\nMilk\nEggs\nBread"), personal: false).items.map(\.title), ["Milk", "Eggs", "Bread"])
+        XCTAssertEqual(ListPlanning.note(from: SharedItem(text: "Milk\n\nEggs\n\nBread"), personal: false).items.map(\.title), ["Milk", "Eggs", "Bread"])
+        XCTAssertEqual(ListPlanning.note(from: SharedItem(title: "Shop", text: "Shop\nMilk\nEggs\nBread"), personal: false).items.count, 3)
+        XCTAssertEqual(ListPlanning.note(from: SharedItem(text: "Anna:\nBook\nPuzzle\nMikko:\nSkis"), personal: false).items.map(\.section), ["Anna", "Anna", "Mikko"])
+    }
+
+    func testOtherSharedTextStaysAsText() {
+        let text = "Dear parents,\nThe concert is in the gym.\n\nPlease return the form."
+        let note = ListPlanning.note(from: SharedItem(title: "News", text: text, link: "https://school.example/news"), personal: false)
+        XCTAssertEqual(note.items.count, 2)
+        XCTAssertEqual(note.items[0].style, .text)
+        XCTAssertEqual(note.items[0].title, text)
+        XCTAssertNotNil(note.items[1].link)
+    }
+
+    func testANoteFromTheShareSheetIsSavedOnceWithoutReview() throws {
+        let store = NestStore(ephemeral: true)
+        let inbox = try XCTUnwrap(store.inbox)
+        let item = SharedItem(text: "Milk\nEggs\nBread", note: true, personal: true)
+        try inbox.add(item)
+        store.checkShared()
+        XCTAssertNil(store.reviewing)
+        XCTAssertTrue(inbox.items().isEmpty)
+        XCTAssertTrue(store.shared.isEmpty)
+        XCTAssertEqual(store.board.lists[id: item.id]?.items.count, 3)
+        XCTAssertEqual(store.board.lists[id: item.id]?.personal, true)
+        let count = store.board.lists.count
+        store.saveNote(item, personal: true)
+        XCTAssertEqual(store.board.lists.count, count)
+    }
+
+    func testThingsSharedBeforeTheUpdateStillOpen() throws {
+        let old = #"{"id":"6F1B0B0E-8F0B-4A55-9A53-0D6A8B2B7C11","created":0,"title":"","text":"Milk","photos":0,"seen":true}"#
+        let item = try JSONDecoder().decode(SharedItem.self, from: Data(old.utf8))
+        XCTAssertNil(item.cut)
+        XCTAssertNil(item.note)
+    }
+
     func testTheInboxKeepsItemsUntilHandled() throws {
         let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: folder) }
@@ -129,18 +193,27 @@ final class ShareTests: XCTestCase {
         XCTAssertEqual(store.board.memories.last?.personal, true)
     }
 
-    func testAIAnswersAboutARecordingFindTheirNote() throws {
+    func testARecordingCanAskForAnything() {
+        func names(_ intake: ChatGPTClient.Intake) -> Set<String> { Set(intake.tools.compactMap { $0["name"] as? String }) }
+        XCTAssertEqual(names(.spoken), names(.chat))
+        XCTAssertTrue(names(.spoken).isSuperset(of: ["create_task", "update_task", "complete_task", "search_web"]))
+        XCTAssertFalse(names(.capture).contains("search_web"))
+        XCTAssertTrue(ChatGPTClient.Intake.spoken.instructions.contains("said this out loud"))
+    }
+
+    func testTakingBackAReplyLeavesNothingInTheHousehold() throws {
         let store = NestStore(ephemeral: true)
-        let trip = try XCTUnwrap(SpokenActions.lists(store).first { $0.title == "Lapland trip" })
-        let groceries = try XCTUnwrap(SpokenActions.lists(store).first { $0.kind == .groceries })
-        func entry(_ kind: String, _ title: String, _ note: String) -> String {
-            #"{"kind":"\#(kind)","title":"\#(title)","start":"","end":"","location":"","owner":"","notes":"","note":"\#(note)"}"#
-        }
-        let json = #"{"suggestions":["# + [
-            entry("item", "Mittens", "lapland trip"), entry("item", "Milk", "Unknown"), entry("memory", "Size 28", ""), entry("event", "No day", ""),
-        ].joined(separator: ",") + "]}"
-        let found = try SharedReader.decode(json, store: store, now: now)
-        XCTAssertEqual(found.map(\.kind), [.item(trip.id), .item(groceries.id), .memory, .task])
+        let original = store.board
+        let run = AgentRun(store: store, personal: false)
+        _ = run.context(question: "", attachedList: nil, attachedTask: nil)
+        _ = run.perform("create_task", arguments: #"{"title":"Buy skis for Mikko"}"#)
+        let question = ChatLine(author: store.me, text: "Buy skis for Mikko", personal: false)
+        var answer = ChatLine(author: "Huushold", text: "Done.", personal: false, assistant: true, replyTo: question.id)
+        answer.actions = try XCTUnwrap(run.log())
+        store.board.messages += [question, answer]
+        store.takeBack(answer.id)
+        XCTAssertEqual(store.board.tasks, original.tasks)
+        XCTAssertEqual(store.board.messages, original.messages)
     }
 
     func testAIAnswersAreCheckedAgainstTheHousehold() throws {

@@ -16,6 +16,18 @@ final class APIKeyTests: XCTestCase {
         XCTAssertEqual(models.last, "gpt-5.4-mini-2026-03-17", "dated snapshots come after the aliases")
     }
 
+    @MainActor func testOnlyTheSuggestedModelIsAskedForLowEffort() throws {
+        func effort(_ model: String) throws -> String? {
+            let data = try ChatGPTClient.requestBody(question: "Hi", context: "", model: model)
+            let body = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+            return (body["reasoning"] as? [String: String])?["effort"]
+        }
+        XCTAssertEqual(OpenAIKey.suggestedModel, "gpt-6.1-terra")
+        XCTAssertEqual(try effort("gpt-6.1-terra"), "low")
+        XCTAssertNil(try effort("gpt-5.4-mini"), "its own default is no reasoning")
+        XCTAssertNil(try effort("gpt-4o"), "models without reasoning refuse the option")
+    }
+
     func testKeyFailuresPointToTheKey() {
         XCTAssertTrue(KeyFailure(.unauthorised).localizedDescription.contains("API key"))
         XCTAssertTrue(KeyFailure(.noModel).localizedDescription.contains("model"))

@@ -2,7 +2,8 @@ import Foundation
 
 /// Something shared to Huushold from another app, waiting for the person to approve what comes of it.
 struct SharedItem: Codable, Equatable, Identifiable, Sendable {
-    static let textLimit = 20_000
+    /// A ceiling for a whole site or book shared by accident. A long note fits well within it.
+    static let textLimit = 60_000
     static let maxPhotos = 4
 
     var id = UUID()
@@ -16,14 +17,22 @@ struct SharedItem: Codable, Equatable, Identifiable, Sendable {
     var seen = false
     /// Said in Huushold while holding the middle button, not shared from another app.
     var spoken: Bool? = nil
+    /// It was longer than what's kept here, so the end is missing.
+    var cut: Bool? = nil
+    /// To be saved as a note when the app opens, without suggestions.
+    var note: Bool? = nil
+    /// Only for the person who shared it.
+    var personal: Bool? = nil
 
     var isEmpty: Bool { text.isEmpty && link == nil && photos == 0 }
+    /// A note holds text, so photos would be lost.
+    var fitsNote: Bool { !text.isEmpty && photos == 0 && spoken != true }
     /// One line that says what this is.
     var headline: String {
         let first = text.split(whereSeparator: \.isNewline).first { !$0.allSatisfy(\.isWhitespace) }.map(String.init)
         let line = title.isEmpty ? first ?? link.flatMap { URL(string: $0)?.host() } ?? "" : title
         if !line.isEmpty { return String(line.trimmingCharacters(in: .whitespaces).prefix(120)) }
-        return photos == 1 ? "A photo" : "\(photos) photos"
+        return photos == 1 ? String(localized: "A photo", bundle: AppLanguage.texts) : String(localized: "\(photos) photos", bundle: AppLanguage.texts)
     }
 }
 

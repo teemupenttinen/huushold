@@ -57,7 +57,7 @@ struct ListsView: View {
     }
 
     private var header: some View {
-        PageHeader("Notes") {
+        PageHeader(String(localized: "Notes")) {
             Button {
                 withAnimation(.snappy) { searching.toggle() }
                 if searching { searchFocused = true } else { search = "" }
@@ -232,8 +232,8 @@ struct LibraryRow: View {
 /// A shared sheet style for the review, import and memory flows.
 struct LibrarySheetFrame<Content: View>: View {
     @Environment(\.dismiss) private var dismiss
-    var heading: String
-    var action: String
+    var heading: LocalizedStringKey
+    var action: LocalizedStringKey
     var icon: String = "checkmark"
     var disabled = false
     var onCommit: () -> Void

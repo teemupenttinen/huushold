@@ -1,5 +1,22 @@
 import SwiftUI
 
+/// What was said goes to the connected AI, which does what it asks. Without one, and for what was shared, there are suggestions to approve.
+struct ReviewSheet: View {
+    @Environment(OpenAIKey.self) private var apiKey
+    @Environment(ChatGPTAccount.self) private var account
+    @AppStorage("ask.source") private var source = "local"
+    let item: SharedItem
+    @State private var onDevice = false
+
+    var body: some View {
+        if item.spoken == true, !onDevice, OpenAIRoute.current(key: apiKey, account: account, source: source) != nil {
+            CaptureView(said: item) { onDevice = true }
+        } else {
+            SharedReviewView(item: item) { onDevice = false }
+        }
+    }
+}
+
 /// What was shared from another app or said while holding the middle button, and what Huushold suggests doing about it. Only what's ticked is added.
 struct SharedReviewView: View {
     @Environment(NestStore.self) private var store
@@ -9,6 +26,8 @@ struct SharedReviewView: View {
     @AppStorage("ask.source") private var source = "local"
     @AppStorage("ask.agentAgreed") private var agreed = false
     let item: SharedItem
+    /// Hands what was said to the connected AI.
+    var send: () -> Void = {}
     @State private var photos: [Data] = []
     @State private var drafts: [SharedDraft] = []
     @State private var via = ""
@@ -30,6 +49,7 @@ struct SharedReviewView: View {
             VStack(alignment: .leading, spacing: 22) {
                 SheetTop(title: spoken ? "You said" : "Shared with Huushold")
                 original
+                if item.fitsNote { keep }
                 if reading {
                     HStack(spacing: 10) {
                         ProgressView()
@@ -52,7 +72,7 @@ struct SharedReviewView: View {
             Button("Cancel", role: .cancel) {}
         } message: {
             Text(
-                "Huushold sends what you \(spoken ? "said, your notes’ titles" : "shared") and both your names to \(service). This also lets Huushold use \(service) elsewhere in the app, where it can send your tasks, notes, routines and memory and file what you ask for."
+                "Huushold sends what you shared and both your names to \(service). This also lets Huushold use \(service) elsewhere in the app, where it can send your tasks, notes, routines and memory and file what you ask for."
             )
         }
         .confirmationDialog(spoken ? "Discard what you said?" : "Discard what you shared?", isPresented: $discarding, titleVisibility: .visible) {
@@ -76,6 +96,9 @@ struct SharedReviewView: View {
                         .font(.nest(14, .medium)).foregroundStyle(Color.violet)
                 }
             }
+            if item.cut == true {
+                Text("This was too long to take in whole. Only the first part is here.").font(.nest(14, .regular)).foregroundStyle(Color.ink)
+            }
             if !photos.isEmpty {
                 HStack(spacing: 8) {
                     ForEach(Array(photos.enumerated()), id: \.offset) { index, data in
@@ -88,6 +111,17 @@ struct SharedReviewView: View {
                 }
             }
         }.panel()
+    }
+
+    /// For a list or other text to keep as it is. Shown at once, as it doesn't need the suggestions.
+    private var keep: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Button("Save as a note", systemImage: "note.text") { store.open(store.saveNote(item, personal: personal)) }
+                .font(.nest(15, .medium)).foregroundStyle(Color.violet).frame(minHeight: 32)
+                .accessibilityIdentifier("shared.note")
+            Text("Keeps every line as it is.").font(.nest(13, .regular)).foregroundStyle(Color.muted)
+            Toggle("Only me", isOn: $personal).tint(.violet)
+        }
     }
 
     @ViewBuilder private var suggestions: some View {
@@ -110,11 +144,11 @@ struct SharedReviewView: View {
             Spacer()
             if route != nil, !agreed || via == Self.local {
                 Button("Ask \(service)", systemImage: "sparkles") {
-                    if agreed { Task { await read() } } else { consent = true }
+                    if spoken { send() } else if agreed { Task { await read() } } else { consent = true }
                 }.accessibilityIdentifier("shared.ai")
             }
         }.font(.nest(15, .medium)).foregroundStyle(Color.violet)
-        Toggle("Only me", isOn: $personal).tint(.violet)
+        if !item.fitsNote { Toggle("Only me", isOn: $personal).tint(.violet) }
         if drafts.contains(where: { $0.date != nil && $0.timed }), !calendarReady {
             Text("To add events to a calendar, choose one in Household settings. Until then they’re added as tasks.")
                 .font(.nest(13, .regular)).foregroundStyle(Color.muted)
@@ -131,10 +165,11 @@ struct SharedReviewView: View {
 
     // MARK: Steps
 
-    private static let local = "Found on this iPhone"
+    private static let local = String(localized: "Found on this iPhone")
 
     private func start() async {
         photos = store.inbox?.photos(of: item) ?? []
+        if item.personal == true { personal = true }
         if let kept = store.suggested[item.id] {
             (drafts, via, reading) = (kept.drafts, kept.via, false)
         } else {
@@ -146,18 +181,18 @@ struct SharedReviewView: View {
         reading = true
         problem = nil
         defer { reading = false }
+        if spoken {
+            set(SharedFinder.spoken(item.text, me: store.me, lists: SpokenActions.lists(store)), via: Self.local)
+            return
+        }
         if agreed, let route {
             do {
-                set(try await SharedReader.drafts(item, photos: photos, store: store, route: route), via: "Suggested " + route.via.lowercasedFirst)
+                set(try await SharedReader.drafts(item, photos: photos, store: store, route: route), via: String(localized: "Suggested \(route.via.lowercasedFirst)"))
                 return
             } catch {
                 if Task.isCancelled { return }
                 problem = error.localizedDescription
             }
-        }
-        if spoken {
-            set(SharedFinder.spoken(item.text, me: store.me, lists: SpokenActions.lists(store)), via: Self.local)
-            return
         }
         let text = [item.text, await SharedFinder.read(photos)].filter { !$0.isEmpty }.joined(separator: "\n")
         guard !Task.isCancelled else { return }
@@ -271,11 +306,11 @@ private struct SuggestedRow: View {
 
     private var kindName: String {
         switch draft.kind {
-        case .task: "Task"
-        case .event: "Calendar event"
-        case .memory: "Memory"
+        case .task: String(localized: "Task")
+        case .event: String(localized: "Calendar event")
+        case .memory: String(localized: "Memory")
         // A shared note isn't for "Only me".
-        case .item(let id): personal ? "Task" : store.board.lists[id: id]?.title ?? "Task"
+        case .item(let id): personal ? String(localized: "Task") : store.board.lists[id: id]?.title ?? String(localized: "Task")
         }
     }
 

@@ -33,7 +33,7 @@ struct DayEvent: Identifiable, Hashable {
     }
 
     var timeRange: String {
-        allDay ? "All day" : "\(start.formatted(.dateTime.hour().minute())) – \(end.formatted(.dateTime.hour().minute()))"
+        allDay ? String(localized: "All day") : String(localized: "\(start.formatted(.dateTime.hour().minute())) – \(end.formatted(.dateTime.hour().minute()))")
     }
 }
 
@@ -150,23 +150,23 @@ final class CalendarFeed {
         }
         return [
             DayEvent(
-                id: "sample-swimming", title: "Ella’s swimming lesson", start: at(17, 30, in: -2), end: at(18, 15, in: -2),
-                location: "Yrjönkatu swimming hall", guests: ["Mikko"], members: ["Mikko"], calendar: "Huushold"),
+                id: "sample-swimming", title: String(localized: "Ella’s swimming lesson"), start: at(17, 30, in: -2), end: at(18, 15, in: -2),
+                location: String(localized: "Yrjönkatu swimming hall"), guests: ["Mikko"], members: ["Mikko"], calendar: "Huushold"),
             DayEvent(
-                id: "sample-dinner", title: "Dinner at Liisa’s", start: at(18, 30, in: 2), end: at(21, 0, in: 2),
-                location: "Kallio", guests: ["Anna", "Mikko"], members: ["Anna", "Mikko"], calendar: "Huushold"),
+                id: "sample-dinner", title: String(localized: "Dinner at Liisa’s"), start: at(18, 30, in: 2), end: at(21, 0, in: 2),
+                location: String(localized: "Kallio"), guests: ["Anna", "Mikko"], members: ["Anna", "Mikko"], calendar: "Huushold"),
             DayEvent(
-                id: "sample-cottage", title: "Cottage weekend", start: at(0, 0, in: 4), end: at(0, 0, in: 6), allDay: true,
-                location: "Sysmä", guests: ["Anna", "Mikko"], members: ["Anna", "Mikko"], calendar: "Huushold"),
+                id: "sample-cottage", title: String(localized: "Cottage weekend"), start: at(0, 0, in: 4), end: at(0, 0, in: 6), allDay: true,
+                location: String(localized: "Sysmä"), guests: ["Anna", "Mikko"], members: ["Anna", "Mikko"], calendar: "Huushold"),
             DayEvent(
-                id: "sample-parents", title: "Parents’ evening", start: at(18, 0, in: 9), end: at(19, 0, in: 9),
-                location: "Daycare", guests: ["Anna"], members: ["Anna"], calendar: "Huushold"),
+                id: "sample-parents", title: String(localized: "Parents’ evening"), start: at(18, 0, in: 9), end: at(19, 0, in: 9),
+                location: String(localized: "Daycare"), guests: ["Anna"], members: ["Anna"], calendar: "Huushold"),
             DayEvent(
-                id: "sample-dentist", title: "Dentist", start: at(10, 30), end: at(11, 0), location: "Töölö dental clinic",
+                id: "sample-dentist", title: String(localized: "Dentist"), start: at(10, 30), end: at(11, 0), location: String(localized: "Töölö dental clinic"),
                 guests: ["Anna"], members: ["Anna"], calendar: "Huushold", alert: -3600),
             DayEvent(
-                id: "sample-concert", title: "Ella’s winter concert", start: at(17, 0), end: at(18, 0),
-                location: "School hall", guests: ["Anna", "Mikko"], members: ["Anna", "Mikko"], calendar: "Huushold",
+                id: "sample-concert", title: String(localized: "Ella’s winter concert"), start: at(17, 0), end: at(18, 0),
+                location: String(localized: "School hall"), guests: ["Anna", "Mikko"], members: ["Anna", "Mikko"], calendar: "Huushold",
                 alert: -1800),
         ]
     }

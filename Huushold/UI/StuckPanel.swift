@@ -31,7 +31,7 @@ struct StuckPanel: View {
                 if asking != nil {
                     HStack(spacing: 8) {
                         ProgressView()
-                        Text(query.map { "Searching the web: \($0)" } ?? reason.working).font(.nest(14, .regular)).foregroundStyle(Color.muted)
+                        Text(query.map { String(localized: "Searching the web: \($0)") } ?? reason.working).font(.nest(14, .regular)).foregroundStyle(Color.muted)
                     }
                 }
                 if let answer { show(answer) }
@@ -41,7 +41,7 @@ struct StuckPanel: View {
                 Text("What’s in the way?").font(.nest(16, .medium))
                 VStack(spacing: 0) {
                     ForEach(StuckHelp.Reason.allCases, id: \.self) { item in
-                        ActionLink(item.rawValue, icon: item.icon) { choose(item) }.frame(maxWidth: .infinity, alignment: .leading)
+                        ActionLink(item.title, icon: item.icon) { choose(item) }.frame(maxWidth: .infinity, alignment: .leading)
                     }
                 }
                 LittleButton("Never mind", action: close)
@@ -142,7 +142,7 @@ struct StuckPanel: View {
                 take(found)
             } catch {
                 guard !Task.isCancelled else { return }
-                problem = "That didn’t work. \(error.localizedDescription)"
+                problem = String(localized: "That didn’t work. \(error.localizedDescription)")
             }
             asking = nil
         }
@@ -164,8 +164,8 @@ struct StuckPanel: View {
 struct FirstThingField: View {
     @Environment(NestStore.self) private var store
     let task: NestTask
-    let prompt: String
-    let example: String
+    let prompt: LocalizedStringKey
+    let example: LocalizedStringKey
     var typing: FocusState<Bool>.Binding
     let close: () -> Void
     @State private var draft = ""

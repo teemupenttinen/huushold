@@ -11,7 +11,7 @@ enum SpokenActions {
     }
 
     static func ready(_ store: NestStore) throws {
-        guard store.started else { throw Problem(text: "Open Huushold on your iPhone and set up your household first.") }
+        guard store.started else { throw Problem(text: String(localized: "Open Huushold on your iPhone and set up your household first.")) }
     }
 
     // MARK: Reminders
@@ -21,15 +21,15 @@ enum SpokenActions {
         let task = NestTask(title: title, owner: store.me, due: due)
         store.board.tasks.insert(task, at: 0)
         // A failed save puts the board back as it was.
-        guard store.board.tasks[id: task.id] != nil else { throw Problem(text: "Huushold couldn’t save the reminder.") }
+        guard store.board.tasks[id: task.id] != nil else { throw Problem(text: String(localized: "Huushold couldn’t save the reminder.")) }
         return task
     }
 
     static func confirmation(_ title: String, at due: Date, enabled: Bool, allowed: Bool, asked: Bool, now: Date = .now) -> String {
-        let saved = "Saved: \(title), \(when(due, now: now))."
-        if !enabled { return saved + " Reminder alerts are turned off in Huushold, so your iPhone won’t alert you." }
-        if !asked { return saved + " Open Huushold once and allow notifications to get the alert." }
-        if !allowed { return saved + " Notifications are off for Huushold, so turn them on in Settings to get the alert." }
+        let saved = String(localized: "Saved: \(title), \(when(due, now: now)).")
+        if !enabled { return saved + String(localized: " Reminder alerts are turned off in Huushold, so your iPhone won’t alert you.") }
+        if !asked { return saved + String(localized: " Open Huushold once and allow notifications to get the alert.") }
+        if !allowed { return saved + String(localized: " Notifications are off for Huushold, so turn them on in Settings to get the alert.") }
         return saved
     }
 
@@ -37,14 +37,15 @@ enum SpokenActions {
         let calendar = Calendar.current
         let days = calendar.dateComponents(
             [.day], from: calendar.startOfDay(for: now), to: calendar.startOfDay(for: date)).day ?? 0
-        let day: String
+        let time = date.formatted(.dateTime.hour().minute())
         switch days {
-        case 0: day = "today"
-        case 1: day = "tomorrow"
-        case 2...6: day = "on " + date.formatted(.dateTime.weekday(.wide))
-        default: day = "on " + date.formatted(.dateTime.weekday(.wide).day().month(.wide))
+        case 0: return String(localized: "today at \(time)")
+        case 1: return String(localized: "tomorrow at \(time)")
+        case 2...6: return String(localized: "on \(date.formatted(.dateTime.weekday(.wide))) at \(time)")
+        default:
+            let day = date.formatted(.dateTime.weekday(.wide).day().month(.wide))
+            return String(localized: "spoken.date", defaultValue: "on \(day) at \(time)")
         }
-        return "\(day) at \(date.formatted(.dateTime.hour().minute()))"
     }
 
     // MARK: Lists
@@ -61,23 +62,23 @@ enum SpokenActions {
     static func add(_ spoken: String, to id: UUID, store: NestStore) throws -> String {
         try ready(store)
         guard var list = lists(store).first(where: { $0.id == id }) else {
-            throw Problem(text: "That note isn’t in Huushold any more.")
+            throw Problem(text: String(localized: "That note isn’t in Huushold any more."))
         }
         let titles = items(in: spoken, kind: list.kind)
-        guard !titles.isEmpty else { throw Problem(text: "I didn’t catch what to add.") }
+        guard !titles.isEmpty else { throw Problem(text: String(localized: "I didn’t catch what to add.")) }
         for title in titles { ListPlanning.append(ListItem(title: title), to: &list.items, kind: list.kind) }
         store.board.lists[id: id] = list
-        guard store.board.lists[id: id] == list else { throw Problem(text: "Huushold couldn’t save the note.") }
-        return "Added \(titles.formatted(.list(type: .and))) to \(list.title)."
+        guard store.board.lists[id: id] == list else { throw Problem(text: String(localized: "Huushold couldn’t save the note.")) }
+        return String(localized: "Added \(titles.formatted(.list(type: .and))) to \(list.title).")
     }
 
     /// "Milk, eggs and coffee" is three things. On a checklist "wrap and label the gifts"
     /// is one, so there "and" only separates after a comma.
     static func items(in spoken: String, kind: ListKind) -> [String] {
         var text = spoken.trimmed
-        text = text.replacingOccurrences(of: #"^(?:please\s+)?add\s+"#, with: "", options: [.regularExpression, .caseInsensitive])
-        var separator = #"\s*[,;\n]\s*(?:and\s+)?"#
-        if kind != .checklist || text.contains(",") { separator += #"|\s+and\s+|\s+&\s+"# }
+        text = text.replacingOccurrences(of: #"^(?:please\s+)?(?:add|lisää)\s+"#, with: "", options: [.regularExpression, .caseInsensitive])
+        var separator = #"\s*[,;\n]\s*(?:(?:and|ja)\s+)?"#
+        if kind != .checklist || text.contains(",") { separator += #"|\s+(?:and|ja)\s+|\s+&\s+"# }
         return text.replacingOccurrences(of: separator, with: "\n", options: [.regularExpression, .caseInsensitive])
             .split(separator: "\n")
             .map { String($0).trimmingCharacters(in: CharacterSet(charactersIn: " .!?")) }
@@ -91,19 +92,19 @@ enum SpokenActions {
         let calendar = Calendar.current
         let start = calendar.startOfDay(for: now)
         let tomorrow = calendar.date(byAdding: .day, value: 1, to: start)!
-        func whose(_ owner: String) -> String { owner == store.me ? "" : ", for \(owner)" }
+        func whose(_ owner: String) -> String { owner == store.me ? "" : String(localized: ", for \(owner)") }
         let open = store.board.tasks.filter { !$0.personal && $0.completed == nil && ($0.due ?? .distantFuture) < tomorrow }
             .sorted { $0.due! < $1.due! }
-        let late = open.filter { $0.due! < start }.map { "\($0.title)\(whose($0.owner)), overdue" }
+        let late = open.filter { $0.due! < start }.map { String(localized: "\($0.title)\(whose($0.owner)), overdue") }
         let due = open.filter { $0.due! >= start }.map { task in
-            let time = task.due == start ? "" : " at \(task.due!.formatted(.dateTime.hour().minute()))"
+            let time = task.due == start ? "" : String(localized: " at \(task.due!.formatted(.dateTime.hour().minute()))")
             return "\(task.title)\(time)\(whose(task.owner))"
         }
         let chores = store.board.routines.filter(\.due).map { "\($0.title)\(whose($0.owner))" }
         let all = late + due + chores
-        guard !all.isEmpty else { return "Nothing is due today." }
-        var text = "\(all.count) thing\(all.count == 1 ? "" : "s") for today. " + all.prefix(limit).joined(separator: ". ") + "."
-        if all.count > limit { text += " And \(all.count - limit) more in Huushold." }
+        guard !all.isEmpty else { return String(localized: "Nothing is due today.") }
+        var text = (all.count == 1 ? String(localized: "1 thing for today.") : String(localized: "\(all.count) things for today.")) + " " + all.prefix(limit).joined(separator: ". ") + "."
+        if all.count > limit { text += " " + String(localized: "And \(all.count - limit) more in Huushold.") }
         return text
     }
 }
@@ -113,8 +114,9 @@ enum SpokenActions {
 enum SpokenReminder {
     static func parse(_ spoken: String, now: Date = .now) -> (title: String, due: Date?) {
         let text = spoken.trimmed.replacingOccurrences(
-            of: #"^(?:please\s+)?(?:remind (?:me|us)\s+)?(?:to\s+)?"#, with: "", options: [.regularExpression, .caseInsensitive])
+            of: #"^(?:please\s+)?(?:remind (?:me|us)\s+)?(?:to\s+)?(?:muistuta (?:minua|meitä)?\s*)?"#, with: "", options: [.regularExpression, .caseInsensitive])
         if let (range, due) = relative(text, now: now) { return (title(text, without: range), due) }
+        if let found = finnish(text, now: now) { return (title(text, without: found.range), found.due) }
         let digits = numbered(text)
         if let (range, due) = detected(digits, now: now) { return (title(digits, without: range), due) }
         if let (range, due) = bareHour(digits, now: now) { return (title(digits, without: range), due) }
@@ -157,6 +159,54 @@ enum SpokenReminder {
             return Calendar.current.date(byAdding: .day, value: days, to: now).map { (found.range, $0) }
         default: return (found.range, now.addingTimeInterval((Double(count) + half) * 60))
         }
+    }
+
+    private static let finnishNumbers = [
+        "yhden": 1, "kahden": 2, "kolmen": 3, "neljän": 4, "viiden": 5, "kuuden": 6, "seitsemän": 7, "kahdeksan": 8, "yhdeksän": 9,
+        "kymmenen": 10, "viidentoista": 15, "kahdenkymmenen": 20, "puolen": 0.5,
+    ]
+    private static let finnishHours = [
+        "yksi", "kaksi", "kolme", "neljä", "viisi", "kuusi", "seitsemän", "kahdeksan", "yhdeksän", "kymmenen", "yksitoista", "kaksitoista",
+    ]
+    private static let finnishDays = ["sunnuntaina", "maanantaina", "tiistaina", "keskiviikkona", "torstaina", "perjantaina", "lauantaina"]
+
+    /// "20 minuutin päästä", "huomenna kello 18", "perjantaina klo 9.30", "kello kuusi", "huomenna".
+    static func finnish(_ text: String, now: Date) -> (range: NSRange, due: Date, timed: Bool)? {
+        let calendar = Calendar.current
+        let words = finnishNumbers.keys.sorted { $0.count > $1.count }.joined(separator: "|")
+        if let found = groups(#"\b(?:(\d{1,3}|\#(words))\s+)?(minuutin|tunnin|päivän|viikon)\s+(?:päästä|kuluttua)\b"#, in: text) {
+            let count = Double(found.groups[0]) ?? finnishNumbers[found.groups[0]] ?? 1
+            switch found.groups[1] {
+            case "minuutin": return (found.range, now.addingTimeInterval(count * 60), true)
+            case "tunnin": return (found.range, now.addingTimeInterval(count * 3600), true)
+            default:
+                let days = Int(count) * (found.groups[1] == "viikon" ? 7 : 1)
+                return calendar.date(byAdding: .day, value: days, to: now).map { (found.range, $0, false) }
+            }
+        }
+        let day = #"(tänään|huomenna|ylihuomenna|\#(finnishDays.joined(separator: "|")))"#
+        let time = #"(?:kello|klo)\s+(\d{1,2}|\#(finnishHours.joined(separator: "|")))(?:[.:](\d{2}))?"#
+        guard let found = groups(#"\b(?:\#(day)(?:\s+\#(time))?|\#(time))\b"#, in: text) else { return nil }
+        let clock = found.groups[1].isEmpty ? (found.groups[3], found.groups[4]) : (found.groups[1], found.groups[2])
+        let hour = Int(clock.0) ?? finnishHours.firstIndex(of: clock.0).map { $0 + 1 }
+        let minute = Int(clock.1) ?? 0
+        guard !found.groups[0].isEmpty else {
+            return hour.flatMap { upcoming($0, minute, now: now) }.map { (found.range, $0, true) }
+        }
+        let away: Int
+        switch found.groups[0] {
+        case "tänään": away = 0
+        case "huomenna": away = 1
+        case "ylihuomenna": away = 2
+        default:
+            let wanted = finnishDays.firstIndex(of: found.groups[0])! + 1
+            away = (wanted - calendar.component(.weekday, from: now) + 6) % 7 + 1
+        }
+        // Without a time it's nine in the morning, as elsewhere.
+        guard (hour ?? 9) < 24, minute < 60, let date = calendar.date(byAdding: .day, value: away, to: now),
+            let due = calendar.date(bySettingHour: hour ?? 9, minute: minute, second: 0, of: date), due > now
+        else { return nil }
+        return (found.range, due, hour != nil)
     }
 
     /// "at six" → "at 6" and "at half past six" → "at 6:30", which the detector reads after a day.

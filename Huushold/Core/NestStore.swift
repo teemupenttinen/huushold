@@ -7,6 +7,14 @@ enum Tab: String, CaseIterable {
     case lists = "Notes"
     case household = "Household"
     case ask = "Ask"
+    var name: String {
+        switch self {
+        case .home: String(localized: "Home")
+        case .lists: String(localized: "Notes")
+        case .household: String(localized: "Household")
+        case .ask: String(localized: "Ask")
+        }
+    }
     var symbol: String {
         switch self {
         case .home: "house"
@@ -154,7 +162,7 @@ final class NestStore: CloudReplica {
             }
         } catch {
             loadError =
-                "Huushold couldn’t open the local household. Your stored data hasn’t been replaced. \(error.localizedDescription)"
+                String(localized: "Huushold couldn’t open the local household. Your stored data hasn’t been replaced. \(error.localizedDescription)")
         }
     }
 
@@ -208,7 +216,7 @@ final class NestStore: CloudReplica {
             cloud.stop(forget: true)
             if ok {
                 message =
-                    "No household was found in this iCloud account. Create one here or open your partner’s invitation."
+                    String(localized: "No household was found in this iCloud account. Create one here or open your partner’s invitation.")
             }
         }
     }
@@ -254,7 +262,7 @@ final class NestStore: CloudReplica {
             if syncEnabled { cloud.queue(updated.filter { before[$0.id] != $0 }) }
         } catch {
             if let previous = try? BoardCodec.decode(rows) { replace(with: previous, rows: rows) }
-            message = "Couldn’t save this change. \(error.localizedDescription)"
+            message = String(localized: "Couldn’t save this change. \(error.localizedDescription)")
         }
     }
 
@@ -348,12 +356,10 @@ final class NestStore: CloudReplica {
         tab = .ask
     }
 
-    /// `quietly` leaves out the celebration, for a task finished outside the app.
-    func complete(_ task: NestTask, at date: Date = .now, quietly: Bool = false) {
+    /// `quietly` leaves out the celebration, for a task finished outside the app. Without a name, this person did it.
+    func complete(_ task: NestTask, by name: String? = nil, at date: Date = .now, quietly: Bool = false) {
         guard var current = board.tasks[id: task.id], current.completed == nil else { return }
-        current.completed = date
-        current.autoDone = current.steps.filter { !$0.done }.map(\.id)
-        for index in current.steps.indices { current.steps[index].done = true }
+        current.finish(by: name ?? me, at: date)
         // Together, so it's saved and undone as one change.
         var tasks = board.tasks
         tasks[id: task.id] = current
@@ -370,7 +376,7 @@ final class NestStore: CloudReplica {
         if History.restore(entry, in: &next) {
             board = next
         } else {
-            message = "This version can’t be restored."
+            message = String(localized: "This version can’t be restored.")
         }
     }
 
@@ -422,10 +428,19 @@ final class NestStore: CloudReplica {
     func checkShared() {
         guard started, let inbox else { return }
         shared = inbox.items()
-        guard let new = shared.first(where: { !$0.seen }), reviewing == nil, chat == nil, finished == nil,
+        // Saved as notes in the share sheet, so there's nothing to review.
+        let notes = shared.filter { $0.note == true }.map { saveNote($0, personal: $0.personal == true) }
+        guard reviewing == nil, chat == nil, finished == nil,
             !showCapture, !showBriefing, !showSettings, !showWeekly, !showConnection
         else { return }
-        review(new)
+        if let new = shared.first(where: { !$0.seen }) { review(new) } else if let note = notes.last { open(note) }
+    }
+
+    /// Keep something shared as a note. The note has the shared item's ID, so it can't be saved twice.
+    @discardableResult func saveNote(_ item: SharedItem, personal: Bool) -> AgentLog.Link {
+        if board.lists[id: item.id] == nil { board.lists.insert(ListPlanning.note(from: item, personal: personal), at: 0) }
+        finishShared(item)
+        return AgentLog.Link(kind: .list, id: item.id)
     }
 
     /// A tap on the notification of something shared.
@@ -436,7 +451,7 @@ final class NestStore: CloudReplica {
         show { self.review(item) }
     }
 
-    /// What was said becomes suggestions to approve. Closed without an answer, it waits on Home like anything shared.
+    /// What was said goes to the connected AI, or becomes suggestions to approve without one. Closed before it’s dealt with, it waits on Home like anything shared.
     func review(spoken text: String) {
         let item = SharedItem(text: text, spoken: true)
         try? inbox?.add(item)
@@ -509,6 +524,13 @@ final class NestStore: CloudReplica {
         revert(log) { $0.messages[id: messageID]?.actions?.undone = true }
     }
 
+    /// Undo a reply and take it and its question out of the chat, to ask again in another way.
+    func takeBack(_ messageID: UUID) {
+        undoActions(of: messageID)
+        let question = board.messages[id: messageID]?.replyTo
+        board.messages.removeAll { $0.id == messageID || $0.id == question }
+    }
+
     /// Puts back what a reply or a suggestion changed. What someone changed since stays. False when nothing was put back.
     @discardableResult func revert(_ log: AgentLog, also mark: (inout Board) -> Void = { _ in }) -> Bool {
         var next = board
@@ -518,11 +540,13 @@ final class NestStore: CloudReplica {
         board = next
         let left = (log.events ?? []).filter { !removeEvent($0) }.count
         if left > 0 {
-            message = "\(left == 1 ? "A calendar event wasn’t" : "\(left) calendar events weren’t") found on this iPhone. If still there, delete it in the Calendar app on the phone that added it."
+            message = left == 1
+                ? String(localized: "A calendar event wasn’t found on this iPhone. If still there, delete it in the Calendar app on the phone that added it.")
+                : String(localized: "\(left) calendar events weren’t found on this iPhone. If still there, delete them in the Calendar app on the phone that added them.")
         } else if kept > 0 {
             message = kept == 1
-                ? "One item was changed again since, so it was left as it is."
-                : "\(kept) items were changed again since, so they were left as they are."
+                ? String(localized: "One item was changed again since, so it was left as it is.")
+                : String(localized: "\(kept) items were changed again since, so they were left as they are.")
         }
         return kept < log.changes.count
     }
@@ -531,15 +555,31 @@ final class NestStore: CloudReplica {
         guard var current = board.tasks[id: id], current.completed != nil else { return }
         let ticked = Set(current.autoDone ?? [])
         for index in current.steps.indices where ticked.contains(current.steps[index].id) {
-            current.steps[index].done = false
+            current.steps[index].tick(false, by: me)
         }
         var tasks = board.tasks
         // Its next round goes away again, unless someone has touched it.
         if let next = current.next(after: current.completed!), tasks[id: next.id] == next { tasks[id: next.id] = nil }
         current.completed = nil
+        current.completedBy = nil
+        current.thankedBy = nil
         current.autoDone = nil
         tasks[id: id] = current
         board.tasks = tasks
+    }
+
+    func thank(_ id: UUID) {
+        guard board.tasks[id: id]?.canThank(partner) == true else { return }
+        board.tasks[id: id]?.thankedBy = me
+    }
+
+    /// Pause every routine at once, for travelling, illness or a hard week. Resuming leaves those paused one by one.
+    func pauseRoutines(_ on: Bool, at now: Date = .now) {
+        var routines = board.routines
+        for index in routines.indices where on || routines[index].pausedTogether == true {
+            routines[index].pause(on, together: true, at: now)
+        }
+        board.routines = routines
     }
 
     func finishRoutine(_ routine: Routine, at date: Date = .now) {
@@ -628,7 +668,7 @@ final class NestStore: CloudReplica {
             replace(with: updated, rows: next)
             note(clashes)
         } catch {
-            message = "Couldn’t save changes from iCloud. \(error.localizedDescription)"
+            message = String(localized: "Couldn’t save changes from iCloud. \(error.localizedDescription)")
         }
     }
 
@@ -646,7 +686,7 @@ final class NestStore: CloudReplica {
         board.history.insert(contentsOf: found.map(\.entry), at: 0)  // Saved and synced like any change.
         notice = found.count == 1
             ? found[0].notice
-            : "You and \(partner) changed \(found.count) things at the same time. The versions that weren’t kept are in History."
+            : String(localized: "You and \(partner) changed \(found.count) things at the same time. The versions that weren’t kept are in History.")
     }
 
     #if DEBUG
@@ -782,7 +822,7 @@ final class NestStore: CloudReplica {
             showSettings = false
             if syncEnabled { Task { await refresh() } }
         } catch {
-            message = "Couldn’t leave the household. \(error.localizedDescription)"
+            message = String(localized: "Couldn’t leave the household. \(error.localizedDescription)")
         }
     }
 

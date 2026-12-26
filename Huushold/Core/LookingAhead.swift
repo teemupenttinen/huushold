@@ -178,7 +178,7 @@ final class LookingAhead {
     func choose(_ option: [IdeaChange], of suggestion: AheadSuggestion, in store: NestStore) {
         let changes = option.compactMap { $0.current(in: store) }
         guard changes.count == option.count else {
-            store.message = "This has changed since, so there’s nothing to do here any more."
+            store.message = String(localized: "This has changed since, so there’s nothing to do here any more.")
             return answer(suggestion)
         }
         let run = AgentRun(store: store, personal: false)
@@ -190,7 +190,7 @@ final class LookingAhead {
             Done(text: (all ? changes.map(\.result) : $0.lines).joined(separator: ". "), log: $0, suggestion: suggestion.id, learned: learned)
         }
         if done != nil { learn(learned) }
-        if !all { store.message = "Not all of this could be done. \(run.lines.joined(separator: ". "))" }
+        if !all { store.message = String(localized: "Not all of this could be done. \(run.lines.joined(separator: ". "))") }
     }
 
     /// Take back what the last tap did, and bring the suggestion back.
@@ -225,7 +225,7 @@ final class LookingAhead {
             answer(suggestion)
             let change = AgentLog.Change(
                 kind: .task, id: id, index: store.board.tasks.count - 1, after: AgentLog.encode(store.board.tasks[id: id]))
-            let text = "Added “\(task.title)”" + (owner == store.me ? "" : " for \(owner)")
+            let text = owner == store.me ? String(localized: "Added “\(task.title)”") : String(localized: "Added “\(task.title)” for \(owner)")
             let learned = "\(suggestion.title): \(task.title)"
             done = Done(text: text, log: AgentLog(lines: [text], changes: [change]), suggestion: suggestion.id, learned: learned)
             // A surprise is only its planner's to know.

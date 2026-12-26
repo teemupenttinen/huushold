@@ -38,6 +38,7 @@ struct TaskDetailView: View {
                                 Text("Only you")
                             }
                         }.font(.nest(14, .regular)).foregroundStyle(Color.muted).lineLimit(1)
+                        if !task.personal && task.completedBy != nil { TaskCredit(task: task) }
                         TaskDescription(task: task) { describing = $0 }
                         OneThingButton(
                             title: "Start with one step",
@@ -48,7 +49,7 @@ struct TaskDetailView: View {
                         ForEach(task.steps) { item in
                             HStack(spacing: 14) {
                                 TickButton(item.done, label: item.done ? "Uncheck \(item.title)" : "Check \(item.title)") {
-                                    store.board.tasks[id: id]?.steps[id: item.id]?.done.toggle()
+                                    store.board.tasks[id: id]?.steps[id: item.id]?.tick(!item.done, by: store.me)
                                 }
                                 RowText(title: item.title, done: item.done)
                                 Menu {
@@ -140,7 +141,7 @@ struct TaskDetailView: View {
             }
             .sheet(isPresented: $showHistory) {
                 NavigationStack {
-                    HistoryView(matching: ["task-\(task.id)"], title: task.title)
+                    HistoryView(matching: ["task-\(task.id)"], title: "\(task.title)")
                         .toolbar { Button("Done") { showHistory = false } }
                 }
             }
@@ -170,7 +171,7 @@ struct TaskDetailView: View {
 
     private func addLink() {
         guard let link = WebLink.typed(address) else {
-            store.message = "That isn’t a web address."
+            store.message = String(localized: "That isn’t a web address.")
             return
         }
         store.board.save(link, task: id)
@@ -203,7 +204,7 @@ struct TaskDetailView: View {
 struct CommentThread: View {
     @Environment(NestStore.self) private var store
     let comments: [TaskComment]
-    let prompt: String
+    let prompt: LocalizedStringKey
     var focus: FocusState<Bool>.Binding
     let post: (TaskComment) -> Void
     let delete: (UUID) -> Void
@@ -343,6 +344,8 @@ struct TaskEditor: View {
                 if let due = task.due {
                     DatePicker("Due", selection: Binding(get: { due }, set: { task.due = $0 }))
                 }
+                // A finished one has already made the next.
+                if task.completed == nil { RepeatPicker(task: $task) }
                 if !task.steps.isEmpty {
                     Section("Steps") {
                         ForEach($task.steps) { $item in TextField("Step", text: $item.title) }
@@ -391,6 +394,7 @@ extension TaskEditor {
         apply(\.owner)
         apply(\.listID)
         apply(\.due)
+        apply(\.repeats)
         if task.steps != original.steps {
             let latest = Dictionary(uniqueKeysWithValues: current.steps.map { ($0.id, $0) })
             let known = Set(original.steps.map(\.id))
@@ -418,6 +422,8 @@ struct CompletionView: View {
     @State private var kept: [String] = []
     @State private var appeared = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// As it was finished, with who did what.
+    private var task: NestTask { store.board.tasks[id: original.id] ?? original }
     var body: some View {
         ScrollView {
             VStack(spacing: 22) {
@@ -431,25 +437,22 @@ struct CompletionView: View {
                 }
                 VStack(alignment: .leading, spacing: 12) {
                     Text("How it got done").font(.nest(18, .medium))
-                    ForEach(original.steps) { step in
+                    ForEach(task.steps) { step in
+                        let doer = step.doneBy ?? step.owner
                         HStack {
-                            NestAvatar(name: step.owner)
+                            NestAvatar(name: doer)
                             VStack(alignment: .leading) {
-                                Text(step.owner).font(.nest(15, .bold))
+                                Text(doer).font(.nest(15, .bold))
                                 Text(step.title).font(.nest(14))
                             }
                         }
                     }
-                    if original.steps.isEmpty {
-                        Label("Completed by \(original.owner)", systemImage: "checkmark.circle")
-                    }
+                    DoneBy(task: task)
                 }.panel()
-                if !original.personal
-                    && (original.owner == store.partner || original.steps.contains { $0.owner == store.partner })
-                {
-                    let thanked = store.board.tasks[id: original.id]?.thankedBy != nil
+                let thanked = task.thankedBy == store.me
+                if thanked || task.canThank(store.partner) {
                     Button {
-                        store.board.tasks[id: original.id]?.thankedBy = store.me
+                        store.thank(task.id)
                     } label: {
                         Label(
                             thanked ? "Thanks sent to \(store.partner)" : "Thank \(store.partner)",

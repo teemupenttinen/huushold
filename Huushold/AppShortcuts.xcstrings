@@ -1,0 +1,74 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "Add a reminder in ${applicationName}" : {
+      "localizations" : {
+        "fi" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Lisää muistutus sovelluksessa ${applicationName}",
+              "Uusi ${applicationName} muistutus",
+              "Muistuta sovelluksella ${applicationName}"
+            ]
+          }
+        }
+      }
+    },
+    "Add to ${list} in ${applicationName}" : {
+      "localizations" : {
+        "fi" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Lisää muistioon ${list} sovelluksessa ${applicationName}",
+              "Lisää muistioon sovelluksessa ${applicationName}",
+              "Lisää listaan sovelluksessa ${applicationName}"
+            ]
+          }
+        }
+      }
+    },
+    "Ask ${applicationName}" : {
+      "localizations" : {
+        "fi" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Kysy sovellukselta ${applicationName}",
+              "Avaa keskustelu sovelluksessa ${applicationName}",
+              "Kysy ${applicationName}"
+            ]
+          }
+        }
+      }
+    },
+    "Capture a task in ${applicationName}" : {
+      "localizations" : {
+        "fi" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Kirjaa tehtävä sovelluksessa ${applicationName}",
+              "Uusi tehtävä sovelluksessa ${applicationName}"
+            ]
+          }
+        }
+      }
+    },
+    "What’s on today in ${applicationName}" : {
+      "localizations" : {
+        "fi" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Mitä tänään on sovelluksessa ${applicationName}",
+              "Päivän tehtävät sovelluksessa ${applicationName}"
+            ]
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

@@ -13,7 +13,8 @@ final class ShareViewController: UIViewController {
             rootView: ShareView(
                 load: { await SharedLoader.load(items) },
                 done: { [weak self] in self?.extensionContext?.completeRequest(returningItems: nil) },
-                cancel: { [weak self] in self?.extensionContext?.cancelRequest(withError: CocoaError(.userCancelled)) }))
+                cancel: { [weak self] in self?.extensionContext?.cancelRequest(withError: CocoaError(.userCancelled)) })
+            .environment(\.locale, AppLanguage.locale))
         addChild(host)
         host.view.frame = view.bounds
         host.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
@@ -30,6 +31,7 @@ struct ShareView: View {
     @State private var photos: [Data] = []
     @State private var problem: String?
     @State private var saving = false
+    @State private var personal = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
@@ -50,8 +52,13 @@ struct ShareView: View {
                         .font(.nest(16, .regular)).foregroundStyle(Color.muted)
                 } else {
                     preview(item)
+                    if item.cut == true {
+                        Text("This was too long to take in whole. Only the first part is here.")
+                            .font(.nest(14, .regular)).foregroundStyle(Color.ink)
+                    }
                     Text("Next time you open Huushold, it suggests tasks and dates from this. You choose what’s added.")
                         .font(.nest(14, .regular)).foregroundStyle(Color.muted)
+                    if item.fitsNote { note }
                 }
             } else {
                 ProgressView().frame(maxWidth: .infinity, minHeight: 80)
@@ -64,6 +71,19 @@ struct ShareView: View {
         .task {
             let found = await load()
             (item, photos) = (found.item, found.photos)
+        }
+    }
+
+    /// For a list or other text to keep as it is.
+    private var note: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("Or keep every line as it is, without suggestions:").font(.nest(14, .regular)).foregroundStyle(Color.muted)
+            Button { save(asNote: true) } label: {
+                Label("Save as a note", systemImage: "note.text").font(.nest(16, .medium)).foregroundStyle(Color.ink)
+                    .frame(maxWidth: .infinity, minHeight: 48).background(Color.mist, in: Capsule())
+            }
+            .buttonStyle(.plain).disabled(saving).accessibilityIdentifier("share.note")
+            Toggle("Only me", isOn: $personal).font(.nest(16, .regular)).foregroundStyle(Color.ink).tint(.violet)
         }
     }
 
@@ -91,19 +111,22 @@ struct ShareView: View {
         .background(Color.mist, in: RoundedRectangle(cornerRadius: 16))
     }
 
-    private func save() {
-        guard let item, !saving else { return }
+    private func save(asNote: Bool = false) {
+        guard var item, !saving else { return }
         saving = true
+        if asNote { item.note = true }
+        if personal { item.personal = true }
         do {
             guard let inbox = SharedInbox.shared else { throw CocoaError(.fileNoSuchFile) }
             try inbox.add(item, photos: photos)
         } catch {
             saving = false
-            problem = "This couldn’t be saved. \(error.localizedDescription)"
+            problem = String(localized: "This couldn’t be saved. \(error.localizedDescription)", bundle: AppLanguage.texts)
             return
         }
         Task {
-            await Self.notify(item)
+            // A note needs no review.
+            if !asNote { await Self.notify(item) }
             done()
         }
     }
@@ -113,7 +136,7 @@ struct ShareView: View {
         let center = UNUserNotificationCenter.current()
         guard await center.notificationSettings().authorizationStatus == .authorized else { return }
         let content = UNMutableNotificationContent()
-        content.title = "Review what you shared"
+        content.title = String(localized: "Review what you shared", bundle: AppLanguage.texts)
         content.body = item.headline
         try? await center.add(UNNotificationRequest(identifier: SharedInbox.notification + item.id.uuidString, content: content, trigger: nil))
     }

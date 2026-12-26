@@ -51,11 +51,11 @@ enum BriefingMaker {
             let due = task.due!
             let link = AgentLog.Link(kind: .task, id: task.id)
             if due < today {
-                should.append(.init(title: task.title, why: "Overdue since \(day(due))", weight: .should, link: link, owner: task.owner))
+                should.append(.init(title: task.title, why: String(localized: "Overdue since \(day(due))"), weight: .should, link: link, owner: task.owner))
             } else if due < tomorrow {
-                should.append(.init(title: task.title, why: "Due today", weight: .should, link: link, owner: task.owner))
+                should.append(.init(title: task.title, why: String(localized: "Due today"), weight: .should, link: link, owner: task.owner))
             } else if due < soon {
-                could.append(.init(title: task.title, why: "Due \(day(due))", weight: .could, link: link, owner: task.owner))
+                could.append(.init(title: task.title, why: String(localized: "Due \(day(due))"), weight: .could, link: link, owner: task.owner))
             }
         }
         for routine in board.routines.filter(\.due).sorted(by: { $0.elapsed - $0.interval > $1.elapsed - $1.interval }) {
@@ -69,25 +69,33 @@ enum BriefingMaker {
         for list in board.openLists where list.kind == .groceries && list.remaining > 0 && (!list.personal) {
             could.append(
                 .init(
-                    title: "Shop for \(list.title)", why: "\(list.remaining) item\(list.remaining == 1 ? "" : "s") left",
+                    title: String(localized: "Shop for \(list.title)"),
+                    why: list.remaining == 1 ? String(localized: "1 item left") : String(localized: "\(list.remaining) items left"),
                     weight: .could, link: AgentLog.Link(kind: .list, id: list.id)))
         }
         let undated = open.filter { $0.due == nil && $0.owner == store.me }.sorted { $0.created < $1.created }
         for task in undated.prefix(2) {
             could.append(
-                .init(title: task.title, why: "No date yet", weight: .could,
+                .init(title: task.title, why: String(localized: "No date yet"), weight: .could,
                     link: AgentLog.Link(kind: .task, id: task.id), owner: task.owner))
         }
         should = Array(should.prefix(limit))
         could = Array(could.prefix(soonLimit))
         let intro: String
         switch (should.count, could.count) {
-        case (0, 0): intro = "Nothing is waiting. Enjoy the quiet."
-        case (0, _): intro = "Nothing urgent today. A few things could be done."
+        case (0, 0): intro = String(localized: "Nothing is waiting. Enjoy the quiet.")
+        case (0, _): intro = String(localized: "Nothing urgent today. A few things could be done.")
         default:
-            intro = "\(should.count) thing\(should.count == 1 ? "" : "s") to do today" + (could.isEmpty ? "." : ", and a few that could be done soon.")
+            let count = should.count
+            if could.isEmpty {
+                intro = count == 1 ? String(localized: "1 thing to do today.") : String(localized: "\(count) things to do today.")
+            } else {
+                intro = count == 1
+                    ? String(localized: "1 thing to do today, and a few that could be done soon.")
+                    : String(localized: "\(count) things to do today, and a few that could be done soon.")
+            }
         }
-        return Briefing(intro: intro, items: should + could, via: "On this iPhone")
+        return Briefing(intro: intro, items: should + could, via: String(localized: "On this iPhone"))
     }
 
     /// OpenAI reads the household and picks what matters, with links and ready-made requests.
@@ -97,6 +105,7 @@ enum BriefingMaker {
         let body: [String: Any] = [
             "store": false,
             "instructions": """
+                \(AppLanguage.reply) \
                 You write a short daily briefing for \(store.me), who shares a household with \(store.partner). \
                 "should" items need doing today: overdue or due tasks, routines due on \(store.me)'s turn. \
                 "could" items are worth doing soon: things due in the next days, quick wins, and things to prepare, \

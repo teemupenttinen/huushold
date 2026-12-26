@@ -12,6 +12,7 @@ settings:
     TARGETED_DEVICE_FAMILY: "1"
     ENABLE_USER_SCRIPT_SANDBOXING: YES
     GENERATE_INFOPLIST_FILE: YES
+    SWIFT_EMIT_LOC_STRINGS: YES
 configs:
   Debug: debug
   Release: release
@@ -42,7 +43,6 @@ targets:
         CODE_SIGN_ENTITLEMENTS: Config/Huushold.entitlements
         INFOPLIST_FILE: Config/Info.plist
         GENERATE_INFOPLIST_FILE: NO
-        SWIFT_EMIT_LOC_STRINGS: YES
         INFOPLIST_KEY_UIUserInterfaceStyle: Dark
   HuusholdWidget:
     type: app-extension
@@ -52,7 +52,9 @@ targets:
       # Shared with the app: the widgets' data, the tick action, and the look.
       - path: Huushold/Widget
       - path: Huushold/Share/AppGroup.swift
+      - path: Huushold/Share/AppLanguage.swift
       - path: Huushold/UI/Palette.swift
+      - path: Huushold/Localizable.xcstrings
       - path: Huushold/Resources/DMSans400.ttf
       - path: Huushold/Resources/DMSans500.ttf
     dependencies:
@@ -79,6 +81,7 @@ targets:
       - path: HuusholdShare
       - path: Huushold/Share
       - path: Huushold/UI/Palette.swift
+      - path: Huushold/Localizable.xcstrings
       - path: Huushold/Resources/DMSans400.ttf
       - path: Huushold/Resources/DMSans500.ttf
     dependencies:
@@ -123,6 +126,8 @@ schemes:
         Huushold: all
     test:
       targets: [HuusholdTests, HuusholdUITests]
+      # The tests look for the English texts. FinnishTests covers the translations.
+      language: en
       gatherCoverageData: false
     run:
       config: Debug

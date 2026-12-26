@@ -52,10 +52,11 @@ struct SettingsView: View {
     @State private var devNotes = DevNotes.shared
     @State private var calendars = CalendarFeed.shared
     @State private var reminders = Reminders.shared
+    @AppStorage(Dust.shownKey) private var dust = true
     @Environment(\.openURL) private var openURL
     private var calendarSummary: String {
         let count = calendars.selected.count
-        return count == 0 ? "None" : "\(count) chosen"
+        return count == 0 ? String(localized: "None") : String(localized: "\(count) chosen")
     }
 
     var body: some View {
@@ -146,6 +147,16 @@ struct SettingsView: View {
                     Text("Reminders")
                 } footer: {
                     Text("This iPhone alerts you at the due time of your own tasks. You can also say “Add a reminder in Huushold” to Siri.")
+                }
+                Section {
+                    Toggle(isOn: $dust) {
+                        Label("Dust on the screen", systemImage: "wind")
+                    }
+                    .accessibilityIdentifier("settings.dust")
+                } header: {
+                    Text("Appearance")
+                } footer: {
+                    Text("Dust gathers when routines wait, and goes as they get done. This choice stays on this iPhone.")
                 }
                 Section("Activity") {
                     NavigationLink {

@@ -33,6 +33,34 @@ final class RepeatingTests: XCTestCase {
         XCTAssertNil(bins(due: at(2), every: 0).next(after: at(2)))
     }
 
+    func testMonthsKeepTheirDay() throws {
+        func date(_ month: Int, _ day: Int) -> Date {
+            Calendar.current.date(from: DateComponents(year: 2026, month: month, day: day, hour: 9))!
+        }
+        var rent = NestTask(title: "Rent", owner: "Anna", due: date(1, 31))
+        rent.repeats = .months(1)
+        var due: [Date?] = []
+        for _ in 0..<4 {
+            rent = try XCTUnwrap(rent.next(after: rent.due!))
+            due.append(rent.due)
+        }
+        XCTAssertEqual(due, [date(2, 28), date(3, 31), date(4, 30), date(5, 31)])
+        // Moved to another day by hand, that day counts.
+        rent.due = date(6, 12)
+        XCTAssertEqual(rent.next(after: date(6, 12))?.due, date(7, 12))
+        XCTAssertEqual(rent.next(after: date(6, 3))?.due, date(7, 12), "early")
+        XCTAssertEqual(rent.next(after: date(9, 12))?.due, date(10, 12), "late")
+        XCTAssertEqual(rent.next(after: date(9, 10))?.due, date(9, 12), "late, with one still ahead")
+        rent.repeats = .months(12)
+        XCTAssertEqual(rent.next(after: date(6, 12))?.due, Calendar.current.date(byAdding: .year, value: 1, to: date(6, 12)))
+    }
+
+    func testRhythmsReadAsPeopleSayThem() {
+        let names = [TaskRhythm.never, .days(1), .days(3), .days(7), .days(14), .months(1), .months(3), .months(12)].map(\.name)
+        XCTAssertEqual(
+            names, ["Never", "Every day", "Every 3 days", "Every week", "Every 2 weeks", "Every month", "Every 3 months", "Every year"])
+    }
+
     func testFinishingBringsTheTaskBackAndReopeningTakesThatBack() throws {
         let store = NestStore(ephemeral: true)
         let task = bins(due: .now)

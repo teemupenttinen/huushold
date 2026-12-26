@@ -3,6 +3,13 @@ import SwiftUI
 import UserNotifications
 
 @main
+enum Launch {
+    static func main() {
+        AppLanguage.prepare()
+        HuusholdApp.main()
+    }
+}
+
 struct HuusholdApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
     @Environment(\.scenePhase) private var phase
@@ -152,7 +159,7 @@ struct AppRoot: View {
                         .tabEdges()
                         .background(Color.snow.ignoresSafeArea())
                         // Names the back button "‹ Home", "‹ Notes"… as in Paper.
-                        .navigationTitle(store.tab.rawValue)
+                        .navigationTitle(store.tab.name)
                         .toolbar(.hidden, for: .navigationBar)
                         .tint(.violet)
                         .navigationDestination(for: Route.self) { RoutePage(route: $0) }
@@ -173,7 +180,7 @@ struct AppRoot: View {
                 }
                 .sheet(isPresented: $store.showCapture) { CaptureView() }
                 .sheet(isPresented: $store.showBriefing) { BriefingView() }
-                .sheet(item: $store.reviewing) { SharedReviewView(item: $0) }
+                .sheet(item: $store.reviewing) { ReviewSheet(item: $0) }
                 .sheet(isPresented: $store.showWeekly) { WeeklyView() }
                 .sheet(isPresented: $store.showSettings) { SettingsView() }
                 .sheet(item: $store.finished) { CompletionView(original: $0) }
@@ -294,7 +301,7 @@ struct NestDock: View {
             store.path = []
             store.tab = item
         } label: {
-            DockItem(symbol: item.symbol, title: item.rawValue, selected: selected)
+            DockItem(symbol: item.symbol, title: item.name, selected: selected)
         }
         .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityIdentifier("tab.\(item.rawValue)")

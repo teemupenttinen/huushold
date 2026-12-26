@@ -51,7 +51,7 @@ struct ProfileButton: View {
 
 /// Huushold's own action for a page: a sparkle right after its title.
 struct PageSparkle {
-    let label: String
+    let label: LocalizedStringKey
     let identifier: String
     let action: () -> Void
 }
@@ -108,11 +108,11 @@ extension View {
 }
 
 struct PrimaryButton: View {
-    let title: String
+    let title: LocalizedStringKey
     let icon: String?
     let action: () -> Void
     @Environment(\.isEnabled) private var enabled
-    init(_ title: String, icon: String? = nil, action: @escaping () -> Void) {
+    init(_ title: LocalizedStringKey, icon: String? = nil, action: @escaping () -> Void) {
         self.title = title
         self.icon = icon
         self.action = action
@@ -131,10 +131,10 @@ struct PrimaryButton: View {
 }
 
 struct LittleButton: View {
-    let label: String
+    let label: LocalizedStringKey
     var dark = false
     var action: () -> Void
-    init(_ label: String, dark: Bool = false, action: @escaping () -> Void) {
+    init(_ label: LocalizedStringKey, dark: Bool = false, action: @escaping () -> Void) {
         self.label = label
         self.dark = dark
         self.action = action
@@ -150,7 +150,7 @@ struct LittleButton: View {
 
 struct SheetTop: View {
     @Environment(\.dismiss) private var dismiss
-    var title: String
+    var title: LocalizedStringKey
     var body: some View {
         HStack {
             Text(title).font(.sheet).tracking(-0.7).lineLimit(2).minimumScaleFactor(0.75)
@@ -167,9 +167,9 @@ struct SheetTop: View {
 
 /// A section title, the step between the page's title and its rows, with a quiet action on the right.
 struct NestHeading<Trailing: View>: View {
-    let title: String
+    let title: LocalizedStringKey
     @ViewBuilder var trailing: Trailing
-    init(_ title: String, @ViewBuilder trailing: () -> Trailing) {
+    init(_ title: LocalizedStringKey, @ViewBuilder trailing: () -> Trailing) {
         self.title = title
         self.trailing = trailing()
     }
@@ -185,10 +185,10 @@ struct NestHeading<Trailing: View>: View {
 
 /// A section title that opens the whole thing, with + on the right for a new one.
 struct LinkHeading: View {
-    let title: String
+    let title: LocalizedStringKey
     let route: Route
     let identifier: String
-    let addLabel: String
+    let addLabel: LocalizedStringKey
     var addIdentifier = ""
     let add: () -> Void
     var body: some View {
@@ -212,9 +212,9 @@ struct LinkHeading: View {
 
 /// The quiet "+ Add …" row that ends a Paper list.
 struct AddRow: View {
-    let title: String
+    let title: LocalizedStringKey
     let action: () -> Void
-    init(_ title: String, action: @escaping () -> Void) {
+    init(_ title: LocalizedStringKey, action: @escaping () -> Void) {
         self.title = title
         self.action = action
     }
@@ -232,10 +232,10 @@ struct AddRow: View {
 
 /// A text link with a leading icon, as in "Open in Apple Calendar".
 struct ActionLink: View {
-    let title: String
+    let title: LocalizedStringKey
     let icon: String
     let action: () -> Void
-    init(_ title: String, icon: String, action: @escaping () -> Void) {
+    init(_ title: LocalizedStringKey, icon: String, action: @escaping () -> Void) {
         self.title = title
         self.icon = icon
         self.action = action
@@ -253,7 +253,7 @@ struct ActionLink: View {
 
 /// A choice between a few views of the same thing, as plain words: the chosen one is bright.
 struct Segments<Value: Hashable>: View {
-    let options: [(value: Value, title: String)]
+    let options: [(value: Value, title: LocalizedStringKey)]
     let selected: Value
     var enabled: (Value) -> Bool = { _ in true }
     let choose: (Value) -> Void
@@ -281,9 +281,9 @@ struct Segments<Value: Hashable>: View {
 /// The ring at the start of a Paper checklist row, as a button.
 struct TickButton: View {
     let checked: Bool
-    let label: String
+    let label: LocalizedStringKey
     let action: () -> Void
-    init(_ checked: Bool, label: String, action: @escaping () -> Void) {
+    init(_ checked: Bool, label: LocalizedStringKey, action: @escaping () -> Void) {
         self.checked = checked
         self.label = label
         self.action = action

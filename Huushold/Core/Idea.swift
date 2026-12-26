@@ -95,13 +95,13 @@ struct IdeaChange: Codable, Equatable {
     /// The button.
     var label: String {
         switch kind {
-        case .addItems: "Add to \(title)"
-        case .newNote: "Make the note"
-        case .moveTask: "Move it"
-        case .giveTask: "Give it to \(owner)"
-        case .addSteps: "Split it up"
-        case .deleteTask: "Delete it"
-        case .setRoutine: "Change it"
+        case .addItems: String(localized: "Add to \(title)")
+        case .newNote: String(localized: "Make the note")
+        case .moveTask: String(localized: "Move it")
+        case .giveTask: String(localized: "Give it to \(owner)")
+        case .addSteps: String(localized: "Split it up")
+        case .deleteTask: String(localized: "Delete it")
+        case .setRoutine: String(localized: "Change it")
         }
     }
 
@@ -109,21 +109,28 @@ struct IdeaChange: Codable, Equatable {
     var summary: String {
         let things = items.formatted(.list(type: .and))
         switch kind {
-        case .addItems: return "Adds \(things) to “\(title)”"
-        case .newNote: return "Makes a note “\(title)” with \(things)"
-        case .moveTask: return "Moves “\(title)” to \(due.map(Self.when) ?? "")"
-        case .giveTask: return "Gives “\(title)” to \(owner)"
-        case .addSteps: return "Adds steps to “\(title)”: \(things)"
-        case .deleteTask: return "Deletes the task “\(title)”"
-        case .setRoutine: return "“\(title)” comes round every \(days == 1 ? "day" : "\(days) days")"
+        case .addItems: return String(localized: "Adds \(things) to “\(title)”")
+        case .newNote: return String(localized: "Makes a note “\(title)” with \(things)")
+        case .moveTask: return String(localized: "Moves “\(title)” to \(due.map(Self.when) ?? "")")
+        case .giveTask: return String(localized: "Gives “\(title)” to \(owner)")
+        case .addSteps: return String(localized: "Adds steps to “\(title)”: \(things)")
+        case .deleteTask: return String(localized: "Deletes the task “\(title)”")
+        case .setRoutine: return days == 1 ? String(localized: "“\(title)” comes round every day") : String(localized: "“\(title)” comes round every \(days) days")
         }
     }
 
     /// Everything it did, once it's done.
     var result: String {
-        for (now, then) in [("Adds", "Added"), ("Makes", "Made"), ("Moves", "Moved"), ("Gives", "Gave"), ("Deletes", "Deleted")]
-        where summary.hasPrefix(now + " ") { return then + summary.dropFirst(now.count) }
-        return summary
+        let things = items.formatted(.list(type: .and))
+        switch kind {
+        case .addItems: return String(localized: "Added \(things) to “\(title)”")
+        case .newNote: return String(localized: "Made a note “\(title)” with \(things)")
+        case .moveTask: return String(localized: "Moved “\(title)” to \(due.map(Self.when) ?? "")")
+        case .giveTask: return String(localized: "Gave “\(title)” to \(owner)")
+        case .addSteps: return String(localized: "Added steps to “\(title)”: \(things)")
+        case .deleteTask: return String(localized: "Deleted the task “\(title)”")
+        case .setRoutine: return summary
+        }
     }
 
     var icon: String {
@@ -139,7 +146,7 @@ struct IdeaChange: Codable, Equatable {
     static func when(_ date: Date) -> String {
         let day = date.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
         let time = Calendar.current.dateComponents([.hour, .minute], from: date)
-        return [0, 9].contains(time.hour) && time.minute == 0 ? day : "\(day) at \(date.formatted(.dateTime.hour().minute()))"
+        return [0, 9].contains(time.hour) && time.minute == 0 ? day : String(localized: "\(day) at \(date.formatted(.dateTime.hour().minute()))")
     }
 
     /// Makes the change with the same tools as Ask Huushold, so History and Undo work the same way.
@@ -216,9 +223,9 @@ enum Signs {
                 lines.append("\(ref) has been \(facts.joined(separator: " and "))")
             }
         }
-        for routine in board.routines where !routine.paused && routine.lastDone != nil && routine.elapsed >= routine.interval * 2 {
-            if let ref = run.ref(for: AgentLog.Link(kind: .routine, id: routine.id)) {
-                lines.append("\(ref) comes round every \(routine.interval) days but was last done \(routine.elapsed) days ago")
+        for routine in board.routines where !routine.paused && routine.elapsed >= routine.interval * 2 {
+            if let last = routine.lastDone, let ref = run.ref(for: AgentLog.Link(kind: .routine, id: routine.id)) {
+                lines.append("\(ref) comes round every \(routine.interval) days but was last done \(Day.between(last, .now)) days ago")
             }
         }
         return Array(lines.prefix(12))

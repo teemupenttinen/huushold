@@ -5,86 +5,100 @@ extension Board {
         var b = Board()
         b.tasks = [
             NestTask(
-                title: "Book the daycare meeting", owner: "Anna",
-                notes: "Email Ella’s teacher with times that work for both of us.", due: .now,
+                title: String(localized: "Book the daycare meeting"), owner: "Anna",
+                notes: String(localized: "Email Ella’s teacher with times that work for both of us."), due: .now,
                 steps: [
-                    WorkStep(title: "Notice the letter", owner: "Mikko", done: true),
-                    WorkStep(title: "Check both calendars", owner: "Anna", done: true),
-                    WorkStep(title: "Email Ella’s teacher", owner: "Anna"),
+                    WorkStep(title: String(localized: "Notice the letter"), owner: "Mikko", done: true),
+                    WorkStep(title: String(localized: "Check both calendars"), owner: "Anna", done: true),
+                    WorkStep(title: String(localized: "Email Ella’s teacher"), owner: "Anna"),
                 ],
                 comments: [
                     TaskComment(
-                        author: "Mikko", text: "Tuesday afternoon works for me. I’m away on Thursday.",
+                        author: "Mikko", text: String(localized: "Tuesday afternoon works for me. I’m away on Thursday."),
                         created: .now.addingTimeInterval(-3600))
                 ]),
-            NestTask(title: "Order school photos", owner: "Mikko", completed: .now),
+            NestTask(title: String(localized: "Order school photos"), owner: "Mikko", completed: .now),
         ]
         b.routines = [
-            Routine(title: "Change the sheets", room: "Bedroom", owner: "Mikko", interval: 14, alternating: true),
-            Routine(title: "Clean the shower", room: "Bathroom", owner: "Anna", minutes: 15),
+            Routine(title: String(localized: "Change the sheets"), room: String(localized: "Bedroom"), owner: "Mikko", interval: 14, alternating: true),
+            Routine(title: String(localized: "Clean the shower"), room: String(localized: "Bathroom"), owner: "Anna", minutes: 15),
             Routine(
-                title: "Wipe the counters", room: "Kitchen", owner: "Anna", minutes: 5, interval: 3, lastDone: .now),
-            Routine(title: "Vacuum", room: "Living room", owner: "Mikko", minutes: 15, lastDone: .now),
+                title: String(localized: "Wipe the counters"), room: String(localized: "Kitchen"), owner: "Anna", minutes: 5, interval: 3, lastDone: .now),
+            Routine(title: String(localized: "Vacuum"), room: String(localized: "Living room"), owner: "Mikko", minutes: 15, lastDone: .now),
         ]
         let groceries = NestList(
-            title: "Groceries", kind: .groceries, pinned: true,
+            title: String(localized: "Groceries"), kind: .groceries, pinned: true,
             items: [
-                ListItem(title: "Clementines", section: "Fresh produce", detail: "6"),
-                ListItem(title: "Baby spinach", section: "Fresh produce", detail: "1 bag"),
-                ListItem(title: "Avocados", section: "Fresh produce", detail: "2"),
-                ListItem(title: "Oat milk", section: "Pantry", detail: "2 cartons"),
-                ListItem(title: "Coffee beans", section: "Pantry", detail: "500 g"),
-            ] + ["Butter", "Flour", "Eggs"].map { ListItem(title: $0, checked: true) })
+                ListItem(title: String(localized: "Clementines"), section: String(localized: "Fresh produce"), detail: "6"),
+                ListItem(title: String(localized: "Baby spinach"), section: String(localized: "Fresh produce"), detail: String(localized: "1 bag")),
+                ListItem(title: String(localized: "Avocados"), section: String(localized: "Fresh produce"), detail: "2"),
+                ListItem(title: String(localized: "Oat milk"), section: String(localized: "Pantry"), detail: String(localized: "2 cartons")),
+                ListItem(title: String(localized: "Coffee beans"), section: String(localized: "Pantry"), detail: "500 g"),
+            ] + [String(localized: "Butter"), String(localized: "Flour"), String(localized: "Eggs")].map { ListItem(title: $0, checked: true) })
         var christmas = NestList(
-            title: "Christmas 2026", pinned: true,
+            title: String(localized: "Christmas 2026"), pinned: true,
             items: [
-                ListItem(title: "Wrap Ella’s gift", section: "Gifts"),
-                ListItem(title: "Write cards for grandparents", section: "Gifts"),
-                ListItem(title: "Pick up the cake", section: "Food & family", detail: "Wed 23 Dec · 14:00"),
-                ListItem(title: "Bring the cookie cutters", section: "Food & family"),
+                ListItem(title: String(localized: "Wrap Ella’s gift"), section: String(localized: "Gifts")),
+                ListItem(title: String(localized: "Write cards for grandparents"), section: String(localized: "Gifts")),
+                ListItem(title: String(localized: "Pick up the cake"), section: String(localized: "Food & family"), detail: String(localized: "Wed 23 Dec · 14:00")),
+                ListItem(title: String(localized: "Bring the cookie cutters"), section: String(localized: "Food & family")),
             ]
-                + ["Order the cake", "Buy stamps", "Get a tree", "Hang lights"].map {
+                + [String(localized: "Order the cake"), String(localized: "Buy stamps"), String(localized: "Get a tree"), String(localized: "Hang lights")].map {
                     ListItem(title: $0, checked: true)
                 })
         let schedule = NestList(
-            title: "Christmas schedule 2026", kind: .schedule, linkedID: christmas.id,
+            title: String(localized: "Christmas schedule 2026"), kind: .schedule, linkedID: christmas.id,
             items: [
-                ListItem(title: "Wrap presents after bedtime", section: "Wednesday 23 Dec"),
-                ListItem(title: "Rice porridge at our place", section: "Thursday 24 Dec", detail: "10:00"),
-                ListItem(title: "Dinner at Grandma’s", section: "Thursday 24 Dec", detail: "16:00"),
-                ListItem(title: "Long walk and a sauna", section: "Friday 25 Dec"),
-                ListItem(title: "Leftovers and board games", section: "Saturday 26 Dec"),
+                ListItem(title: String(localized: "Wrap presents after bedtime"), section: String(localized: "Wednesday 23 Dec")),
+                ListItem(title: String(localized: "Rice porridge at our place"), section: String(localized: "Thursday 24 Dec"), detail: "10:00"),
+                ListItem(title: String(localized: "Dinner at Grandma’s"), section: String(localized: "Thursday 24 Dec"), detail: "16:00"),
+                ListItem(title: String(localized: "Long walk and a sauna"), section: String(localized: "Friday 25 Dec")),
+                ListItem(title: String(localized: "Leftovers and board games"), section: String(localized: "Saturday 26 Dec")),
             ])
         christmas.linkedID = schedule.id
         let past = NestList(
-            title: "Weekend at Grandma’s", kind: .packing,
+            title: String(localized: "Weekend at Grandma’s"), kind: .packing,
             items: [
-                ListItem(title: "Ella’s blanket", section: "Ella", checked: true),
-                ListItem(title: "Pyjamas", section: "Ella", checked: true),
+                ListItem(title: String(localized: "Ella’s blanket"), section: String(localized: "Ella"), checked: true),
+                ListItem(title: String(localized: "Pyjamas"), section: String(localized: "Ella"), checked: true),
             ])
         let packed = [
-            "Mittens", "Jumpers", "Socks", "Hats", "Thermals", "Snow pants", "Jackets", "Scarves", "Pyjamas",
-            "Toothbrushes", "Shampoo", "Books", "Headphones", "Water bottles", "First aid kit", "Sled",
+            String(localized: "Mittens"),
+            String(localized: "Jumpers"),
+            String(localized: "Socks"),
+            String(localized: "Hats"),
+            String(localized: "Thermals"),
+            String(localized: "Snow pants"),
+            String(localized: "Jackets"),
+            String(localized: "Scarves"),
+            String(localized: "Pyjamas"),
+            String(localized: "Toothbrushes"),
+            String(localized: "Shampoo"),
+            String(localized: "Books"),
+            String(localized: "Headphones"),
+            String(localized: "Water bottles"),
+            String(localized: "First aid kit"),
+            String(localized: "Sled"),
         ]
         let lapland = NestList(
-            title: "Lapland trip", kind: .packing, pinned: true,
+            title: String(localized: "Lapland trip"), kind: .packing, pinned: true,
             items: [
-                ListItem(title: "Snow boots", section: "Ella"),
-                ListItem(title: "Ella’s blanket", section: "Ella", source: past.title),
-                ListItem(title: "Car charger", section: "Car", source: "Household memory"),
-                ListItem(title: "Road snacks", section: "Car"),
-            ] + packed.map { ListItem(title: $0, section: "Essentials", checked: true) })
+                ListItem(title: String(localized: "Snow boots"), section: String(localized: "Ella")),
+                ListItem(title: String(localized: "Ella’s blanket"), section: String(localized: "Ella"), source: past.title),
+                ListItem(title: String(localized: "Car charger"), section: String(localized: "Car"), source: String(localized: "Household memory")),
+                ListItem(title: String(localized: "Road snacks"), section: String(localized: "Car")),
+            ] + packed.map { ListItem(title: $0, section: String(localized: "Essentials"), checked: true) })
         b.lists = [
             groceries, lapland, christmas, schedule, past,
-            NestList(title: "Gift ideas", personal: true, useForSuggestions: false),
+            NestList(title: String(localized: "Gift ideas"), personal: true, useForSuggestions: false),
         ]
-        b.memories = [Memory(text: "Pack the car charger for road trips.", source: "Summer cabin · Mikko")]
+        b.memories = [Memory(text: String(localized: "Pack the car charger for road trips."), source: String(localized: "Summer cabin · Mikko"))]
         let calendar = Day.calendar
         func ahead(_ days: Int) -> String { Day.text(calendar.date(byAdding: .day, value: days, to: .now)!) }
         b.dates = [
-            KeyDate(title: "Ella’s birthday", day: Day.text(calendar.date(byAdding: .year, value: -8, to: Day.date(ahead(20))!)!), notes: "Likes skating and horses. Wears size 128."),
-            KeyDate(title: "Car inspection", kind: .inspection, day: ahead(27), lead: 30),
-            KeyDate(title: "Mikko’s passport", kind: .passport, day: ahead(84), years: 5, lead: 90),
+            KeyDate(title: String(localized: "Ella’s birthday"), day: Day.text(calendar.date(byAdding: .year, value: -8, to: Day.date(ahead(20))!)!), notes: String(localized: "Likes skating and horses. Wears size 128.")),
+            KeyDate(title: String(localized: "Car inspection"), kind: .inspection, day: ahead(27), lead: 30),
+            KeyDate(title: String(localized: "Mikko’s passport"), kind: .passport, day: ahead(84), years: 5, lead: 90),
         ]
         return b
     }

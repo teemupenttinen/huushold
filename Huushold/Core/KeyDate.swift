@@ -80,12 +80,12 @@ enum Day {
 extension KeyDate.Kind {
     var name: String {
         switch self {
-        case .birthday: "Birthday"
-        case .inspection: "Car inspection"
-        case .insurance: "Insurance"
-        case .passport: "Passport or ID"
-        case .holiday: "School holiday"
-        case .other: "Something else"
+        case .birthday: String(localized: "Birthday")
+        case .inspection: String(localized: "Car inspection")
+        case .insurance: String(localized: "Insurance")
+        case .passport: String(localized: "Passport or ID")
+        case .holiday: String(localized: "School holiday")
+        case .other: String(localized: "Something else")
         }
     }
     var icon: String {
@@ -100,12 +100,12 @@ extension KeyDate.Kind {
     }
     var example: String {
         switch self {
-        case .birthday: "Ella’s birthday"
-        case .inspection: "Car inspection"
-        case .insurance: "Home insurance"
-        case .passport: "Ella’s passport"
-        case .holiday: "Winter holiday"
-        case .other: "What is it?"
+        case .birthday: String(localized: "Ella’s birthday")
+        case .inspection: String(localized: "Car inspection")
+        case .insurance: String(localized: "Home insurance")
+        case .passport: String(localized: "Ella’s passport")
+        case .holiday: String(localized: "Winter holiday")
+        case .other: String(localized: "What is it?")
         }
     }
     /// Days before it's brought up.
@@ -275,7 +275,7 @@ enum Horizon {
         guard date >= today else { return nil }
         var title = SharedFinder.heading(of: sentence, without: when.range) ?? sentence
         title = trimVerb(title)
-        if kind == .birthday, !kind.matches(title) { title = "\(title)’s birthday" }
+        if kind == .birthday, !kind.matches(title) { title = String(localized: "\(title)’s birthday") }
         return (date, String(title.prefix(80)))
     }
 
@@ -341,11 +341,11 @@ struct AheadSuggestion: Codable, Equatable, Identifiable {
 
     static func distance(_ days: Int) -> String {
         switch days {
-        case ...0: "today"
-        case 1: "tomorrow"
-        case ..<14: "in \(days) days"
-        case ..<60: "in \((days + 3) / 7) weeks"
-        default: "in \((days + 15) / 30) months"
+        case ...0: String(localized: "today")
+        case 1: String(localized: "tomorrow")
+        case ..<14: String(localized: "in \(days) days")
+        case ..<60: String(localized: "in \((days + 3) / 7) weeks")
+        default: String(localized: "in \((days + 15) / 30) months")
         }
     }
 
@@ -369,14 +369,16 @@ extension AheadSuggestion {
             switch item.kind {
             case .birthday:
                 (
-                    (named && item.turns != nil ? "\(person) turns \(item.turns!) \(away)." : "\(title) is \(away).") + " Nobody has the gift yet.",
-                    named ? "Get a gift for \(person)" : "Get a gift: \(title)"
+                    named && item.turns != nil
+                        ? String(localized: "\(person) turns \(item.turns!) \(away). Nobody has the gift yet.")
+                        : String(localized: "\(title) is \(away). Nobody has the gift yet."),
+                    named ? String(localized: "Get a gift for \(person)") : String(localized: "Get a gift: \(title)")
                 )
-            case .inspection: ("\(title) is due \(away). Nobody has booked it yet.", "Book: \(title)")
-            case .insurance: ("\(title) renews \(away). There’s still time to compare prices.", "Compare prices: \(title)")
-            case .passport: ("\(title) expires \(away). A new one can take weeks.", "Renew: \(title)")
-            case .holiday: ("\(title) starts \(away). Nobody has a plan for it yet.", "Plan: \(title)")
-            case .other: ("\(title) is \(away). Is there something to do first?", "Prepare for \(title)")
+            case .inspection: (String(localized: "\(title) is due \(away). Nobody has booked it yet."), String(localized: "Book: \(title)"))
+            case .insurance: (String(localized: "\(title) renews \(away). There’s still time to compare prices."), String(localized: "Compare prices: \(title)"))
+            case .passport: (String(localized: "\(title) expires \(away). A new one can take weeks."), String(localized: "Renew: \(title)"))
+            case .holiday: (String(localized: "\(title) starts \(away). Nobody has a plan for it yet."), String(localized: "Plan: \(title)"))
+            case .other: (String(localized: "\(title) is \(away). Is there something to do first?"), String(localized: "Prepare for \(title)"))
             }
         self.init(
             id: item.key, kind: item.kind, title: item.title, date: item.date, message: message, task: task,
@@ -389,8 +391,8 @@ extension AheadSuggestion {
     mutating func place(_ item: Coming) {
         switch item.source {
         case .date(let id): link = AgentLog.Link(kind: .date, id: id)
-        case .memory(let id): (origin, link) = ("From a memory", AgentLog.Link(kind: .memory, id: id))
-        case .event: origin = "From your calendar"
+        case .memory(let id): (origin, link) = (String(localized: "From a memory"), AgentLog.Link(kind: .memory, id: id))
+        case .event: origin = String(localized: "From your calendar")
         }
     }
 }

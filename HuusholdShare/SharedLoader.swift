@@ -23,6 +23,7 @@ enum SharedLoader {
                     guard let data = await data(provider, .pdf) else { continue }
                     let read = pdf(data, room: SharedItem.maxPhotos - photos.count)
                     if !read.text.isEmpty { texts.append(read.text) }
+                    if read.cut { result.cut = true }
                     photos += read.pages
                     if result.title.isEmpty, let name = provider.suggestedName { result.title = name }
                 } else if provider.hasItemConformingToTypeIdentifier(UTType.image.identifier) {
@@ -45,6 +46,7 @@ enum SharedLoader {
             result.link = text
             text = ""
         }
+        if text.count > SharedItem.textLimit { result.cut = true }
         result.text = String(text.prefix(SharedItem.textLimit))
         result.photos = photos.count
         return (result, photos)
@@ -104,14 +106,14 @@ enum SharedLoader {
     }
 
     /// The text of a PDF, or its first pages as photos when it's a scan.
-    private static func pdf(_ data: Data, room: Int) -> (text: String, pages: [Data]) {
-        guard let document = PDFDocument(data: data) else { return ("", []) }
+    private static func pdf(_ data: Data, room: Int) -> (text: String, pages: [Data], cut: Bool) {
+        guard let document = PDFDocument(data: data) else { return ("", [], false) }
         let text = (0..<min(document.pageCount, 20)).compactMap { document.page(at: $0)?.string }.joined(separator: "\n")
             .trimmingCharacters(in: .whitespacesAndNewlines)
-        guard text.count < 40 else { return (text, []) }
+        guard text.count < 40 else { return (text, [], document.pageCount > 20) }
         let pages = (0..<min(document.pageCount, max(room, 0))).compactMap { index in
             document.page(at: index)?.thumbnail(of: CGSize(width: 1600, height: 1600), for: .mediaBox).jpegData(compressionQuality: 0.7)
         }
-        return (text, pages)
+        return (text, pages, document.pageCount > pages.count)
     }
 }

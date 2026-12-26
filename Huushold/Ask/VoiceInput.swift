@@ -80,11 +80,9 @@ final class DictationSession {
     /// `wanted` is asked again once permissions are settled, for a recording that only lasts while a button is held.
     func begin(draft: Binding<String>, wanted: @escaping () -> Bool = { true }) {
         guard !waiting && !listening else { return }
-        guard let recognizer = SFSpeechRecognizer(locale: Locale.current),
-            recognizer.supportsOnDeviceRecognition
-        else {
+        guard let recognizer = Self.recognizer() else {
             needsPermission = false
-            problem = "On-device speech recognition is unavailable for this language. You can type instead."
+            problem = String(localized: "On-device speech recognition is unavailable for this language. You can type instead.")
             return
         }
         let id = UUID()
@@ -93,17 +91,18 @@ final class DictationSession {
         needsPermission = false
         Task {
             let speech = await withCheckedContinuation { continuation in
-                SFSpeechRecognizer.requestAuthorization { continuation.resume(returning: $0) }
+                // The answer comes on a background queue. Without @Sendable the closure belongs to the main actor, and the app stops.
+                SFSpeechRecognizer.requestAuthorization { @Sendable in continuation.resume(returning: $0) }
             }
             guard generation == id else { return }
             if speech != .authorized {
-                permissionError("Allow speech recognition in Settings to use dictation.")
+                permissionError(String(localized: "Allow speech recognition in Settings to use dictation."))
                 return
             }
             let microphone = await AVAudioApplication.requestRecordPermission()
             guard generation == id else { return }
             guard microphone else {
-                permissionError("Allow microphone access in Settings to use dictation.")
+                permissionError(String(localized: "Allow microphone access in Settings to use dictation."))
                 return
             }
             guard UIApplication.shared.applicationState != .background, wanted() else {
@@ -114,9 +113,20 @@ final class DictationSession {
                 try record(recognizer, id: id, draft: draft)
             } catch {
                 cancel()
-                problem = "The microphone is unavailable. Try again when your audio input is available."
+                problem = String(localized: "The microphone is unavailable. Try again when your audio input is available.")
             }
         }
+    }
+
+    /// The app's language when this iPhone can recognise it by itself, or else the next of the iPhone's own languages it can.
+    private static func recognizer() -> SFSpeechRecognizer? {
+        let supported = SFSpeechRecognizer.supportedLocales()
+        return ([Locale.current.identifier] + Locale.preferredLanguages).lazy.map(Locale.init(identifier:)).compactMap { wanted in
+            // The region can be one the language has no recogniser for, such as Finnish in the United States.
+            let same = supported.filter { $0.language.languageCode == wanted.language.languageCode }.sorted { $0.identifier < $1.identifier }
+            let best = same.first { $0.region == wanted.region } ?? same.first
+            return best.flatMap(SFSpeechRecognizer.init(locale:))
+        }.first(where: \.supportsOnDeviceRecognition)
     }
 
     private func permissionError(_ message: String) {
@@ -162,7 +172,7 @@ final class DictationSession {
             if failed || final {
                 let heardSpeech = self.lastDraft != original
                 self.cancel()
-                if !heardSpeech { self.problem = "No speech was recognized. Try again or type your message." }
+                if !heardSpeech { self.problem = String(localized: "No speech was recognized. Try again or type your message.") }
             }
         }
         transcription = recognizer.recognitionTask(with: request) { @Sendable result, error in
@@ -295,7 +305,7 @@ struct TextAttachmentButton: View {
         .fileImporter(isPresented: $pickFile, allowedContentTypes: [.plainText]) { result in
             switch result {
             case .success(let url): file = url
-            case .failure: problem = "The file couldn’t be opened."
+            case .failure: problem = String(localized: "The file couldn’t be opened.")
             }
         }
         .task(id: photo) {
@@ -312,7 +322,7 @@ struct TextAttachmentButton: View {
                 let lines = try await request.perform(on: data)
                 insert(lines.compactMap { $0.topCandidates(1).first?.string }.joined(separator: "\n"))
             } catch {
-                if !Task.isCancelled { problem = "Couldn’t read this photo. Try a clear photo of the text." }
+                if !Task.isCancelled { problem = String(localized: "Couldn’t read this photo. Try a clear photo of the text.") }
             }
         }
         .task(id: file) {
@@ -321,7 +331,7 @@ struct TextAttachmentButton: View {
             do {
                 insert(try await Self.readFile(file))
             } catch {
-                if !Task.isCancelled { problem = "Choose a UTF-8 text file smaller than 64 KB." }
+                if !Task.isCancelled { problem = String(localized: "Choose a UTF-8 text file smaller than 64 KB.") }
             }
         }
         .alert(
@@ -345,7 +355,7 @@ struct TextAttachmentButton: View {
             let prepared = await Task.detached { raw.compactMap(AskRunner.prepare) }.value
             preparing = false
             let room = Self.maxImages - images.wrappedValue.count
-            if prepared.count > room { problem = "Up to \(Self.maxImages) photos at a time." }
+            if prepared.count > room { problem = String(localized: "Up to \(Self.maxImages) photos at a time.") }
             images.wrappedValue += prepared.prefix(max(room, 0))
         }
     }
@@ -365,7 +375,7 @@ struct TextAttachmentButton: View {
         guard !Task.isCancelled else { return }
         let contents = value.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !contents.isEmpty else {
-            problem = "No text found. Try a clearer image or another file."
+            problem = String(localized: "No text found. Try a clearer image or another file.")
             return
         }
         text += (text.isEmpty || text.hasSuffix("\n") ? "" : "\n") + contents

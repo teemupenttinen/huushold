@@ -92,15 +92,18 @@ struct WidgetBoard: Codable, Equatable {
     static let sample = WidgetBoard(
         first: "Anna",
         todo: [
-            Row(kind: .task, id: UUID(), title: "Book the dentist", detail: "Health", owner: "Anna", due: .now),
-            Row(kind: .routine, id: UUID(), title: "Change the sheets", detail: "Bedroom", owner: "Mikko", due: .now),
-            Row(kind: .task, id: UUID(), title: "Return the library books", detail: "School", owner: "Mikko"),
-            Row(kind: .task, id: UUID(), title: "Plan the summer trip", detail: "Trips", owner: "Anna"),
+            Row(kind: .task, id: UUID(), title: String(localized: "Book the dentist", bundle: AppLanguage.texts), detail: String(localized: "Health", bundle: AppLanguage.texts), owner: "Anna", due: .now),
+            Row(kind: .routine, id: UUID(), title: String(localized: "Change the sheets", bundle: AppLanguage.texts), detail: String(localized: "Bedroom", bundle: AppLanguage.texts), owner: "Mikko", due: .now),
+            Row(kind: .task, id: UUID(), title: String(localized: "Return the library books", bundle: AppLanguage.texts), detail: String(localized: "School", bundle: AppLanguage.texts), owner: "Mikko"),
+            Row(kind: .task, id: UUID(), title: String(localized: "Plan the summer trip", bundle: AppLanguage.texts), detail: String(localized: "Trips", bundle: AppLanguage.texts), owner: "Anna"),
         ],
         notes: [
             Note(
-                id: UUID(), title: "Groceries", icon: "basket",
-                rows: [("Clementines", "6"), ("Oat milk", "2 cartons"), ("Coffee beans", "500 g"), ("Rye bread", "")]
+                id: UUID(), title: String(localized: "Groceries", bundle: AppLanguage.texts), icon: "basket",
+                rows: [
+                    (String(localized: "Clementines", bundle: AppLanguage.texts), "6"), (String(localized: "Oat milk", bundle: AppLanguage.texts), String(localized: "2 cartons", bundle: AppLanguage.texts)),
+                    (String(localized: "Coffee beans", bundle: AppLanguage.texts), "500 g"), (String(localized: "Rye bread", bundle: AppLanguage.texts), ""),
+                ]
                     .map { Row(kind: .item, id: UUID(), title: $0.0, detail: $0.1) })
         ])
 }

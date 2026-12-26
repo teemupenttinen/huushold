@@ -5,14 +5,16 @@ struct RoutineEditor: View {
     @Environment(\.dismiss) private var dismiss
     @State var routine: Routine
     @State private var removing = false
+    private let onAdd: () -> Void
     private var existing: Routine? { store.board.routines[id: routine.id] }
     /// Saving an existing routine applies only edited fields, so a turn that
     /// flipped while the sheet was open (the partner finished it) is kept.
     private let original: Routine
 
-    init(routine: Routine) {
+    init(routine: Routine, onAdd: @escaping () -> Void = {}) {
         _routine = State(initialValue: routine)
         original = routine
+        self.onAdd = onAdd
     }
 
     var body: some View {
@@ -24,7 +26,11 @@ struct RoutineEditor: View {
             edited.title = edited.title.trimmed
             edited.room = edited.room.trimmed
             guard var result = existing else {
+                let paused = edited.paused
+                edited.paused = false
+                edited.pause(paused)
                 store.board.routines[id: edited.id] = edited
+                onAdd()
                 return
             }
             func apply<T: Equatable>(_ path: WritableKeyPath<Routine, T>) {
@@ -36,7 +42,7 @@ struct RoutineEditor: View {
             apply(\.minutes)
             apply(\.owner)
             apply(\.alternating)
-            apply(\.paused)
+            if edited.paused != original.paused { result.pause(edited.paused) }
             store.board.routines[id: result.id] = result
         } content: {
             TextField("What needs doing?", text: $routine.title).listFieldStyle()
@@ -45,7 +51,7 @@ struct RoutineEditor: View {
                 Menu("Choose room", systemImage: "chevron.down") {
                     let rooms = Set(
                         store.board.routines.map(\.room) + [
-                            "Kitchen", "Living room", "Bedroom", "Bathroom", "Whole home",
+                            String(localized: "Kitchen"), String(localized: "Living room"), String(localized: "Bedroom"), String(localized: "Bathroom"), String(localized: "Whole home"),
                         ])
                     ForEach(rooms.sorted(), id: \.self) { room in Button(room) { routine.room = room } }
                 }.labelStyle(.iconOnly)

@@ -7,7 +7,8 @@ struct MemoryView: View {
     @State private var removing: Memory?
     @State private var personal = false
     @State private var search = ""
-    @State private var scope = "All"
+    /// Whose memories to show; nil shows all, true only the private ones.
+    @State private var scope: Bool?
     @State private var topic: String?
     @State private var highlighted: UUID?
     @AppStorage("dismissedPackingHints") private var dismissedHints = ""
@@ -81,7 +82,7 @@ struct MemoryView: View {
             store.focusMemory = nil
             search = ""
             topic = nil
-            scope = "All"
+            scope = nil
             try? await Task.sleep(for: .milliseconds(300))
             withAnimation { reader.scrollTo(id, anchor: .center) }
             highlighted = id
@@ -118,7 +119,7 @@ struct MemoryView: View {
     private var shown: [Memory] {
         let words = search.lowercased().split(separator: " ")
         return store.board.memories.filter { memory in
-            (scope == "All" || (scope == "Only me") == memory.personal)
+            (scope == nil || scope == memory.personal)
                 && (topic == nil || memory.topic == topic)
                 && words.allSatisfy {
                     memory.text.lowercased().contains($0) || (memory.topic ?? "").lowercased().contains($0)
@@ -141,13 +142,13 @@ struct MemoryView: View {
                 }.accessibilityLabel("Clear search")
             }
         }.font(.nest(16)).listFieldStyle()
-        Segments(options: ["All", "Household", "Only me"].map { ($0, $0) }, selected: scope) { scope = $0 }
+        Segments(options: [(nil, "All"), (false, "\(Scope.household)"), (true, "Only me")], selected: scope) { scope = $0 }
         if !topics.isEmpty {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
                     chip("All topics", selected: topic == nil) { topic = nil }
                     ForEach(topics, id: \.self) { name in
-                        chip(name, selected: topic == name) { topic = topic == name ? nil : name }
+                        chip("\(name)", selected: topic == name) { topic = topic == name ? nil : name }
                     }
                 }
             }
@@ -160,7 +161,7 @@ struct MemoryView: View {
             ForEach(topics + [""], id: \.self) { name in
                 let group = results.filter { ($0.topic ?? "") == name }
                 if !group.isEmpty {
-                    Text(name.isEmpty ? "Other" : name).font(.nest(14, .bold)).foregroundStyle(Color.muted)
+                    Text(name.isEmpty ? String(localized: "Other") : name).font(.nest(14, .bold)).foregroundStyle(Color.muted)
                         .padding(.top, 6)
                     ForEach(group) { memory in
                         saved(memory)
@@ -174,7 +175,7 @@ struct MemoryView: View {
         }
     }
 
-    private func chip(_ title: String, selected: Bool, action: @escaping () -> Void) -> some View {
+    private func chip(_ title: LocalizedStringKey, selected: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(title).font(.nest(14, .semibold)).foregroundStyle(selected ? Color.paper : Color.ink)
                 .padding(.horizontal, 14).frame(minHeight: 34)
@@ -190,7 +191,7 @@ struct MemoryView: View {
     }
 
     private func savedContent(_ memory: Memory) -> some View {
-        let origin = memory.personal ? "Only you" : memory.source.isEmpty ? "Household" : memory.source
+        let origin = memory.personal ? String(localized: "Only you") : memory.source.isEmpty ? Scope.household : memory.source
         let added = memory.added?.formatted(date: .abbreviated, time: .omitted)
         return HStack(alignment: .top, spacing: 8) {
             VStack(alignment: .leading, spacing: 4) {
@@ -216,7 +217,7 @@ struct MemoryView: View {
             Text(hint.text).font(.nest(17, .medium))
             Text("It’s on both \(hint.source).").font(.nest(14)).foregroundStyle(Color.muted)
             Picker("Who can see it?", selection: $personal) {
-                Text("Household").tag(false)
+                Text(Scope.household).tag(false)
                 Text("Only you").tag(true)
             }.pickerStyle(.segmented)
             HStack {

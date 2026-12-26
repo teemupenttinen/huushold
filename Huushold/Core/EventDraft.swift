@@ -15,13 +15,13 @@ struct EventDraft: Equatable {
             case .yearly: .yearly
             }
         }
-        fileprivate var unit: String {
+        fileprivate func words(every: Int) -> String {
             switch self {
             case .none: ""
-            case .daily: "day"
-            case .weekly: "week"
-            case .monthly: "month"
-            case .yearly: "year"
+            case .daily: every > 1 ? String(localized: ", every \(every) days") : String(localized: ", every day")
+            case .weekly: every > 1 ? String(localized: ", every \(every) weeks") : String(localized: ", every week")
+            case .monthly: every > 1 ? String(localized: ", every \(every) months") : String(localized: ", every month")
+            case .yearly: every > 1 ? String(localized: ", every \(every) years") : String(localized: ", every year")
             }
         }
     }
@@ -58,9 +58,9 @@ struct EventDraft: Equatable {
     /// "Fri 1 Jan at 17:00, every week", for the line in the chat.
     var summary: String {
         var text = start.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
-        if !allDay { text += " at \(start.formatted(.dateTime.hour().minute()))" }
-        if repeats != .none { text += every > 1 ? ", every \(every) \(repeats.unit)s" : ", every \(repeats.unit)" }
-        if repeats != .none, let until { text += " until \(until.formatted(.dateTime.day().month(.abbreviated).year()))" }
+        if !allDay { text = String(localized: "\(text) at \(start.formatted(.dateTime.hour().minute()))") }
+        text += repeats.words(every: every)
+        if repeats != .none, let until { text += String(localized: " until \(until.formatted(.dateTime.day().month(.abbreviated).year()))") }
         return text
     }
 }

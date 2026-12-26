@@ -56,7 +56,7 @@ enum OneThing: Hashable {
     /// The time left in words. Counting seconds would hurry.
     static func left(until end: Date, now: Date = .now) -> String {
         let minutes = Int((end.timeIntervalSince(now) / 60).rounded(.up))
-        return minutes > 1 ? "About \(minutes) minutes left" : "Less than a minute left"
+        return minutes > 1 ? String(localized: "About \(minutes) minutes left") : String(localized: "Less than a minute left")
     }
 }
 
@@ -82,7 +82,7 @@ extension NestTask {
 
     /// Keeps what was chosen in the description, where both can see it.
     mutating func decide(_ choice: String) {
-        let line = "Chosen: \(choice.trimmed)"
+        let line = String(localized: "Chosen: \(choice.trimmed)")
         notes = notes.trimmed.isEmpty ? line : notes.trimmed + "\n" + line
     }
 

@@ -29,7 +29,7 @@ struct TodoView: View {
             default:
                 if let board = entry.board {
                     Panel(
-                        title: "Tasks", count: open.count, link: WidgetBoard.todayURL, rows: rows,
+                        title: String(localized: "Tasks", bundle: AppLanguage.texts), count: open.count, link: WidgetBoard.todayURL, rows: rows,
                         empty: "Nothing left to do", first: board.first, now: entry.date)
                 } else {
                     Setup()
@@ -38,6 +38,7 @@ struct TodoView: View {
         }
         .widgetURL(WidgetBoard.todayURL)
         .containerBackground(Color.snow, for: .widget)
+        .environment(\.locale, AppLanguage.locale)
     }
 }
 
@@ -50,7 +51,7 @@ struct NoteView: View {
         Group {
             if family == .accessoryRectangular {
                 LockList(
-                    title: entry.note?.title ?? "Note", icon: entry.note?.icon ?? "note.text",
+                    title: entry.note?.title ?? String(localized: "Note", bundle: AppLanguage.texts), icon: entry.note?.icon ?? "note.text",
                     rows: rows.filter { $0.doneAt == nil }, empty: "Nothing left", ready: entry.note != nil)
             } else if let note = entry.note, let board = entry.board {
                 Panel(
@@ -66,6 +67,7 @@ struct NoteView: View {
         }
         .widgetURL(entry.note?.url ?? WidgetBoard.todayURL)
         .containerBackground(Color.snow, for: .widget)
+        .environment(\.locale, AppLanguage.locale)
     }
 }
 
@@ -76,7 +78,7 @@ private struct Panel: View {
     let count: Int
     let link: URL
     let rows: [WidgetBoard.Row]
-    let empty: String
+    let empty: LocalizedStringKey
     let first: String
     let now: Date
 
@@ -126,11 +128,11 @@ private struct PanelRow: View {
         let calendar = Calendar.current
         let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: now), to: calendar.startOfDay(for: due)).day ?? 0
         switch days {
-        case ..<0: return "Overdue"
-        case 0: return due == calendar.startOfDay(for: due) ? "Today" : due.formatted(date: .omitted, time: .shortened)
-        case 1: return "Tomorrow"
-        case 2...6: return due.formatted(.dateTime.weekday(.abbreviated))
-        default: return due.formatted(.dateTime.day().month(.abbreviated))
+        case ..<0: return String(localized: "Overdue", bundle: AppLanguage.texts)
+        case 0: return due == calendar.startOfDay(for: due) ? String(localized: "Today", bundle: AppLanguage.texts) : due.formatted(Date.FormatStyle(date: .omitted, time: .shortened, locale: AppLanguage.locale))
+        case 1: return String(localized: "Tomorrow", bundle: AppLanguage.texts)
+        case 2...6: return due.formatted(.dateTime.weekday(.abbreviated).locale(AppLanguage.locale))
+        default: return due.formatted(.dateTime.day().month(.abbreviated).locale(AppLanguage.locale))
         }
     }
 
@@ -173,7 +175,7 @@ private struct LockList: View {
     let title: String
     let icon: String
     let rows: [WidgetBoard.Row]
-    let empty: String
+    let empty: LocalizedStringKey
     let ready: Bool
 
     var body: some View {

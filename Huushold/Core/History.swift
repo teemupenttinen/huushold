@@ -105,34 +105,34 @@ enum History {
         else { return nil }
         let fields = names(of: clash.fields)
         let what = fields.isEmpty || fields == ["it"] ? "" : " (\(fields.joined(separator: ", ")))"
-        let kept = clash.keptMine ? "your version was kept" : "\(partner)’s version was kept"
+        let kept = clash.keptMine ? String(localized: "your version was kept") : String(localized: "\(partner)’s version was kept")
         let entry = HistoryEntry(
             at: now, author: me, record: clash.record, kind: .edited,
-            summary: "and \(partner) changed \(name) at the same time\(what), \(kept)",
+            summary: String(localized: "and \(partner) changed \(name) at the same time\(what), \(kept)"),
             before: keep(clash.dropped), after: keep(merged.payload), personal: true, clash: true,
             fields: clash.fields)
         // A private record is only ever edited on this person's own devices.
         if clash.record.hasPrefix("private-") {
             var own = entry
-            own.summary = "changed \(name) on two devices at the same time\(what), the newer change was kept"
-            return (own, "You changed \(name) on two devices at the same time\(what). The newer change was kept; the other is in History.")
+            own.summary = String(localized: "changed \(name) on two devices at the same time\(what), the newer change was kept")
+            return (own, String(localized: "You changed \(name) on two devices at the same time\(what). The newer change was kept; the other is in History."))
         }
-        let other = clash.keptMine ? "\(partner)’s" : "Yours"
-        let notice = "You and \(partner) both changed \(name)\(what). "
-            + (clash.keptMine ? "Your version was kept; \(other) is in History." : "\(partner)’s version was kept. \(other) is in History.")
+        let notice = clash.keptMine
+            ? String(localized: "You and \(partner) both changed \(name)\(what). Your version was kept; \(partner)’s is in History.")
+            : String(localized: "You and \(partner) both changed \(name)\(what). \(partner)’s version was kept. Yours is in History.")
         return (entry, notice)
     }
 
     /// How a record is named in a sentence, for example `the task “Tires”`.
     static func name(of piece: BoardCodec.Piece) -> String? {
         switch piece {
-        case .task(let t): "the task \(quoted(t.title))"
+        case .task(let t): String(localized: "the task \(quoted(t.title))")
         case .item(_, let i, _, _): name(i)
-        case .list(let l): "the note \(quoted(l.title))"
-        case .routine(let r): "the routine \(quoted(r.title))"
-        case .memory(let m): "the memory \(quoted(m.text))"
-        case .household: "the household settings"
-        case .date(let d): "the date \(quoted(d.title))"
+        case .list(let l): String(localized: "the note \(quoted(l.title))")
+        case .routine(let r): String(localized: "the routine \(quoted(r.title))")
+        case .memory(let m): String(localized: "the memory \(quoted(m.text))")
+        case .household: String(localized: "the household settings")
+        case .date(let d): String(localized: "the date \(quoted(d.title))")
         case .message, .history, .eventComment: nil
         }
     }
@@ -147,10 +147,22 @@ enum History {
             .map { String($0.prefix { $0 != "[" }) } ?? "record"
         switch key {
         case "record": return "it"
-        case "due": return "due date"
-        case "checked": return "tick"
-        case "lastDone": return "last done"
-        case "text": return "text"
+        case "due": return String(localized: "due date")
+        case "checked": return String(localized: "tick")
+        case "lastDone": return String(localized: "last done")
+        case "text": return String(localized: "text")
+        case "title": return String(localized: "title")
+        case "owner": return String(localized: "owner")
+        case "notes": return String(localized: "notes")
+        case "steps": return String(localized: "steps")
+        case "section": return String(localized: "section")
+        case "detail": return String(localized: "detail")
+        case "comments": return String(localized: "comments")
+        case "links": return String(localized: "links")
+        case "completed", "completedBy", "doneBy": return String(localized: "completed")
+        case "repeatDays", "repeatMonths", "monthDay": return String(localized: "repeat")
+        case "paused", "pausedAt", "pausedTogether", "started": return String(localized: "paused")
+        case "room": return String(localized: "room")
         default: return key.lowercased()
         }
     }
@@ -173,17 +185,17 @@ enum History {
 
     private static func quoted(_ text: String) -> String {
         let short = text.count > 60 ? String(text.prefix(57)) + "…" : text
-        return "“\(short)”"
+        return String(localized: "“\(short)”")
     }
 
-    private static func name(_ item: ListItem) -> String { item.table != nil ? "a table" : quoted(item.title) }
+    private static func name(_ item: ListItem) -> String { item.table != nil ? String(localized: "a table") : quoted(item.title) }
 
     private static func listTitle(_ id: UUID, board: Board, previous: [String: SyncRow]) -> String {
         if let list = board.lists.first(where: { $0.id == id }) { return quoted(list.title) }
         for key in ["home-list-\(id)", "private-list-\(id)"] {
             if case .list(let list)? = decode(previous[key]?.payload) { return quoted(list.title) }
         }
-        return "a note"
+        return String(localized: "a note")
     }
 
     static func describe(
@@ -192,57 +204,62 @@ enum History {
     ) -> String {
         switch (before, after) {
         case (.task(let b)?, .task(let a)?):
-            if b.completed == nil, a.completed != nil { return "completed \(quoted(a.title))" }
-            if b.completed != nil, a.completed == nil { return "reopened \(quoted(a.title))" }
-            if b.title != a.title { return "renamed the task \(quoted(b.title)) to \(quoted(a.title))" }
-            if b.owner != a.owner { return "gave \(quoted(a.title)) to \(a.owner)" }
-            if b.due != a.due { return "changed the due date of \(quoted(a.title))" }
-            if b.thankedBy == nil, a.thankedBy != nil { return "said thanks for \(quoted(a.title))" }
-            if b.steps != a.steps { return "updated the steps of \(quoted(a.title))" }
-            if (a.comments ?? []).count > (b.comments ?? []).count { return "commented on \(quoted(a.title))" }
-            if b.comments != a.comments { return "edited the comments on \(quoted(a.title))" }
+            if b.completed == nil, a.completed != nil { return String(localized: "completed \(quoted(a.title))") }
+            if b.completed != nil, a.completed == nil { return String(localized: "reopened \(quoted(a.title))") }
+            if b.title != a.title { return String(localized: "renamed the task \(quoted(b.title)) to \(quoted(a.title))") }
+            if b.owner != a.owner { return String(localized: "gave \(quoted(a.title)) to \(a.owner)") }
+            if b.due != a.due { return String(localized: "changed the due date of \(quoted(a.title))") }
+            if b.thankedBy == nil, a.thankedBy != nil { return String(localized: "said thanks for \(quoted(a.title))") }
+            if a.completed != nil, b.completedBy != a.completedBy { return String(localized: "changed who did \(quoted(a.title))") }
+            if b.repeats != a.repeats { return String(localized: "changed how often \(quoted(a.title)) repeats") }
+            if b.steps != a.steps { return String(localized: "updated the steps of \(quoted(a.title))") }
+            if (a.comments ?? []).count > (b.comments ?? []).count { return String(localized: "commented on \(quoted(a.title))") }
+            if b.comments != a.comments { return String(localized: "edited the comments on \(quoted(a.title))") }
             if b.links != a.links {
                 let saved = (a.links ?? []).count > (b.links ?? []).count
-                return saved ? "saved a link to \(quoted(a.title))" : "changed the links of \(quoted(a.title))"
+                return saved ? String(localized: "saved a link to \(quoted(a.title))") : String(localized: "changed the links of \(quoted(a.title))")
             }
-            if b.notes != a.notes { return "edited the notes of \(quoted(a.title))" }
-            return "edited the task \(quoted(a.title))"
+            if b.notes != a.notes { return String(localized: "edited the notes of \(quoted(a.title))") }
+            return String(localized: "edited the task \(quoted(a.title))")
         case (.item(let list, let b, let bp, _)?, .item(_, let a, let ap, _)?):
             let name = listTitle(list, board: board, previous: previous)
-            if !b.checked, a.checked { return "ticked \(quoted(a.title)) in \(name)" }
-            if b.checked, !a.checked { return "unticked \(quoted(a.title)) in \(name)" }
-            if bp != ap, b == a { return "moved \(Self.name(a)) in \(name)" }
-            if a.isCheck, b.title != a.title { return "renamed \(quoted(b.title)) to \(quoted(a.title)) in \(name)" }
-            return "edited \(Self.name(a)) in \(name)"
+            if !b.checked, a.checked { return String(localized: "ticked \(quoted(a.title)) in \(name)") }
+            if b.checked, !a.checked { return String(localized: "unticked \(quoted(a.title)) in \(name)") }
+            if bp != ap, b == a { return String(localized: "moved \(Self.name(a)) in \(name)") }
+            if a.isCheck, b.title != a.title { return String(localized: "renamed \(quoted(b.title)) to \(quoted(a.title)) in \(name)") }
+            return String(localized: "edited \(Self.name(a)) in \(name)")
         case (.list(let b)?, .list(let a)?):
-            if b.title != a.title { return "renamed the note \(quoted(b.title)) to \(quoted(a.title))" }
-            if b.archived == nil, a.archived != nil { return "archived the note \(quoted(a.title))" }
-            if b.archived != nil, a.archived == nil { return "took the note \(quoted(a.title)) out of the archive" }
-            return "changed the note \(quoted(a.title))"
+            if b.title != a.title { return String(localized: "renamed the note \(quoted(b.title)) to \(quoted(a.title))") }
+            if b.archived == nil, a.archived != nil { return String(localized: "archived the note \(quoted(a.title))") }
+            if b.archived != nil, a.archived == nil { return String(localized: "took the note \(quoted(a.title)) out of the archive") }
+            return String(localized: "changed the note \(quoted(a.title))")
         case (.routine(let b)?, .routine(let a)?):
-            if b.lastDone != a.lastDone, a.lastDone != nil { return "did \(quoted(a.title))" }
-            return "edited the routine \(quoted(a.title))"
+            if b.lastDone != a.lastDone, a.lastDone != nil { return String(localized: "did \(quoted(a.title))") }
+            if b.paused != a.paused {
+                return a.paused ? String(localized: "paused the routine \(quoted(a.title))") : String(localized: "resumed the routine \(quoted(a.title))")
+            }
+            return String(localized: "edited the routine \(quoted(a.title))")
         case (.memory(let b)?, .memory(let a)?):
-            return b.text == a.text ? "changed who sees a memory" : "edited the memory \(quoted(a.text))"
+            return b.text == a.text ? String(localized: "changed who sees a memory") : String(localized: "edited the memory \(quoted(a.text))")
         case (.date?, .date(let a)?):
-            return "edited the date \(quoted(a.title))"
+            return String(localized: "edited the date \(quoted(a.title))")
         case (.household?, .household?):
-            return "changed the household settings"
+            return String(localized: "changed the household settings")
         default:
             break
         }
         let added = kind == .added
         switch after ?? before {
-        case .task(let t)?: return added ? "added the task \(quoted(t.title))" : "deleted the task \(quoted(t.title))"
+        case .task(let t)?: return added ? String(localized: "added the task \(quoted(t.title))") : String(localized: "deleted the task \(quoted(t.title))")
         case .item(let list, let i, _, _)?:
             let name = listTitle(list, board: board, previous: previous)
-            return added ? "added \(Self.name(i)) to \(name)" : "removed \(Self.name(i)) from \(name)"
-        case .list(let l)?: return added ? "created the note \(quoted(l.title))" : "deleted the note \(quoted(l.title))"
+            return added ? String(localized: "added \(Self.name(i)) to \(name)") : String(localized: "removed \(Self.name(i)) from \(name)")
+        case .list(let l)?: return added ? String(localized: "created the note \(quoted(l.title))") : String(localized: "deleted the note \(quoted(l.title))")
         case .routine(let r)?:
-            return added ? "added the routine \(quoted(r.title))" : "deleted the routine \(quoted(r.title))"
-        case .memory(let m)?: return added ? "saved the memory \(quoted(m.text))" : "forgot \(quoted(m.text))"
-        case .date(let d)?: return added ? "added the date \(quoted(d.title))" : "deleted the date \(quoted(d.title))"
-        default: return "changed the household"
+            return added ? String(localized: "added the routine \(quoted(r.title))") : String(localized: "deleted the routine \(quoted(r.title))")
+        case .memory(let m)?: return added ? String(localized: "saved the memory \(quoted(m.text))") : String(localized: "forgot \(quoted(m.text))")
+        case .date(let d)?: return added ? String(localized: "added the date \(quoted(d.title))") : String(localized: "deleted the date \(quoted(d.title))")
+        default: return String(localized: "changed the household")
         }
     }
 

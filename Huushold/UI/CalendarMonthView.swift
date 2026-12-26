@@ -62,7 +62,7 @@ struct CalendarMonthView: View {
 
     private var header: some View {
         HStack(alignment: .firstTextBaseline) {
-            Text(month, format: .dateTime.month(.wide).year())
+            Text(month.formatted(.dateTime.month(.wide).year()).sentenceCased)
                 .font(.page).tracking(-0.9).lineLimit(1).minimumScaleFactor(0.7)
                 .accessibilityAddTraits(.isHeader)
             Spacer()
@@ -119,7 +119,7 @@ struct CalendarMonthView: View {
 
     /// A day's heading with its events. In the week, a day without events is one quiet line.
     private func agenda(for date: Date, _ events: [DayEvent]) -> some View {
-        let name = date.formatted(.dateTime.weekday(.wide).day().month(.wide))
+        let name = date.formatted(.dateTime.weekday(.wide).day().month(.wide)).sentenceCased
         let quiet = mode == .week && events.isEmpty
         return VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 10) {
@@ -222,8 +222,8 @@ private struct DayCell: View {
     }
 
     private var label: String {
-        let name = date.formatted(.dateTime.weekday(.wide).day().month(.wide))
-        let count = events.isEmpty ? "no events" : events.count == 1 ? "1 event" : "\(events.count) events"
+        let name = date.formatted(.dateTime.weekday(.wide).day().month(.wide)).sentenceCased
+        let count = events.isEmpty ? String(localized: "no events") : events.count == 1 ? String(localized: "1 event") : String(localized: "\(events.count) events")
         return "\(name), \(count)"
     }
 }

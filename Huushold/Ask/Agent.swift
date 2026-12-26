@@ -219,8 +219,11 @@ final class AgentRun {
             out += past
         }
 
+        // The notes and the chat each have their own room, so a big household never pushes out what was just said.
+        out = [String(out.joined(separator: "\n").prefix(60_000))]
         let chat = board.messages(in: ChatThread(personal: personal, list: attachedList, task: attachedTask, topic: topic)).suffix(8)
         if !chat.isEmpty {
+            var said: [(line: ChatLine, words: String, cards: [String])] = []
             out.append("\nEarlier in this chat:")
             for line in chat {
                 unwanted += line.hidden ?? []
@@ -232,14 +235,28 @@ final class AgentRun {
                     if !gone.contains(link.id) { cards.append("  " + describe(link)) }
                     return false
                 }.joined(separator: "\n")
-                out.append("\(line.author): \(words.withoutReplyLinks.prefix(400))")
-                out += cards
+                said.append((line, words.withoutReplyLinks, cards))
+            }
+            for (entry, room) in zip(said, Self.room(for: said.map(\.words.count))) {
+                out.append("\(entry.line.author): \(entry.words.prefix(room))" + (entry.words.count > room ? "… (shortened)" : ""))
+                out += entry.cards
             }
             if !unwanted.isEmpty {
                 out.append("Pages turned down, don't suggest again: " + unwanted.map { "\($0.title) (\($0.site))" }.joined(separator: "; "))
             }
         }
-        return String(out.joined(separator: "\n").prefix(60_000))
+        return out.joined(separator: "\n")
+    }
+
+    /// How much of each earlier message is sent. The latest four are whole, so "add the rest" works on a long list, and older ones are shortened.
+    static func room(for lengths: [Int], total: Int = 60_000) -> [Int] {
+        var left = total
+        return lengths.enumerated().reversed().map { index, length in
+            guard lengths.count - index <= 4 else { return 400 }
+            let room = max(400, min(length, left))
+            left -= min(length, room)
+            return room
+        }.reversed()
     }
 
     /// The archived notes in brief: those the question is about first, then the latest. When the room runs out, only names.
@@ -277,8 +294,12 @@ final class AgentRun {
         let ref = ref(task: task.id)!
         var line = "\(ref) “\(task.title)” owner \(task.owner)"
         if let due = task.due { line += " · due \(Self.stamp(due))" }
-        if let done = task.completed { line += " · done \(Self.stamp(done))" }
-        if task.repeatDays > 0 { line += " · repeats every \(task.repeatDays) days" }
+        if let done = task.completed { line += " · done \(Self.stamp(done))" + (task.completedBy.map { " by \($0)" } ?? "") }
+        switch task.repeats {
+        case .never: break
+        case .days(let days): line += " · repeats every \(days) days"
+        case .months(let months): line += " · repeats every \(months) months"
+        }
         if task.personal { line += " · private" }
         if !task.notes.isEmpty { line += " · notes: \(task.notes.prefix(300))" }
         for (key, step) in register(steps: task) {
@@ -504,6 +525,9 @@ final class AgentRun {
             "description": "Local date YYYY-MM-DD, or YYYY-MM-DD HH:MM. The owner’s iPhone alerts them at that time (09:00 without one), so a reminder is a task with a due time. Empty string removes the date.",
         ]
         let owner: [String: Any] = ["type": "string", "description": "One of the two household members, by name."]
+        let months: [String: Any] = [
+            "type": "integer", "description": "Instead of repeat_days, for the same day of the month, such as a bill. 12 is yearly.",
+        ]
         let table: [String: Any] = [
             "type": "array", "items": texts,
             "description": "Makes this a table: its rows, each an array of cell texts, all the same length. The title is then ignored.",
@@ -522,15 +546,20 @@ final class AgentRun {
                 "create_task", "Create a task. Owner defaults to the person you act for.",
                 [
                     "title": text, "owner": owner, "due": date, "notes": text, "steps": texts,
-                    "repeat_days": ["type": "integer", "description": "0 for no repeat."],
+                    "repeat_days": ["type": "integer", "description": "0 for no repeat."], "repeat_months": months,
                 ], ["title"]),
             tool(
                 "update_task", "Change fields of a task. Only the fields given change.",
                 [
                     "task": text, "title": text, "owner": owner, "due": date, "notes": text,
-                    "repeat_days": ["type": "integer"],
+                    "repeat_days": ["type": "integer", "description": "0 for no repeat."], "repeat_months": months,
                 ], ["task"]),
-            tool("complete_task", "Mark a task done, or reopen it with done false.", ["task": text, "done": flag], ["task", "done"]),
+            tool(
+                "complete_task", "Mark a task done, or reopen it with done false.",
+                [
+                    "task": text, "done": flag,
+                    "by": ["type": "string", "description": "Who did it, by name, when it wasn’t the person you act for."],
+                ], ["task", "done"]),
             tool("delete_task", "Delete a task.", ["task": text], ["task"]),
             tool(
                 "edit_steps", "Add, tick, untick or remove steps of a task. Step refs look like t3.2.",
@@ -576,7 +605,7 @@ final class AgentRun {
                 ["to": ["type": "string", "description": "A task or note ref."], "pages": texts], ["to", "pages"]),
             tool("remove_links", "Remove saved pages from a task.", ["task": text, "pages": texts], ["task", "pages"]),
             tool(
-                "create_routine", "Create a recurring cleaning routine.",
+                "create_routine", "Create a recurring cleaning routine. It’s first due one interval from today.",
                 [
                     "title": text, "room": text, "owner": owner,
                     "interval_days": ["type": "integer", "description": "1 to 365."],
@@ -636,7 +665,7 @@ final class AgentRun {
             return "Error: the arguments weren’t valid JSON."
         }
         // History shows these changes as made by the AI for this person.
-        store.actor = "Huushold AI for \(me)"
+        store.actor = String(localized: "Huushold AI for \(me)")
         subject = nil
         defer { store.actor = nil }
         do {
@@ -684,7 +713,7 @@ final class AgentRun {
             ] {
                 var parts = URLComponents(string: address)
                 parts?.queryItems = [URLQueryItem(name: key, value: String(words.prefix(80)))]
-                if let link = WebLink(parts?.string ?? "", title: "\(name): \(words)", detail: "Second-hand, current listings") {
+                if let link = WebLink(parts?.string ?? "", title: "\(name): \(words)", detail: String(localized: "Second-hand, current listings")) {
                     out.append(describe(link))
                 }
             }
@@ -802,6 +831,14 @@ final class AgentRun {
         return draft
     }
 
+    /// Nil when neither was given. Months win, as 0 days often comes along with them.
+    private static func rhythm(_ args: Args) -> TaskRhythm? {
+        let (days, months) = (args.int("repeat_days"), args.int("repeat_months"))
+        if let months, months > 0 { return .months(min(months, 120)) }
+        if let days, days > 0 { return .days(min(days, 3650)) }
+        return days == nil && months == nil ? nil : .never
+    }
+
     private func say(_ line: String) {
         lines.append(line)
         links.append(subject)
@@ -814,12 +851,14 @@ final class AgentRun {
             var task = NestTask(title: title, owner: try person(args.text("owner")) ?? me, personal: personal)
             if let due = try date(args.text("due")) { task.due = due }
             task.notes = args.text("notes") ?? ""
-            task.repeatDays = max(0, args.int("repeat_days") ?? 0)
+            task.repeats = Self.rhythm(args) ?? .never
             task.steps = args.texts("steps").filter { !$0.isEmpty }.map { WorkStep(title: $0, owner: task.owner) }
             touch(task: task.id)
             board.tasks.insert(task, at: 0)
             let ref = ref(task: task.id)!
-            say("Added task “\(title)”" + (task.owner == me ? "" : " for \(task.owner)") + (task.due.map { ", due \(Self.day($0))" } ?? ""))
+            say(
+                (task.owner == me ? String(localized: "Added task “\(title)”") : String(localized: "Added task “\(title)” for \(task.owner)"))
+                    + (task.due.map { String(localized: ", due \(Self.day($0))") } ?? ""))
             return "Created \(ref)." + stepList(task)
 
         case "update_task":
@@ -827,46 +866,52 @@ final class AgentRun {
             var changed: [String] = []
             if let title = args.text("title"), !title.isEmpty, title != task.title {
                 task.title = title
-                changed.append("renamed")
+                changed.append(String(localized: "renamed"))
             }
             if let owner = try person(args.text("owner")), owner != task.owner {
                 task.owner = owner
-                changed.append("gave it to \(owner)")
+                changed.append(String(localized: "gave it to \(owner)"))
             }
             if let due = try date(args.text("due")), due != task.due {
                 task.due = due
-                changed.append(due.map { "due \(Self.day($0))" } ?? "removed the date")
+                changed.append(due.map { String(localized: "due \(Self.day($0))") } ?? String(localized: "removed the date"))
             }
             if let notes = args.text("notes"), notes != task.notes {
                 task.notes = notes
-                changed.append("notes")
+                changed.append(String(localized: "notes"))
             }
-            if let days = args.int("repeat_days"), max(0, days) != task.repeatDays {
-                task.repeatDays = max(0, days)
-                changed.append(days > 0 ? "repeats every \(days) days" : "no repeat")
+            if let rhythm = Self.rhythm(args), rhythm != task.repeats {
+                task.repeats = rhythm
+                switch rhythm {
+                case .never: changed.append(String(localized: "no repeat"))
+                case .days(let days): changed.append(String(localized: "repeats every \(days) days"))
+                case .months(1): changed.append(String(localized: "repeats every month"))
+                case .months(let months): changed.append(String(localized: "repeats every \(months) months"))
+                }
             }
             guard !changed.isEmpty else { return "Nothing to change." }
             touch(task: task.id)
             board.tasks[id: task.id] = task
-            say("Changed “\(task.title)”: \(changed.joined(separator: ", "))")
+            say(String(localized: "Changed “\(task.title)”: \(changed.joined(separator: ", "))"))
             return "Updated."
 
         case "complete_task":
             let task = try findTask(args)
             let done = args.flag("done") ?? true
             guard (task.completed != nil) != done else { return done ? "Already done." : "Already open." }
+            let doer = try person(args.text("by")) ?? me
             touch(task: task.id)
             // The next round of a repeating task comes or goes with it, and Undo takes that back too.
-            if task.repeatDays > 0 { touch(task: task.nextID) }
+            if task.repeats != .never { touch(task: task.nextID) }
             if done {
-                store.complete(task, quietly: true)
-                say("Completed “\(task.title)”")
-                if task.repeatDays > 0, let next = board.tasks[id: task.nextID], let due = next.due {
+                store.complete(task, by: doer, quietly: true)
+                say(doer == me ? String(localized: "Completed “\(task.title)”") : String(localized: "Completed “\(task.title)”, done by \(doer)"))
+                if task.repeats != .never, let next = board.tasks[id: task.nextID], let due = next.due {
                     return "Done. It repeats, so the next one is \(ref(task: next.id) ?? "") due \(Self.day(due))."
                 }
             } else {
                 store.reopen(task.id)
-                say("Reopened “\(task.title)”")
+                say(String(localized: "Reopened “\(task.title)”"))
             }
             return "Done."
 
@@ -874,7 +919,7 @@ final class AgentRun {
             let task = try findTask(args)
             touch(task: task.id)
             board.tasks[id: task.id] = nil
-            say("Deleted task “\(task.title)”")
+            say(String(localized: "Deleted task “\(task.title)”"))
             return "Deleted."
 
         case "edit_steps":
@@ -887,20 +932,20 @@ final class AgentRun {
                 return index
             }
             var notes: [String] = []
-            for key in args.texts("tick") { task.steps[try step(key)].done = true }
-            for key in args.texts("untick") { task.steps[try step(key)].done = false }
+            for key in args.texts("tick") { task.steps[try step(key)].tick(true, by: me) }
+            for key in args.texts("untick") { task.steps[try step(key)].tick(false, by: me) }
             let removing = try args.texts("remove").map { try step($0) }
             for index in removing.sorted(by: >) { task.steps.remove(at: index) }
             let added = args.texts("add").filter { !$0.isEmpty }
             task.steps += added.map { WorkStep(title: $0, owner: owner) }
-            if !added.isEmpty { notes.append("added \(added.count) step\(added.count == 1 ? "" : "s")") }
-            if !args.texts("tick").isEmpty { notes.append("ticked \(args.texts("tick").count)") }
-            if !args.texts("untick").isEmpty { notes.append("unticked \(args.texts("untick").count)") }
-            if !removing.isEmpty { notes.append("removed \(removing.count)") }
+            if !added.isEmpty { notes.append(added.count == 1 ? String(localized: "added 1 step") : String(localized: "added \(added.count) steps")) }
+            if !args.texts("tick").isEmpty { notes.append(String(localized: "ticked \(args.texts("tick").count)")) }
+            if !args.texts("untick").isEmpty { notes.append(String(localized: "unticked \(args.texts("untick").count)")) }
+            if !removing.isEmpty { notes.append(String(localized: "removed \(removing.count)")) }
             guard !notes.isEmpty else { return "Nothing to change." }
             touch(task: task.id)
             board.tasks[id: task.id] = task
-            say("Steps of “\(task.title)”: \(notes.joined(separator: ", "))")
+            say(String(localized: "Steps of “\(task.title)”: \(notes.joined(separator: ", "))"))
             return "Updated." + stepList(task)
 
         case "create_list":
@@ -916,7 +961,10 @@ final class AgentRun {
             board.lists.insert(list, at: 0)
             let ref = ref(list: list.id)!
             let count = list.checks.count
-            say("Created note “\(title)”" + (count == 0 ? "" : " with \(count) item\(count == 1 ? "" : "s")"))
+            say(
+                count == 0 ? String(localized: "Created note “\(title)”")
+                    : count == 1 ? String(localized: "Created note “\(title)” with 1 item")
+                    : String(localized: "Created note “\(title)” with \(count) items"))
             return "Created \(ref)."
 
         case "update_list":
@@ -928,16 +976,16 @@ final class AgentRun {
             guard list != board.lists[id: list.id] else { return "Nothing to change." }
             touch(list: list.id)
             board.lists[id: list.id] = list
-            if old.title != list.title { say("Renamed “\(old.title)” to “\(list.title)”") }
-            if old.pinned != list.pinned { say("\(list.pinned ? "Pinned" : "Unpinned") “\(list.title)”") }
-            if old.archived != list.archived { say(list.archived == nil ? "Moved “\(list.title)” back to Notes" : "Archived “\(list.title)”") }
+            if old.title != list.title { say(String(localized: "Renamed “\(old.title)” to “\(list.title)”")) }
+            if old.pinned != list.pinned { say(list.pinned ? String(localized: "Pinned “\(list.title)”") : String(localized: "Unpinned “\(list.title)”")) }
+            if old.archived != list.archived { say(list.archived == nil ? String(localized: "Moved “\(list.title)” back to Notes") : String(localized: "Archived “\(list.title)”")) }
             return "Updated."
 
         case "delete_list":
             let list = try findList(try args.required("list"))
             touch(list: list.id)
             board.lists[id: list.id] = nil
-            say("Deleted note “\(list.title)”")
+            say(String(localized: "Deleted note “\(list.title)”"))
             return "Deleted."
 
         case "add_items":
@@ -952,7 +1000,7 @@ final class AgentRun {
             list.items += entries
             board.lists[id: list.id] = list
             let refs = entries.map { ref(item: $0.id, in: list.id) }
-            say("Added \(Self.names(entries.map(Self.name))) to “\(list.title)”")
+            say(String(localized: "Added \(Self.names(entries.map(Self.name))) to “\(list.title)”"))
             return "Added \(refs.joined(separator: ", "))."
 
         case "update_items":
@@ -973,9 +1021,12 @@ final class AgentRun {
                 list.items[id: item.id] = item
                 board.lists[id: list.id] = list
                 if item.checked != before.checked {
-                    summary.append("\(item.checked ? "checked" : "unchecked") \(item.title) in “\(list.title)”")
+                    summary.append(
+                        item.checked
+                            ? String(localized: "checked \(item.title) in “\(list.title)”")
+                            : String(localized: "unchecked \(item.title) in “\(list.title)”"))
                 } else {
-                    summary.append("edited \(Self.name(item)) in “\(list.title)”")
+                    summary.append(String(localized: "edited \(Self.name(item)) in “\(list.title)”"))
                 }
             }
             guard !summary.isEmpty else { return "Nothing to change." }
@@ -995,7 +1046,7 @@ final class AgentRun {
             }
             guard !removed.isEmpty else { return "Nothing to remove." }
             for (title, names) in removed.sorted(by: { $0.key < $1.key }) {
-                say("Removed \(Self.names(names)) from “\(title)”")
+                say(String(localized: "Removed \(Self.names(names)) from “\(title)”"))
             }
             return "Removed."
 
@@ -1005,9 +1056,10 @@ final class AgentRun {
             routine.interval = Self.clamp(args.int("interval_days"), 1...365) ?? 7
             routine.minutes = Self.clamp(args.int("minutes"), 5...240) ?? 10
             routine.alternating = args.flag("alternating") ?? false
+            routine.started = .now
             touch(routine: routine.id)
             board.routines.append(routine)
-            say("Added routine “\(title)” every \(routine.interval) day\(routine.interval == 1 ? "" : "s")")
+            say(routine.interval == 1 ? String(localized: "Added routine “\(title)” every day") : String(localized: "Added routine “\(title)” every \(routine.interval) days"))
             return "Created \(ref(routine: routine.id))."
 
         case "update_routine":
@@ -1019,19 +1071,19 @@ final class AgentRun {
             if let days = Self.clamp(args.int("interval_days"), 1...365) { routine.interval = days }
             if let minutes = Self.clamp(args.int("minutes"), 5...240) { routine.minutes = minutes }
             if let alternating = args.flag("alternating") { routine.alternating = alternating }
-            if let paused = args.flag("paused") { routine.paused = paused }
+            if let paused = args.flag("paused") { routine.pause(paused) }
             guard routine != before else { return "Nothing to change." }
             var changed: [String] = []
-            if routine.title != before.title { changed.append("renamed") }
-            if routine.room != before.room { changed.append("room \(routine.room)") }
-            if routine.owner != before.owner { changed.append("\(routine.owner)’s turn next") }
-            if routine.interval != before.interval { changed.append("every \(routine.interval) days") }
-            if routine.minutes != before.minutes { changed.append("\(routine.minutes) min") }
-            if routine.alternating != before.alternating { changed.append(routine.alternating ? "alternates" : "no alternating") }
-            if routine.paused != before.paused { changed.append(routine.paused ? "paused" : "resumed") }
+            if routine.title != before.title { changed.append(String(localized: "renamed")) }
+            if routine.room != before.room { changed.append(String(localized: "room \(routine.room)")) }
+            if routine.owner != before.owner { changed.append(String(localized: "\(routine.owner)’s turn next")) }
+            if routine.interval != before.interval { changed.append(String(localized: "every \(routine.interval) days")) }
+            if routine.minutes != before.minutes { changed.append(String(localized: "\(routine.minutes) min")) }
+            if routine.alternating != before.alternating { changed.append(routine.alternating ? String(localized: "alternates") : String(localized: "no alternating")) }
+            if routine.paused != before.paused { changed.append(routine.paused ? String(localized: "paused") : String(localized: "resumed")) }
             touch(routine: routine.id)
             board.routines[id: routine.id] = routine
-            say("Changed routine “\(routine.title)”: \(changed.joined(separator: ", "))")
+            say(String(localized: "Changed routine “\(routine.title)”: \(changed.joined(separator: ", "))"))
             return "Updated."
 
         case "finish_routine":
@@ -1039,14 +1091,14 @@ final class AgentRun {
             touch(routine: routine.id)
             store.finishRoutine(routine)
             let next = board.routines[id: routine.id]?.owner ?? routine.owner
-            say("Marked “\(routine.title)” done" + (routine.alternating ? ", \(next)’s turn next" : ""))
+            say(routine.alternating ? String(localized: "Marked “\(routine.title)” done, \(next)’s turn next") : String(localized: "Marked “\(routine.title)” done"))
             return "Done."
 
         case "delete_routine":
             let routine = try findRoutine(args)
             touch(routine: routine.id)
             board.routines[id: routine.id] = nil
-            say("Deleted routine “\(routine.title)”")
+            say(String(localized: "Deleted routine “\(routine.title)”"))
             return "Deleted."
 
         case "remember":
@@ -1056,7 +1108,7 @@ final class AgentRun {
             memory.added = .now
             touch(memory: memory.id)
             board.memories.append(memory)
-            say("Remembered: \(text)")
+            say(String(localized: "Remembered: \(text)"))
             return "Saved as \(ref(memory: memory.id))."
 
         case "update_memory":
@@ -1070,7 +1122,7 @@ final class AgentRun {
             guard memory != before else { return "Nothing to change." }
             touch(memory: id)
             board.memories[id: id] = memory
-            say(memory.text != before.text ? "Updated memory: \(memory.text)" : "Filed “\(memory.text)” under \(memory.topic ?? "")")
+            say(memory.text != before.text ? String(localized: "Updated memory: \(memory.text)") : String(localized: "Filed “\(memory.text)” under \(memory.topic ?? "")"))
             return "Updated."
 
         case "forget":
@@ -1080,7 +1132,7 @@ final class AgentRun {
             }
             touch(memory: id)
             board.memories[id: id] = nil
-            say("Forgot: \(memory.text)")
+            say(String(localized: "Forgot: \(memory.text)"))
             return "Removed."
 
         case "save_date":
@@ -1102,7 +1154,7 @@ final class AgentRun {
             guard item != known else { return "Nothing to change." }
             touch(date: item.id)
             if known == nil { board.dates.append(item) } else { board.dates[id: item.id] = item }
-            say(known == nil ? "Saved the date “\(item.title)”" : "Changed the date “\(item.title)”")
+            say(known == nil ? String(localized: "Saved the date “\(item.title)”") : String(localized: "Changed the date “\(item.title)”"))
             return "Saved as \(ref(date: item.id))."
 
         case "delete_date":
@@ -1110,7 +1162,7 @@ final class AgentRun {
             guard let id = dates[key], let item = board.dates[id: id] else { throw AgentError(text: "No date \(key).") }
             touch(date: id)
             board.dates[id: id] = nil
-            say("Deleted the date “\(item.title)”")
+            say(String(localized: "Deleted the date “\(item.title)”"))
             return "Removed."
 
         case "save_links":
@@ -1132,7 +1184,7 @@ final class AgentRun {
                 for link in found { board.save(link, list: list.id) }
                 title = list.title
             }
-            say("Saved \(found.count > 2 ? "\(found.count) links" : Self.names(found.map(\.title))) to “\(title)”")
+            say(String(localized: "Saved \(Self.links(found)) to “\(title)”"))
             return "Saved."
 
         case "remove_links":
@@ -1141,14 +1193,14 @@ final class AgentRun {
             guard !gone.isEmpty else { throw AgentError(text: "None of those are saved on \(task.title).") }
             touch(task: task.id)
             for link in gone { board.removeLink(link.id, task: task.id) }
-            say("Removed \(gone.count > 2 ? "\(gone.count) links" : Self.names(gone.map(\.title))) from “\(task.title)”")
+            say(String(localized: "Removed \(Self.links(gone)) from “\(task.title)”"))
             return "Removed."
 
         case "create_event":
             let draft = try event(args)
             let saved = try addEvent(draft)
             events.append(saved.id)
-            say("Added “\(draft.title)” to the calendar \(saved.calendar): \(draft.summary)")
+            say(String(localized: "Added “\(draft.title)” to the calendar \(saved.calendar): \(draft.summary)"))
             let added = DayEvent(
                 id: saved.id, title: draft.title, start: draft.start, end: draft.end, allDay: draft.allDay,
                 location: draft.location, calendar: saved.calendar)
@@ -1179,17 +1231,21 @@ final class AgentRun {
 
     /// Short enough for one line in the chat.
     private static func name(_ item: ListItem) -> String {
-        if item.table != nil { return "a table" }
-        return item.style == .text ? "text" : item.title
+        if item.table != nil { return String(localized: "a table") }
+        return item.style == .text ? String(localized: "text") : item.title
     }
 
     private static func names(_ titles: [String]) -> String {
-        if titles.count > 4 { return "\(titles.count) items" }
+        if titles.count > 4 { return String(localized: "\(titles.count) items") }
         return titles.formatted(.list(type: .and))
     }
 
+    private static func links(_ links: [WebLink]) -> String {
+        links.count > 2 ? String(localized: "\(links.count) links") : names(links.map(\.title))
+    }
+
     private static func compact(_ parts: [String]) -> String {
-        parts.count > 4 ? "\(parts.count) note items changed" : parts.formatted(.list(type: .and))
+        parts.count > 4 ? String(localized: "\(parts.count) note items changed") : parts.formatted(.list(type: .and))
     }
 }
 

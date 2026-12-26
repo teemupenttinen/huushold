@@ -34,8 +34,8 @@ struct BoardEntry: TimelineEntry {
 struct TodoWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "todo", provider: TodoProvider()) { TodoView(entry: $0) }
-            .configurationDisplayName("Tasks")
-            .description("Your household’s tasks and routines. Tick them off right here.")
+            .configurationDisplayName(String(localized: "Tasks", bundle: AppLanguage.texts))
+            .description(String(localized: "Your household’s tasks and routines. Tick them off right here.", bundle: AppLanguage.texts))
             .supportedFamilies([
                 .systemSmall, .systemMedium, .systemLarge, .accessoryRectangular, .accessoryCircular, .accessoryInline,
             ])
@@ -58,8 +58,8 @@ struct TodoProvider: TimelineProvider {
 struct NoteWidget: Widget {
     var body: some WidgetConfiguration {
         AppIntentConfiguration(kind: "note", intent: NoteWidgetIntent.self, provider: NoteProvider()) { NoteView(entry: $0) }
-            .configurationDisplayName("Note")
-            .description("Groceries, or another household note with things to tick off.")
+            .configurationDisplayName(String(localized: "Note", bundle: AppLanguage.texts))
+            .description(String(localized: "Groceries, or another household note with things to tick off.", bundle: AppLanguage.texts))
             .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .accessoryRectangular])
     }
 }
@@ -85,7 +85,7 @@ struct NoteChoiceQuery: EntityQuery {
     func entities(for identifiers: [UUID]) async throws -> [NoteChoice] {
         let known = all
         // A deleted note stays chosen, so the widget can say so rather than show another one.
-        return identifiers.map { id in known.first { $0.id == id } ?? NoteChoice(id: id, title: "Deleted note") }
+        return identifiers.map { id in known.first { $0.id == id } ?? NoteChoice(id: id, title: String(localized: "Deleted note", bundle: AppLanguage.texts)) }
     }
     func suggestedEntities() async throws -> [NoteChoice] { all }
 }

@@ -53,8 +53,8 @@ struct BriefingView: View {
                 Text("Updating…").font(.nest(14)).foregroundStyle(Color.muted)
             }
         }
-        if !briefing.should.isEmpty { section("Today", briefing.should) }
-        if !briefing.could.isEmpty { section("Soon", briefing.could) }
+        if !briefing.should.isEmpty { section("Today", id: "Today", briefing.should) }
+        if !briefing.could.isEmpty { section("Soon", id: "Soon", briefing.could) }
         if let note { Text(note).font(.nest(13)).foregroundStyle(Color.muted) }
         HStack {
             Text("\(briefing.via) · \(briefing.made.formatted(date: .omitted, time: .shortened))")
@@ -71,13 +71,13 @@ struct BriefingView: View {
         }
     }
 
-    private func section(_ title: String, _ items: [Briefing.Item]) -> some View {
+    private func section(_ title: LocalizedStringKey, id: String, _ items: [Briefing.Item]) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             NestHeading(title) { EmptyView() }
             ForEach(items) { item in row(item) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityElement(children: .contain).accessibilityIdentifier("briefing.\(title)")
+        .accessibilityElement(children: .contain).accessibilityIdentifier("briefing.\(id)")
     }
 
     /// The same row as on Home, so it reads the same way: what it is on the left, one fact under the title, who on the right.
@@ -167,7 +167,7 @@ struct BriefingView: View {
             } catch is CancellationError {
             } catch {
                 store.briefing = BriefingMaker.local(store)
-                note = "Showing what this iPhone found. \(error.localizedDescription)"
+                note = String(localized: "Showing what this iPhone found. \(error.localizedDescription)")
             }
         }
     }

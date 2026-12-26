@@ -244,7 +244,7 @@ private struct ReplyCard: View {
             Button { openLink?(link) } label: {
                 VStack(alignment: .leading, spacing: 0) {
                     if showsDay {
-                        Text(event.start, format: .dateTime.weekday(.wide).day().month(.wide))
+                        Text(event.start.formatted(.dateTime.weekday(.wide).day().month(.wide)).sentenceCased)
                             .font(.nest(13, .medium)).foregroundStyle(Color.muted).padding(.top, 4)
                     }
                     EventRow(event: event)
@@ -266,7 +266,7 @@ private struct ReplyCard: View {
                             }
                         }
                         open {
-                            RowText(title: task.title, detail: detail(task), owner: task.owner, done: done)
+                            RowText(title: task.title, detail: detail(task), owner: task.doer, done: done)
                         }
                     }
                 } else { gone }
@@ -280,7 +280,7 @@ private struct ReplyCard: View {
                 if let routine = store.board.routines[id: record.id] {
                     row(
                         "arrow.trianglehead.2.clockwise", routine.title,
-                        "\(routine.room) · \(routine.minutes) min\(routine.due ? " · due" : "")", routine.owner)
+                        "\(routine.room) · \(routine.minutes) min\(routine.due ? String(localized: " · due") : "")", routine.owner)
                 } else { gone }
             case .area: gone
             case .memory:
@@ -306,7 +306,7 @@ private struct ReplyCard: View {
             due = TaskRow.day(date)
             if date != Calendar.current.startOfDay(for: date) { due += " " + date.formatted(.dateTime.hour().minute()) }
         }
-        return [task.personal ? "Only you" : "", due].filter { !$0.isEmpty }.joined(separator: " · ")
+        return [task.personal ? String(localized: "Only you") : "", due].filter { !$0.isEmpty }.joined(separator: " · ")
     }
 
     private func row(_ icon: String, _ title: String, _ detail: String, _ owner: String?) -> some View {
@@ -371,7 +371,7 @@ private struct SaveLinkButton: View {
             || store.board.lists.contains { (chat.personal || !$0.personal) && $0.items.contains { $0.link?.id == link.id } }
     }
 
-    private func places(_ title: String, personal: Bool) -> some View {
+    private func places(_ title: LocalizedStringKey, personal: Bool) -> some View {
         Section(title) {
             Menu("Save to a task", systemImage: "checkmark.circle") {
                 ForEach(store.board.tasks.filter { $0.completed == nil && $0.personal == personal }) { task in

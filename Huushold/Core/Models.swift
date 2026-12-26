@@ -65,7 +65,7 @@ struct ListItem: Identifiable, Codable, Hashable {
 
     var isCheck: Bool { style == nil && table == nil && link == nil }
     /// How the entry is named where only a short text fits.
-    var label: String { table != nil ? "Table" : title }
+    var label: String { table != nil ? String(localized: "Table") : title }
 
     static func text(_ text: String, section: String = "") -> ListItem {
         ListItem(title: text, section: section, style: .text)
@@ -119,6 +119,12 @@ struct NestTask: Identifiable, Codable, Hashable {
     var links: [WebLink]? = nil
     /// The finished task this one repeats.
     var previous: UUID? = nil
+    /// Who did it, which isn't always the owner. Nil when open, and in tasks finished before this was kept.
+    var completedBy: String? = nil
+    /// Repeats by the calendar month instead of `repeatDays`, for bills and the like.
+    var repeatMonths: Int? = nil
+    /// The day of the month it really belongs on, when this month was too short for it.
+    var monthDay: Int? = nil
 
     /// Comments oldest first. Merging two devices' additions can leave them out of order.
     var thread: [TaskComment] { (comments ?? []).sorted { $0.created < $1.created } }
@@ -144,6 +150,13 @@ struct WorkStep: Identifiable, Codable, Hashable {
     var title: String
     var owner: String
     var done = false
+    /// Who ticked it. Nil in steps ticked before this was kept.
+    var doneBy: String? = nil
+
+    mutating func tick(_ on: Bool, by name: String) {
+        done = on
+        doneBy = on ? name : nil
+    }
 }
 
 struct Routine: Identifiable, Codable, Hashable {
@@ -156,15 +169,40 @@ struct Routine: Identifiable, Codable, Hashable {
     var alternating = false
     var lastDone: Date? = nil
     var paused = false
+    /// The day its rhythm counts from when it wasn't done then: the day it was added, or later by the days it was paused.
+    var started: Date? = nil
+    var pausedAt: Date? = nil
+    /// Paused with all the others, so it also resumes with them. One paused by itself stays paused.
+    var pausedTogether: Bool? = nil
+
     var due: Bool { !paused && elapsed >= interval }
-    var elapsed: Int {
-        guard let lastDone else { return interval }
-        let cal = Calendar.current
-        return max(
-            0, cal.dateComponents([.day], from: cal.startOfDay(for: lastDone), to: cal.startOfDay(for: Date())).day ?? 0
-        )
-    }
+    /// Days into its rhythm. Without a day to count from, it's due.
+    var elapsed: Int { countsFrom.map { Self.days(from: $0, to: .now) } ?? interval }
     var freshness: Double { max(0, 1 - Double(elapsed) / Double(max(1, interval))) }
+
+    private var countsFrom: Date? { [lastDone, started].compactMap { $0 }.max() }
+
+    private static func days(from: Date, to: Date) -> Int {
+        let calendar = Calendar.current
+        return max(0, calendar.dateComponents([.day], from: calendar.startOfDay(for: from), to: calendar.startOfDay(for: to)).day ?? 0)
+    }
+
+    /// Days on a pause don't count, so nothing is suddenly late afterwards.
+    mutating func pause(_ on: Bool, together: Bool = false, at now: Date = .now) {
+        guard on != paused else { return }
+        paused = on
+        if on {
+            // The day is enough, and it's the same on both phones if both pause at once.
+            pausedAt = Calendar.current.startOfDay(for: now)
+            pausedTogether = together ? true : nil
+        } else {
+            if let pausedAt, let from = countsFrom {
+                started = Calendar.current.date(byAdding: .day, value: Self.days(from: max(from, pausedAt), to: now), to: from)
+            }
+            pausedAt = nil
+            pausedTogether = nil
+        }
+    }
 }
 
 extension Array where Element == Routine {
@@ -269,10 +307,15 @@ struct Board: Codable, Equatable {
 
     static func fresh(_ first: String, _ second: String) -> Self {
         var board = Board(household: Household(first: first, second: second))
-        board.lists = [NestList(title: "Groceries", kind: .groceries, pinned: true)]
+        board.lists = [NestList(title: String(localized: "Groceries"), kind: .groceries, pinned: true)]
         return board
     }
 }
+/// Who can see something. In English it's the tab's name too, but other languages need their own word.
+enum Scope {
+    static var household: String { String(localized: "scope.household", defaultValue: "Household") }
+}
+
 extension String {
     var trimmed: String { trimmingCharacters(in: .whitespacesAndNewlines) }
 }

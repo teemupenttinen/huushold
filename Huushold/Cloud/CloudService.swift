@@ -29,7 +29,7 @@ final class CloudService: CKSyncEngineDelegate {
     private static let field = "body"
     private let identifier = Bundle.main.object(forInfoDictionaryKey: "HuusholdCloudContainer") as? String ?? ""
     @ObservationIgnored private(set) lazy var container = CKContainer(identifier: identifier)
-    private(set) var status = "On this iPhone"
+    private(set) var status = String(localized: "On this iPhone")
     /// Rows too large for iCloud. They stay on this iPhone; the rest keeps syncing.
     private(set) var tooLarge = Set<String>()
     var isConfigured: Bool { identifier.hasPrefix("iCloud.") && !identifier.contains("$(") }
@@ -194,7 +194,7 @@ final class CloudService: CKSyncEngineDelegate {
             queue(replica.cloudRows)
             return
         }
-        try await operation("Connecting to iCloud…") { selection in
+        try await operation(String(localized: "Connecting to iCloud…")) { selection in
             let own = container.privateCloudDatabase
             let privateZone = try await ensurePrivateZone(personalZone)
             guard privateZone.share == nil else { throw CloudIssue.unexpectedShare }
@@ -202,7 +202,7 @@ final class CloudService: CKSyncEngineDelegate {
             guard engines.isEmpty else { return }
             engines[.private] = makeEngine(own, scope: .private)
             if isParticipant { engines[.shared] = makeEngine(container.sharedCloudDatabase, scope: .shared) }
-            status = "Syncing with iCloud…"
+            status = String(localized: "Syncing with iCloud…")
         }
         // Rows changed before sync was on, or while it was off.
         queue(replica.cloudRows)
@@ -229,7 +229,7 @@ final class CloudService: CKSyncEngineDelegate {
             for engine in engines.values { try await engine.fetchChanges() }
             for engine in engines.values { try await engine.sendChanges() }
             if engines.isEmpty { return }
-            status = tooLarge.isEmpty ? "Synced with iCloud" : CloudIssue.tooLarge.localizedDescription
+            status = tooLarge.isEmpty ? String(localized: "Synced with iCloud") : CloudIssue.tooLarge.localizedDescription
         } catch {
             status = error.localizedDescription
             throw error
@@ -280,9 +280,9 @@ final class CloudService: CKSyncEngineDelegate {
         case .sentDatabaseChanges(let sent):
             if !sent.failedZoneSaves.isEmpty { status = CloudIssue.unavailable.localizedDescription }
         case .willFetchChanges, .willSendChanges:
-            status = "Syncing with iCloud…"
+            status = String(localized: "Syncing with iCloud…")
         case .didFetchChanges, .didSendChanges:
-            status = tooLarge.isEmpty ? "Synced with iCloud" : CloudIssue.tooLarge.localizedDescription
+            status = tooLarge.isEmpty ? String(localized: "Synced with iCloud") : CloudIssue.tooLarge.localizedDescription
         default:
             break
         }
@@ -439,7 +439,7 @@ final class CloudService: CKSyncEngineDelegate {
             default:
                 // Anything else would fail the same way again. The row stays marked
                 // as unsent and is retried after the next edit or launch.
-                status = "Some changes couldn’t be saved to iCloud (\(failure.error.code.rawValue))."
+                status = String(localized: "Some changes couldn’t be saved to iCloud (\(failure.error.code.rawValue)).")
             }
         }
         for (id, error) in sent.failedRecordDeletes where error.code != .unknownItem {
@@ -476,7 +476,7 @@ final class CloudService: CKSyncEngineDelegate {
             // turning iCloud sync back on uploads it.
             stop(forget: true)
             replica.cloudPaused(
-                "Huushold’s iCloud data was deleted, so iCloud sync is off. Everything is still on this iPhone; turn sync on again to upload it.")
+                String(localized: "Huushold’s iCloud data was deleted, so iCloud sync is off. Everything is still on this iPhone; turn sync on again to upload it."))
             var cleared = [String: SyncRow?]()
             for var row in replica.cloudRows {
                 row.cloud = nil
@@ -503,7 +503,7 @@ final class CloudService: CKSyncEngineDelegate {
     // MARK: Sharing
 
     func makeShare() async throws -> CKShare {
-        try await operation("Preparing invitation…") { selection in
+        try await operation(String(localized: "Preparing invitation…")) { selection in
             guard selection.owner == nil else { throw CloudIssue.ownerOnly }
             let db = container.privateCloudDatabase
             let id = CKRecordZone.ID(zoneName: householdName)
@@ -515,17 +515,17 @@ final class CloudService: CKSyncEngineDelegate {
             } else {
                 let share = CKShare(recordZoneID: id)
                 share.publicPermission = .none
-                share[CKShare.SystemFieldKey.title] = "Our household in Huushold"
+                share[CKShare.SystemFieldKey.title] = String(localized: "Our household in Huushold")
                 result = try await db.save(share)
             }
             guard let share = result as? CKShare else { throw CloudIssue.invalidInvitation }
-            status = "Household ready to share"
+            status = String(localized: "Household ready to share")
             return share
         }
     }
 
     func accept(_ metadata: CKShare.Metadata) async throws {
-        try await operation("Joining household…") { current in
+        try await operation(String(localized: "Joining household…")) { current in
             guard metadata.containerIdentifier == identifier,
                 metadata.share.recordID.recordName == CKRecordNameZoneWideShare,
                 Self.isHousehold(metadata.share.recordID.zoneID.zoneName),
@@ -557,7 +557,7 @@ final class CloudService: CKSyncEngineDelegate {
                 engines.removeAll()
                 try? FileManager.default.removeItem(at: stateURL(.shared))
             }
-            status = isJoining ? "Downloading household…" : "Household connected"
+            status = isJoining ? String(localized: "Downloading household…") : String(localized: "Household connected")
         }
     }
 
@@ -582,7 +582,7 @@ final class CloudService: CKSyncEngineDelegate {
         householdGone = false
         // Forget both positions: the next start creates the new zone and uploads.
         for scope in [CKDatabase.Scope.private, .shared] { try? FileManager.default.removeItem(at: stateURL(scope)) }
-        status = "On this iPhone"
+        status = String(localized: "On this iPhone")
     }
 
     /// Called only after the new household has been committed to the local store.
@@ -613,19 +613,19 @@ enum CloudIssue: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .unconfigured: "This build does not have an iCloud container. Your changes stay on this iPhone."
-        case .unavailable: "Check that you’re signed in to iCloud and iCloud Drive is enabled."
-        case .accountChanged: "Sign in with the original iCloud account to sync this household."
-        case .bindingUnavailable: "Huushold couldn’t verify the household on this iPhone. Sync is paused."
-        case .busy: "Another iCloud update is in progress. Try again shortly."
-        case .ownerOnly: "Only the household owner can invite someone."
-        case .invalidInvitation: "Open an invitation to edit a household in Huushold."
-        case .unexpectedShare: "Your personal zone is shared. Sync is paused to protect private data."
-        case .invalidRow: "Huushold couldn’t verify a record. Sync is paused."
-        case .tooLarge: "Synced · An item is too large for iCloud and stays on this iPhone. Shorten it to sync it."
+        case .unconfigured: String(localized: "This build does not have an iCloud container. Your changes stay on this iPhone.")
+        case .unavailable: String(localized: "Check that you’re signed in to iCloud and iCloud Drive is enabled.")
+        case .accountChanged: String(localized: "Sign in with the original iCloud account to sync this household.")
+        case .bindingUnavailable: String(localized: "Huushold couldn’t verify the household on this iPhone. Sync is paused.")
+        case .busy: String(localized: "Another iCloud update is in progress. Try again shortly.")
+        case .ownerOnly: String(localized: "Only the household owner can invite someone.")
+        case .invalidInvitation: String(localized: "Open an invitation to edit a household in Huushold.")
+        case .unexpectedShare: String(localized: "Your personal zone is shared. Sync is paused to protect private data.")
+        case .invalidRow: String(localized: "Huushold couldn’t verify a record. Sync is paused.")
+        case .tooLarge: String(localized: "Synced · An item is too large for iCloud and stays on this iPhone. Shorten it to sync it.")
         case .householdGone:
-            "This household is no longer shared with you. Your copy stays on this iPhone. You can leave it in Household settings."
-        case .quota: "Your iCloud storage is full. Changes stay on this iPhone until there’s space."
+            String(localized: "This household is no longer shared with you. Your copy stays on this iPhone. You can leave it in Household settings.")
+        case .quota: String(localized: "Your iCloud storage is full. Changes stay on this iPhone until there’s space.")
         }
     }
 }

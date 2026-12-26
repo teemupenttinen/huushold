@@ -4,7 +4,7 @@ import Foundation
 /// `Tools/claude-bridge.py`, which answers the OpenAI calls by running `claude`.
 /// Release builds never offer it.
 enum LocalClaude {
-    static let via = "Via Claude on your Mac"
+    static let via = String(localized: "Via Claude on your Mac")
     static let defaultAddress = "http://127.0.0.1:8787/v1"
 
     #if DEBUG
@@ -34,9 +34,9 @@ enum LocalClaude {
         var errorDescription: String? {
             switch failure {
             case .offline:
-                "Can’t reach Claude at \(LocalClaude.address). Start the bridge on your Mac with python3 Tools/claude-bridge.py."
+                String(localized: "Can’t reach Claude at \(LocalClaude.address). Start the bridge on your Mac with python3 Tools/claude-bridge.py.")
             case .unavailable, .invalidResponse:
-                "Claude on your Mac couldn’t answer. The bridge’s Terminal window shows why."
+                String(localized: "Claude on your Mac couldn’t answer. The bridge’s Terminal window shows why.")
             default: failure.localizedDescription.replacingOccurrences(of: "ChatGPT", with: "Claude")
             }
         }

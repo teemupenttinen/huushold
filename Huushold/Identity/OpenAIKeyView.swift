@@ -59,7 +59,7 @@ struct OpenAIKeyView: View {
                     Text("Model")
                 } footer: {
                     Text(
-                        "Mini models answer quickly and cost about half a cent to a cent a question. Nano models cost less but write weaker drafts. Larger models cost several times more."
+                        "Terra models answer quickly and cost around a cent or two a question. Luna and nano models cost less but may write weaker drafts. Larger models cost several times more."
                     )
                 }
 

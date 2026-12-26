@@ -7,14 +7,14 @@ enum IdentityFailure: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .unavailable: "ChatGPT sign-in isn’t configured for this build."
-        case .rejected: "Sign-in was declined. You can still use Huushold."
-        case .invalid: "Huushold couldn’t verify the ChatGPT sign-in. Please try again."
-        case .expired: "Your session expired. Sign in to ChatGPT again."
-        case .credentials: "ChatGPT couldn’t connect. Check your connection and try again."
-        case .noPermission: "Your ChatGPT plan isn’t enabled for Huushold."
-        case .wrongAccount: "This account differs from the one you linked. Disconnect it before changing accounts."
-        case .storage: "Huushold couldn’t access the Keychain. Unlock your device and try again."
+        case .unavailable: String(localized: "ChatGPT sign-in isn’t configured for this build.")
+        case .rejected: String(localized: "Sign-in was declined. You can still use Huushold.")
+        case .invalid: String(localized: "Huushold couldn’t verify the ChatGPT sign-in. Please try again.")
+        case .expired: String(localized: "Your session expired. Sign in to ChatGPT again.")
+        case .credentials: String(localized: "ChatGPT couldn’t connect. Check your connection and try again.")
+        case .noPermission: String(localized: "Your ChatGPT plan isn’t enabled for Huushold.")
+        case .wrongAccount: String(localized: "This account differs from the one you linked. Disconnect it before changing accounts.")
+        case .storage: String(localized: "Huushold couldn’t access the Keychain. Unlock your device and try again.")
         }
     }
 }

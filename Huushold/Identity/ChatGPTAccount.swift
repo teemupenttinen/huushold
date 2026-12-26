@@ -72,7 +72,7 @@ final class ChatGPTAccount {
             }
             try save(value)
             if requestPlan && !value.enabled {
-                message = "You’re signed in. Your ChatGPT plan wasn’t authorized for requests."
+                message = String(localized: "You’re signed in. Your ChatGPT plan wasn’t authorized for requests.")
             }
         } catch let error as ASWebAuthenticationSessionError where error.code == .canceledLogin {
             return
@@ -159,7 +159,7 @@ final class ChatGPTAccount {
                     if attempt == 0 {
                         try? await Task.sleep(for: .seconds(1))
                     } else {
-                        message = "Signed out here. To confirm disconnection, remove Huushold in ChatGPT settings."
+                        message = String(localized: "Signed out here. To confirm disconnection, remove Huushold in ChatGPT settings.")
                     }
                 }
             }

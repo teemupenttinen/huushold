@@ -7,7 +7,7 @@ import Security
 /// never built into the app. Requests are billed to the key owner's API account.
 @MainActor @Observable
 final class OpenAIKey {
-    static let suggestedModel = "gpt-5.4-mini"
+    static let suggestedModel = "gpt-6.1-terra"
     static let keysURL = URL(string: "https://platform.openai.com/api-keys")!
     static let usageURL = URL(string: "https://platform.openai.com/usage")!
     static let pricingURL = URL(string: "https://openai.com/api/pricing/")!
@@ -48,7 +48,7 @@ final class OpenAIKey {
         let key = typed.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !busy else { return }
         guard key.hasPrefix("sk-"), key.count > 20, !key.contains(where: \.isWhitespace) else {
-            message = "That doesn’t look like an OpenAI API key. It starts with “sk-”."
+            message = String(localized: "That doesn’t look like an OpenAI API key. It starts with “sk-”.")
             return
         }
         busy = true
@@ -66,14 +66,14 @@ final class OpenAIKey {
                 try KeyItem.write(key)
                 secret = key
                 models = []
-                message = "Key saved. It can’t list models, so check the model name below."
-            } catch { message = "The key couldn’t be stored on this iPhone." }
+                message = String(localized: "Key saved. It can’t list models, so check the model name below.")
+            } catch { message = String(localized: "The key couldn’t be stored on this iPhone.") }
         } catch ChatFailure.unauthorised {
-            message = "OpenAI didn’t accept this key. Check that you copied all of it."
+            message = String(localized: "OpenAI didn’t accept this key. Check that you copied all of it.")
         } catch ChatFailure.offline {
-            message = "No connection to OpenAI. Try again when you’re online."
+            message = String(localized: "No connection to OpenAI. Try again when you’re online.")
         } catch {
-            message = "The key couldn’t be checked. Try again in a moment."
+            message = String(localized: "The key couldn’t be checked. Try again in a moment.")
         }
     }
 
@@ -90,7 +90,7 @@ final class OpenAIKey {
             secret = nil
             models = []
             message = nil
-        } catch { message = "The key couldn’t be removed from this iPhone." }
+        } catch { message = String(localized: "The key couldn’t be removed from this iPhone.") }
     }
 
     private func apply(_ listed: [String]) {

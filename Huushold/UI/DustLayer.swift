@@ -15,6 +15,9 @@ struct Dust: Equatable {
     /// Dust bunnies on the tab bar. The first one comes when the home is well behind.
     var bunnies: Int { amount < 0.5 ? 0 : amount < 0.7 ? 1 : amount < 0.9 ? 2 : 3 }
     var cobweb: Double { min(1, max(0, (amount - 0.55) / 0.3)) }
+
+    /// Whether this iPhone shows dust. Chosen in household settings.
+    static let shownKey = "dust.shown"
 }
 
 extension Color {
@@ -48,10 +51,11 @@ private struct DustLayer: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Freshness depends on the date, so the dust is drawn again on a new day, also when the app was asleep at midnight.
     @State private var newDays = 0
+    @AppStorage(Dust.shownKey) private var shown = true
 
     var body: some View {
         let _ = newDays
-        let dust = Dust(freshness: store.board.routines.freshness)
+        let dust = Dust(freshness: shown ? store.board.routines.freshness : nil)
         GeometryReader { space in
             DustOnGlass(dust: dust, top: space.safeAreaInsets.top).ignoresSafeArea()
         }
@@ -68,10 +72,11 @@ struct DustOnBar: View {
     @Environment(NestStore.self) private var store
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var phase
+    @AppStorage(Dust.shownKey) private var shown = true
 
     var body: some View {
         let _ = phase
-        let dust = Dust(freshness: store.board.routines.freshness)
+        let dust = Dust(freshness: shown ? store.board.routines.freshness : nil)
         DustPile(dust: dust)
             .animation(reduceMotion ? nil : .easeInOut(duration: 1.4), value: dust)
             .allowsHitTesting(false).accessibilityHidden(true)

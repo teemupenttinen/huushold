@@ -23,6 +23,7 @@ struct TasksView: View {
         case week = "This week"
         case later = "Later"
         case undated = "No date"
+        var name: LocalizedStringKey { LocalizedStringKey(rawValue) }
     }
 
     private func bucket(_ task: NestTask) -> Bucket {
@@ -42,7 +43,7 @@ struct TasksView: View {
                     Text("Tasks").font(.page).tracking(-0.9).accessibilityAddTraits(.isHeader)
                     Text("\(open.count) open").font(.nest(14, .regular)).foregroundStyle(Color.muted).padding(.bottom, 10)
                     Segments(
-                        options: [(nil, "Everyone"), (store.me, store.me), (store.partner, store.partner)],
+                        options: [(nil, "Everyone"), (Optional(store.me), "\(store.me)"), (Optional(store.partner), "\(store.partner)")],
                         selected: owner
                     ) { owner = $0 }
                     // Up here it adds for the person chosen above. Under the list it would look like part of the last section.
@@ -53,7 +54,7 @@ struct TasksView: View {
                     ForEach(Bucket.allCases, id: \.self) { key in
                         if let tasks = groups[key] {
                             VStack(spacing: 0) {
-                                NestHeading(key.rawValue) {
+                                NestHeading(key.name) {
                                     if key == .overdue { Text("\(tasks.count)").foregroundStyle(Color.violet) }
                                 }
                                 ForEach(tasks) { TaskRow(task: $0) }

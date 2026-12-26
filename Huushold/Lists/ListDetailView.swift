@@ -103,7 +103,7 @@ struct ListDetailView: View {
                     }
                     .sheet(isPresented: $showHistory) {
                         NavigationStack {
-                            HistoryView(matching: ["list-\(list.id)", "entry-\(list.id)-"], title: list.title)
+                            HistoryView(matching: ["list-\(list.id)", "entry-\(list.id)-"], title: "\(list.title)")
                                 .toolbar { Button("Done") { showHistory = false } }
                         }
                     }
@@ -121,7 +121,7 @@ struct ListDetailView: View {
                         Button("Cancel", role: .cancel) {}
                     }
                     .confirmationDialog(
-                        "Delete \(deleting ?? "section")?",
+                        "Delete \(deleting ?? "")?",
                         isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
                         titleVisibility: .visible
                     ) {
@@ -130,7 +130,13 @@ struct ListDetailView: View {
                             if count > 0 {
                                 Button("Keep its items") { deleteSection(deleting, items: false) }
                             }
-                            Button(count > 0 ? "Delete with \(count) item\(count == 1 ? "" : "s")" : "Delete section", role: .destructive) {
+                            let title: LocalizedStringKey =
+                                switch count {
+                                case 0: "Delete section"
+                                case 1: "Delete with 1 item"
+                                default: "Delete with \(count) items"
+                                }
+                            Button(title, role: .destructive) {
                                 deleteSection(deleting, items: true)
                             }
                         }
@@ -251,7 +257,7 @@ struct ListDetailView: View {
     private func summary(_ list: NestList) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             CommitField(
-                "Title", text: list.title, id: .title, focus: $focus,
+                String(localized: "Title"), text: list.title, id: .title, focus: $focus,
                 save: { value in
                     guard !value.listTrimmed.isEmpty else { return }
                     change { $0.title = value.listTrimmed }
@@ -268,11 +274,16 @@ struct ListDetailView: View {
                 }
             }
             HStack {
-                let suffix = list.kind == .packing ? "packed" : list.kind == .groceries ? "in the basket" : "done"
+                let (checked, count) = (list.checkedCount, list.checks.count)
+                let progress =
+                    switch list.kind {
+                    case .packing: String(localized: "\(checked) of \(count) packed")
+                    case .groceries: String(localized: "\(checked) of \(count) in the basket")
+                    default: String(localized: "\(checked) of \(count) done")
+                    }
                 let status = [
-                    list.kind == .schedule || list.checks.isEmpty
-                        ? "" : "\(list.checkedCount) of \(list.checks.count) \(suffix)",
-                    list.personal ? "Only you" : "",
+                    list.kind == .schedule || list.checks.isEmpty ? "" : progress,
+                    list.personal ? String(localized: "Only you") : "",
                 ].filter { !$0.isEmpty }.joined(separator: " · ")
                 if !status.isEmpty {
                     Text(status).font(.nest(14, .regular)).foregroundStyle(Color.muted)
@@ -285,7 +296,7 @@ struct ListDetailView: View {
                         HStack(spacing: 7) {
                             Image(systemName: linked.kind == .schedule ? "calendar" : linked.kind.nestIcon)
                                 .foregroundStyle(Color.muted)
-                            Text(linked.kind == .schedule ? "Schedule" : linked.title)
+                            Text(linked.kind == .schedule ? String(localized: "Schedule") : linked.title)
                         }
                         .font(.nest(14, .medium)).foregroundStyle(Color.ink).lineLimit(1)
                     }.buttonStyle(.plain)
@@ -372,7 +383,7 @@ struct ListDetailView: View {
         let original = item.linkedItemID.flatMap { key in linked?.items.first { $0.id == key } }
         return HStack(spacing: 14) {
             if scheduled {
-                Text(item.detail.isEmpty ? "All day" : item.detail).font(.nest(14, .regular)).foregroundStyle(Color.muted)
+                Text(item.detail.isEmpty ? String(localized: "All day") : item.detail).font(.nest(14, .regular)).foregroundStyle(Color.muted)
                     .frame(width: 56, alignment: .leading)
             } else {
                 Button {
@@ -387,7 +398,7 @@ struct ListDetailView: View {
             }
             if editing == item.id {
                 CommitField(
-                    "Item", text: item.title, id: .block(item.id), focus: $focus,
+                    String(localized: "Item"), text: item.title, id: .block(item.id), focus: $focus,
                     save: { value in
                         guard !value.listTrimmed.isEmpty else { return }
                         change { $0.items[id: item.id]?.title = value.listTrimmed }
@@ -400,7 +411,13 @@ struct ListDetailView: View {
                 )
                 .font(.nest(17, .regular)).frame(maxWidth: .infinity, minHeight: 50, alignment: .leading)
                 // Not in `onAppear`: a row put back by Undo isn't ready for the keyboard yet.
-                .task { focus = .block(item.id) }
+                .task {
+                    // iOS 27 can drop the request for a row that Undo has put back, so ask until it's taken.
+                    for _ in 0..<10 where focus != .block(item.id) {
+                        focus = .block(item.id)
+                        do { try await Task.sleep(for: .milliseconds(100)) } catch { return }
+                    }
+                }
                 Button("Details", systemImage: "info.circle") {
                     focus = nil
                     editor = .item(self.list?.items[id: item.id] ?? item)
@@ -427,8 +444,9 @@ struct ListDetailView: View {
                         }
                         if !item.source.isEmpty {
                             Text(
-                                item.source == "Household memory" || store.board.lists.contains { $0.title == item.source }
-                                    ? "From \(item.source)" : item.source
+                                [String(localized: "Household memory"), "Household memory"].contains(item.source)
+                                    || store.board.lists.contains { $0.title == item.source }
+                                    ? String(localized: "From \(item.source)") : item.source
                             )
                             .font(.nest(13)).foregroundStyle(Color.muted)
                         }
@@ -468,11 +486,16 @@ struct ListDetailView: View {
         Button {
             withAnimation { expanded.toggle() }
         } label: {
-            let name = list.kind == .packing ? "packed" : list.kind == .groceries ? "in the basket" : "completed"
+            let title: LocalizedStringKey =
+                switch list.kind {
+                case .packing: "\(list.checkedCount) packed"
+                case .groceries: "\(list.checkedCount) in the basket"
+                default: "\(list.checkedCount) completed"
+                }
             HStack(spacing: 14) {
                 Image(systemName: "chevron.right").font(.system(size: 12, weight: .medium))
                     .rotationEffect(.degrees(expanded ? 90 : 0)).frame(width: 22)
-                Text("\(list.checkedCount) \(name)").font(.nest(15, .regular))
+                Text(title).font(.nest(15, .regular))
                 Spacer()
             }
             .foregroundStyle(Color.faint).frame(minHeight: 44).contentShape(Rectangle())
@@ -632,7 +655,7 @@ struct ListDetailView: View {
 
     /// A new heading, named in place. Return makes the section and starts its first item.
     private var newSection: some View {
-            TextField("Section name, e.g. \(store.me)", text: $sectionDraft)
+            TextField(String(localized: "Section name, e.g. \(store.me)"), text: $sectionDraft)
                 .font(.heading).tracking(-0.3).focused($naming).submitLabel(.done)
                 .onSubmit { createSection() }
                 .accessibilityIdentifier("section.name")
@@ -692,7 +715,7 @@ struct ListDetailView: View {
     /// `new` marks text that isn't in the note yet: its first words add it.
     private func textBlock(_ item: ListItem, list: NestList, new: NewText? = nil) -> some View {
         CommitField(
-            "Write something", text: list.items[id: item.id]?.title ?? "", id: .block(item.id), focus: $focus,
+            String(localized: "Write something"), text: list.items[id: item.id]?.title ?? "", id: .block(item.id), focus: $focus,
             save: { value in
                 change {
                     if $0.items[id: item.id] != nil {
@@ -816,7 +839,7 @@ struct ListDetailView: View {
             guard var note = store.newNote, note.id == id else { return }
             update(&note)
             guard note != store.newNote else { return }
-            if note.title.listTrimmed.isEmpty { note.title = "New note" }
+            if note.title.listTrimmed.isEmpty { note.title = String(localized: "New note") }
             store.board.lists.insert(note, at: 0)
             store.newNote = nil
             return

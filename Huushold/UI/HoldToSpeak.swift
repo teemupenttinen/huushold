@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Speaking while the middle button is held. Letting go turns what was said into suggestions; sliding away drops it.
+/// Speaking while the middle button is held. Letting go sends what was said to the connected AI, or makes suggestions of it without one; sliding away drops it.
 @MainActor @Observable
 final class HeldRecording {
     let session = DictationSession()
@@ -67,7 +67,7 @@ final class HeldRecording {
                 session.problem = nil
                 done(said)
             } else if session.problem == nil {
-                problem = "Nothing was heard. Hold the button while you speak, then let go."
+                problem = String(localized: "Nothing was heard. Hold the button while you speak, then let go.")
             }
         }
     }
@@ -149,12 +149,12 @@ struct RecordingCard: View {
     let recording: HeldRecording
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(recording.text.isEmpty ? "Listening…" : recording.text)
+            Text(recording.text.isEmpty ? String(localized: "Listening…") : recording.text)
                 .font(.nest(18, .regular)).foregroundStyle(recording.text.isEmpty ? Color.muted : .ink)
                 .lineLimit(6).truncationMode(.head)
             HStack(spacing: 8) {
                 if recording.finishing { ProgressView().controlSize(.small) }
-                Text(recording.finishing ? "One moment…" : "Let go for suggestions, or slide away to cancel")
+                Text(recording.finishing ? "One moment…" : "Let go when you’re done, or slide away to cancel")
             }.font(.nest(13, .regular)).foregroundStyle(Color.muted)
         }
         .padding(18).frame(maxWidth: .infinity, alignment: .leading)

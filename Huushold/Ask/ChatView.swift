@@ -65,7 +65,7 @@ struct ChatView: View {
     private var title: String {
         let name = store.board.title(of: current)
         guard current.isFirst && !messages.contains(where: { $0.chatName != nil }) else { return name }
-        return style == .tab ? Tab.ask.rawValue : "Ask Huushold"
+        return style == .tab ? Tab.ask.name : String(localized: "Ask Huushold")
     }
     private var usingPlan: Bool { source == "plan" && account.canUsePlan }
     private var usingKey: Bool { source == "key" && apiKey.isReady }
@@ -73,13 +73,13 @@ struct ChatView: View {
     private var remote: Bool { usingPlan || usingKey || usingClaude }
     private var prompts: [String] {
         if isPrivate && scope.list == nil && scope.task == nil {
-            return ["Plan a surprise gift", "Create a packing list"]
+            return [String(localized: "Plan a surprise gift"), String(localized: "Create a packing list")]
         }
-        if scope.task != nil { return ["Draft an email", "Break it into steps"] }
-        if scope.list?.kind == .packing { return ["What’s left to pack?", "Make a new packing list"] }
-        if scope.list?.linkedID != nil { return ["Check the schedule", "What’s left to do?"] }
-        if scope.list != nil { return ["What’s left?", "Add an item"] }
-        return ["What’s left today?", "Make a packing list", "Split the cleaning"]
+        if scope.task != nil { return [String(localized: "Draft an email"), String(localized: "Break it into steps")] }
+        if scope.list?.kind == .packing { return [String(localized: "What’s left to pack?"), String(localized: "Make a new packing list")] }
+        if scope.list?.linkedID != nil { return [String(localized: "Check the schedule"), String(localized: "What’s left to do?")] }
+        if scope.list != nil { return [String(localized: "What’s left?"), String(localized: "Add an item")] }
+        return [String(localized: "What’s left today?"), String(localized: "Make a packing list"), String(localized: "Split the cleaning")]
     }
 
     var body: some View {
@@ -380,7 +380,7 @@ struct ChatView: View {
                     chatOptions
                     if !messages.isEmpty { newChatButton(size: 17, height: 32) }
                 }
-                SheetTop(title: title)
+                SheetTop(title: "\(title)")
             }
             }
             VStack(alignment: .leading, spacing: 0) {
@@ -399,7 +399,7 @@ struct ChatView: View {
 
     private var modeControl: some View {
         Segments(
-            options: [(false, "Household"), (true, "Private")], selected: isPrivate,
+            options: [(false, "\(Scope.household)"), (true, "Private")], selected: isPrivate,
             enabled: { value in sending == nil && (value || !privateSource) }
         ) { value in
             guard value != isPrivate else { return }
@@ -423,8 +423,8 @@ struct ChatView: View {
                     if messages.isEmpty {
                         ForEach(prompts, id: \.self) { title in
                             Button {
-                                if title == "Add an item" {
-                                    draft = "Add "
+                                if title == String(localized: "Add an item") {
+                                    draft = String(localized: "ask.add", defaultValue: "Add ")
                                     focused = true
                                 } else {
                                     submit(title)
@@ -496,8 +496,8 @@ struct ChatView: View {
     }
 
     private var placeholder: String {
-        if inline, messages.isEmpty { return context.task == nil ? "Ask about this note…" : "Ask about this task…" }
-        return isPrivate ? "Ask privately…" : "Ask a follow-up…"
+        if inline, messages.isEmpty { return context.task == nil ? String(localized: "Ask about this note…") : String(localized: "Ask about this task…") }
+        return isPrivate ? String(localized: "Ask privately…") : String(localized: "Ask a follow-up…")
     }
 
     private var composer: some View {
@@ -599,8 +599,8 @@ struct ChatView: View {
                     // Stopped mid-answer: keep what arrived (it was already paid for).
                     store.board.messages.append(
                         ChatLine(
-                            author: "Huushold", text: shown + "\n\n(Stopped.)", personal: local.personal,
-                            assistant: true, via: "On this iPhone", listID: question.listID, taskID: question.taskID,
+                            author: String(localized: "Huushold"), text: shown + String(localized: "\n\n(Stopped.)"), personal: local.personal,
+                            assistant: true, via: String(localized: "On this iPhone"), listID: question.listID, taskID: question.taskID,
                             topic: question.topic, replyTo: question.id))
                     return
                 }
@@ -624,11 +624,11 @@ private struct ReviewCard: View {
     @State private var error: String?
     private var label: String {
         switch card.kind {
-        case .tasks: "Add to Tasks"
-        case .add: "Add to note"
-        case .list: "Create note"
-        case .link: "Link to day"
-        case .memory: "Remember"
+        case .tasks: String(localized: "Add to Tasks")
+        case .add: String(localized: "Add to note")
+        case .list: String(localized: "Create note")
+        case .link: String(localized: "Link to day")
+        case .memory: String(localized: "Remember")
         }
     }
     var body: some View {
@@ -640,7 +640,7 @@ private struct ReviewCard: View {
                     Text(line).font(.nest(15))
                 }
                 HStack {
-                    LittleButton(label, dark: true) { change() }
+                    LittleButton("\(label)", dark: true) { change() }
                     LittleButton("Edit") {
                         lines = card.lines.joined(separator: "\n")
                         name = card.title
@@ -712,7 +712,7 @@ struct ActionsCard: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
                 Label(
-                    log.undone == true ? "Undone" : "\(log.lines.count) change\(log.lines.count == 1 ? "" : "s")",
+                    log.undone == true ? "Undone" : log.lines.count == 1 ? "1 change" : "\(log.lines.count) changes",
                     systemImage: log.undone == true ? "arrow.uturn.backward.circle" : "checkmark.circle.fill"
                 )
                 .font(.nest(14, .bold)).foregroundStyle(Color.violet)

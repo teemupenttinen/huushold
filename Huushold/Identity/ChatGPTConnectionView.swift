@@ -17,7 +17,7 @@ struct ChatGPTConnectionView: View {
                     Text(account.isConnected ? "ChatGPT connected" : "Sign in with ChatGPT")
                         .font(.display(29))
                     if account.isConnected {
-                        Label(account.email ?? "Signed in on this device", systemImage: "checkmark.circle.fill")
+                        Label(account.email ?? String(localized: "Signed in on this device"), systemImage: "checkmark.circle.fill")
                             .foregroundStyle(Color.violet)
                     } else {
                         Text("Connecting is optional. Your household and shared notes stay with iCloud.")

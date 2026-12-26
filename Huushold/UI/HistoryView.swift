@@ -6,7 +6,7 @@ struct HistoryView: View {
     @Environment(NestStore.self) private var store
     /// Record keys to show, for example `task-<id>`. Nil shows everything.
     var matching: [String]? = nil
-    var title = "History"
+    var title: LocalizedStringKey = "History"
     @State private var restoring: HistoryEntry?
 
     private var entries: [HistoryEntry] {
@@ -84,9 +84,9 @@ struct HistoryView: View {
     }
 
     private func dialogTitle(_ entry: HistoryEntry?) -> String {
-        if entry?.kind == .added { return "Remove this again?" }
-        if let entry, partialFields(entry) != nil { return "Put back the version that wasn’t kept?" }
-        return "Restore the earlier version?"
+        if entry?.kind == .added { return String(localized: "Remove this again?") }
+        if let entry, partialFields(entry) != nil { return String(localized: "Put back the version that wasn’t kept?") }
+        return String(localized: "Restore the earlier version?")
     }
 
     /// The fields a clash restore changes, when it changes only some.
@@ -97,9 +97,9 @@ struct HistoryView: View {
 
     private func heading(_ day: Date) -> String {
         let calendar = Calendar.current
-        if calendar.isDateInToday(day) { return "Today" }
-        if calendar.isDateInYesterday(day) { return "Yesterday" }
-        return day.formatted(.dateTime.weekday(.wide).day().month(.wide))
+        if calendar.isDateInToday(day) { return String(localized: "Today") }
+        if calendar.isDateInYesterday(day) { return String(localized: "Yesterday") }
+        return day.formatted(.dateTime.weekday(.wide).day().month(.wide)).sentenceCased
     }
 
     private func icon(_ kind: HistoryEntry.Kind) -> String {

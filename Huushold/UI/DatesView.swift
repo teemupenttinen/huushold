@@ -144,7 +144,7 @@ private struct AheadCard: View {
                         Button { store.ahead.take(suggestion, owner: name, in: store) } label: {
                             HStack(spacing: 8) {
                                 NestAvatar(name: name, size: 22)
-                                Text(suggestion.personal ? "I’ll take it" : name).font(.nest(14, .medium)).foregroundStyle(Color.ink).lineLimit(1)
+                                Text(suggestion.personal ? String(localized: "I’ll take it") : name).font(.nest(14, .medium)).foregroundStyle(Color.ink).lineLimit(1)
                             }
                             .padding(.leading, 8).padding(.trailing, 14).frame(minHeight: 38).background(Color.field, in: Capsule())
                         }
@@ -162,7 +162,7 @@ private struct AheadCard: View {
     private func choices(_ options: [[IdeaChange]]) -> some View {
         ForEach(Array(options.enumerated()), id: \.offset) { index, option in
             Button { store.ahead.choose(option, of: suggestion, in: store) } label: {
-                Text(option.count > 1 && options.count == 1 ? "Do it" : option[0].label).font(.nest(14, .medium)).foregroundStyle(Color.ink)
+                Text(option.count > 1 && options.count == 1 ? String(localized: "Do it") : option[0].label).font(.nest(14, .medium)).foregroundStyle(Color.ink)
                     .lineLimit(1).padding(.horizontal, 16).frame(minHeight: 38).background(Color.field, in: Capsule())
             }
             .buttonStyle(.plain).accessibilityHint(option.map(\.summary).joined(separator: ", ")).accessibilityIdentifier("ahead.option.\(index)")
@@ -184,8 +184,8 @@ private struct AheadCard: View {
         }
         let day = Date.FormatStyle.dateTime.day().month(.abbreviated)
         let by = suggestion.timed == true ? IdeaChange.when(suggestion.by) : suggestion.by.formatted(day)
-        let own = suggestion.personal ? "Only you see this" : ""
-        return [["“\(suggestion.task)” by \(by)", suggestion.origin, own].filter { !$0.isEmpty }.joined(separator: " · ")]
+        let own = suggestion.personal ? String(localized: "Only you see this") : ""
+        return [[String(localized: "“\(suggestion.task)” by \(by)"), suggestion.origin, own].filter { !$0.isEmpty }.joined(separator: " · ")]
     }
 }
 
@@ -239,7 +239,7 @@ struct DatesView: View {
                         NestHeading("Passed") { EmptyView() }
                         ForEach(past) { item in
                             Button { edited = item } label: {
-                                line(item.kind.icon, item.title, "Change the date to use it again", item.date)
+                                line(item.kind.icon, item.title, String(localized: "Change the date to use it again"), item.date)
                             }.buttonStyle(.plain)
                         }
                     }
@@ -296,15 +296,15 @@ struct DatesView: View {
     private func row(_ item: Coming) -> some View {
         let origin: String =
             switch item.source {
-            case .date: item.skipped ? "Not needed this time" : ""
-            case .memory: "From a memory"
-            case .event: "From your calendar"
+            case .date: item.skipped ? String(localized: "Not needed this time") : ""
+            case .memory: String(localized: "From a memory")
+            case .event: String(localized: "From your calendar")
             }
-        let age = item.turns.map { "Turns \($0)" } ?? ""
+        let age = item.turns.map { String(localized: "Turns \($0)") } ?? ""
         let away = AheadSuggestion.distance(Day.between(.now, item.date))
         return line(
             item.kind.icon, item.title,
-            [age, away.prefix(1).uppercased() + away.dropFirst(), item.personal ? "Only you" : "", origin].filter { !$0.isEmpty }.joined(separator: " · "),
+            [age, away.prefix(1).uppercased() + away.dropFirst(), item.personal ? String(localized: "Only you") : "", origin].filter { !$0.isEmpty }.joined(separator: " · "),
             item.date)
     }
 
@@ -324,7 +324,10 @@ struct DateEditor: View {
     @Environment(\.dismiss) private var dismiss
     @State var item: KeyDate
     let existing: Bool
-    private static let leads = [(7, "1 week"), (14, "2 weeks"), (21, "3 weeks"), (30, "1 month"), (42, "6 weeks"), (60, "2 months"), (90, "3 months")]
+    private static let leads: [(Int, LocalizedStringKey)] = [
+        (7, "1 week before"), (14, "2 weeks before"), (21, "3 weeks before"), (30, "1 month before"), (42, "6 weeks before"),
+        (60, "2 months before"), (90, "3 months before"),
+    ]
 
     var body: some View {
         LibrarySheetFrame(heading: existing ? "Edit date" : "New date", action: "Save date", disabled: item.title.trimmed.isEmpty) {
@@ -356,7 +359,7 @@ struct DateEditor: View {
                 }
                 choice("Bring it up") {
                     Picker("Bring it up", selection: $item.lead) {
-                        ForEach(Self.leads, id: \.0) { Text("\($0.1) before").tag($0.0) }
+                        ForEach(Self.leads, id: \.0) { Text($0.1).tag($0.0) }
                         if !Self.leads.contains(where: { $0.0 == item.lead }) { Text("\(item.lead) days before").tag(item.lead) }
                     }
                 }
@@ -379,7 +382,7 @@ struct DateEditor: View {
         }
     }
 
-    private func choice(_ title: String, @ViewBuilder _ picker: () -> some View) -> some View {
+    private func choice(_ title: LocalizedStringKey, @ViewBuilder _ picker: () -> some View) -> some View {
         HStack {
             Text(title)
             Spacer()

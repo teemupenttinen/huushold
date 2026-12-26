@@ -19,12 +19,12 @@ struct CloudShareView: UIViewControllerRepresentable {
     func updateUIViewController(_ controller: UICloudSharingController, context: Context) {}
 
     final class Coordinator: NSObject, UICloudSharingControllerDelegate {
-        func itemTitle(for controller: UICloudSharingController) -> String? { "Our household in Huushold" }
+        func itemTitle(for controller: UICloudSharingController) -> String? { String(localized: "Our household in Huushold") }
 
         func cloudSharingController(_ controller: UICloudSharingController, failedToSaveShareWithError error: any Error)
         {
             let alert = UIAlertController(
-                title: "Unable to share household", message: error.localizedDescription, preferredStyle: .alert
+                title: String(localized: "Unable to share household"), message: error.localizedDescription, preferredStyle: .alert
             )
             alert.addAction(UIAlertAction(title: "OK", style: .default))
             controller.present(alert, animated: true)

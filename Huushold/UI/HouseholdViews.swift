@@ -10,12 +10,13 @@ struct HouseholdView: View {
     private var routines: [Routine] { store.board.routines }
     private var active: [Routine] { routines.filter { !$0.paused } }
     private var due: [Routine] { routines.filter(\.due) }
+    private var pausedTogether: Bool { routines.contains { $0.pausedTogether == true } }
     private var rooms: [String] { Array(Set(routines.map(\.room))).sorted() }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: .sectionGap) {
-                PageHeader("Household")
+                PageHeader(String(localized: "Household"))
                 VStack(spacing: 0) {
                     NestHeading(allRoutines ? "All routines" : "Routines") {
                         if !routines.isEmpty {
@@ -23,15 +24,19 @@ struct HouseholdView: View {
                         }
                     }
                     if due.isEmpty && !allRoutines && !routines.isEmpty {
-                        Text("Nothing needs doing today.").font(.nest(15, .regular)).foregroundStyle(Color.muted)
-                            .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
+                        Text(
+                            active.isEmpty && pausedTogether
+                                ? "Routines are paused, so nothing is due." : "Nothing needs doing today."
+                        )
+                        .font(.nest(15, .regular)).foregroundStyle(Color.muted)
+                        .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
                     } else {
                         ForEach(allRoutines ? routines : due) { routine in
                             routineRow(routine)
                         }
                     }
                     AddRow(routines.isEmpty ? "Add your first routine" : "Add a routine") {
-                        edited = Routine(title: "", room: "", owner: store.me)
+                        edited = Routine(title: "", room: "", owner: store.me, started: .now)
                     }
                 }
                 if !rooms.isEmpty {
@@ -49,11 +54,19 @@ struct HouseholdView: View {
                     if !active.isEmpty {
                         LinkRow("Plan a 30-minute reset", icon: "sparkles") { planning = true }
                     }
+                    if pausedTogether {
+                        LinkRow("Resume routines", icon: "play.circle") { withAnimation { store.pauseRoutines(false) } }
+                    } else if !active.isEmpty {
+                        LinkRow("Pause routines", icon: "pause.circle") { withAnimation { store.pauseRoutines(true) } }
+                    }
                 }
             }.page()
         }
         .refreshable { await store.refresh() }
-        .sheet(item: $edited) { RoutineEditor(routine: $0) }
+        .sheet(item: $edited) {
+            // A new one isn't due yet, so it would seem to vanish from today's.
+            RoutineEditor(routine: $0) { allRoutines = true }
+        }
         .task(id: store.focusRoutine) {
             guard let id = store.focusRoutine else { return }
             store.focusRoutine = nil
@@ -68,11 +81,11 @@ struct HouseholdView: View {
 
     private func icon(for room: String) -> String {
         switch room.lowercased() {
-        case "kitchen": "frying.pan"
-        case "living room": "sofa"
-        case "bedroom": "bed.double"
-        case "bathroom": "shower"
-        case "garden": "leaf"
+        case "kitchen", "keittiö": "frying.pan"
+        case "living room", "olohuone": "sofa"
+        case "bedroom", "makuuhuone": "bed.double"
+        case "bathroom", "kylpyhuone", "vessa", "wc": "shower"
+        case "garden", "puutarha", "piha": "leaf"
         default: "house"
         }
     }
@@ -96,15 +109,15 @@ struct HouseholdView: View {
         if expanded {
             VStack(spacing: 0) {
                 ForEach(members) { routineRow($0) }
-                AddRow("Add to \(name)") { edited = Routine(title: "", room: name, owner: store.me) }
+                AddRow("Add to \(name)") { edited = Routine(title: "", room: name, owner: store.me, started: .now) }
             }.padding(.leading, 36)
         }
     }
 
     private func routineRow(_ routine: Routine) -> some View {
         let done = routine.lastDone.map { Calendar.current.isDateInToday($0) } ?? false
-        let frequency = routine.interval == 1 ? "Daily" : "Every \(routine.interval) days"
-        let subtitle = routine.paused ? "Paused" : done ? "Done today" : routine.due ? routine.room : frequency
+        let frequency = routine.interval == 1 ? String(localized: "Daily") : String(localized: "Every \(routine.interval) days")
+        let subtitle = routine.paused ? String(localized: "Paused") : done ? String(localized: "Done today") : routine.due ? routine.room : frequency
         return HStack(spacing: 14) {
             TickButton(done, label: "Complete \(routine.title)") { store.finishRoutine(routine) }
                 .disabled(done || routine.paused)
@@ -121,10 +134,10 @@ struct HouseholdView: View {
 
 /// A full-width row that opens something: an icon and a title.
 struct LinkRow: View {
-    let title: String
+    let title: LocalizedStringKey
     let icon: String
     let action: () -> Void
-    init(_ title: String, icon: String, action: @escaping () -> Void) {
+    init(_ title: LocalizedStringKey, icon: String, action: @escaping () -> Void) {
         self.title = title
         self.icon = icon
         self.action = action
@@ -159,16 +172,18 @@ struct WeeklyView: View {
             VStack(alignment: .leading, spacing: 22) {
                 SheetTop(title: "Weekly check-in")
                 VStack(alignment: .leading, spacing: 10) {
-                    Text("You finished \(finished.count) \(finished.count == 1 ? "task" : "tasks")")
+                    Text(finished.count == 1 ? "You finished 1 task" : "You finished \(finished.count) tasks")
                         .font(.display(25))
                     let count = routines.filter { ($0.lastDone ?? .distantPast) >= pastWeek }.count
                     Text(
-                        "In the past seven days you also took care of \(count) \(count == 1 ? "routine" : "routines") together."
+                        count == 1
+                            ? "In the past seven days you also took care of 1 routine together."
+                            : "In the past seven days you also took care of \(count) routines together."
                     )
                     .font(.nest(15)).foregroundStyle(Color.muted)
                     if !finished.isEmpty {
                         DisclosureGroup("See completed tasks") {
-                            ForEach(finished) { task in weeklyRow(task.title, note: "", owner: task.owner) }
+                            ForEach(finished) { task in weeklyRow(task.title, note: "", owner: task.doer) }
                         }.font(.nest(15, .semibold))
                     }
                 }
@@ -183,7 +198,7 @@ struct WeeklyView: View {
                         !$0.personal && $0.kind == .packing && $0.pinned && $0.remaining > 0
                     }
                     ForEach(pending) { list in
-                        weeklyRow(list.title, note: "\(list.remaining) left to pack", owner: nil)
+                        weeklyRow(list.title, note: String(localized: "\(list.remaining) left to pack"), owner: nil)
                     }
                     if next.isEmpty && pending.isEmpty {
                         Text("No shared deadlines in the next seven days.").font(.nest(15)).foregroundStyle(Color.muted)

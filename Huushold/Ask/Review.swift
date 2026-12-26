@@ -4,8 +4,8 @@ enum ReviewError: LocalizedError {
     case outdated, invalid
     var errorDescription: String? {
         switch self {
-        case .outdated: "The original items have changed. Check the note before trying again."
-        case .invalid: "Check the proposed change and its destination."
+        case .outdated: String(localized: "The original items have changed. Check the note before trying again.")
+        case .invalid: String(localized: "Check the proposed change and its destination.")
         }
     }
 }
@@ -47,7 +47,7 @@ extension Board {
             return [list.id]
         case .memory:
             let memory = Memory(
-                text: card.lines.joined(separator: " "), source: "Ask Huushold · \(me)", personal: personal)
+                text: card.lines.joined(separator: " "), source: String(localized: "Ask Huushold · \(me)"), personal: personal)
             memories.append(memory)
             return [memory.id]
         case .add, .link:

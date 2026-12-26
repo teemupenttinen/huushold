@@ -51,7 +51,7 @@ struct ListPasteSheet: View {
     var body: some View {
         let items = ListPlanning.parse(text, kind: kind)
         LibrarySheetFrame(
-            heading: "Paste from Apple Notes", action: "Add \(items.count) \(items.count == 1 ? "item" : "items")",
+            heading: "Paste from Apple Notes", action: items.count == 1 ? "Add 1 item" : "Add \(items.count) items",
             disabled: items.isEmpty
         ) {
             add(items)

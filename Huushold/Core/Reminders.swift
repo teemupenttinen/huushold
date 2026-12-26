@@ -112,7 +112,7 @@ final class Reminders {
     private static func request(_ alert: TaskAlert) -> UNNotificationRequest {
         let content = UNMutableNotificationContent()
         content.title = alert.title
-        content.body = "Due now"
+        content.body = String(localized: "Due now")
         content.sound = .default
         // With the time zone set, travelling doesn't move the moment.
         var parts = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute, .second], from: alert.at)

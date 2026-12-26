@@ -9,7 +9,10 @@ final class HuusholdUITests: XCTestCase {
         add(shot)
     }
     /// Overrides what a developer chose in this simulator, such as Claude on the Mac or their calendars.
-    static let cleanSettings = ["-ask.source", "local", "-dev.localClaude", "NO", "-calendar.selected", "()", "-ask.agentAgreed", "NO", "-calendar.mode", "month"]
+    static let cleanSettings = ["-AppleLanguages", "(en)", "-ask.source", "local", "-dev.localClaude", "NO", "-calendar.selected", "()", "-ask.agentAgreed", "NO", "-calendar.mode", "month"]
+
+    /// The same, in the language the app has until another is chosen.
+    static let finnish = cleanSettings.map { $0 == "(en)" ? "(fi)" : $0 }
 
     private func launch(_ extra: [String] = [], saying speech: String? = nil) -> XCUIApplication {
         continueAfterFailure = false
@@ -59,6 +62,92 @@ final class HuusholdUITests: XCTestCase {
         app.buttons["That’s enough for now"].tap()
         XCTAssertTrue(app.buttons["Complete Clean the shower"].waitForExistence(timeout: 4), "stopping finishes nothing")
         XCTAssertFalse(app.buttons["Complete Book the daycare meeting"].exists)
+    }
+
+    private func launchInFinnish(_ extra: [String] = []) -> XCUIApplication {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments += ["-uitest"] + Self.finnish + extra
+        app.launch()
+        XCTAssertTrue(app.buttons["tab.Notes"].waitForExistence(timeout: 8))
+        return app
+    }
+
+    /// Finds a button by its Finnish text, opens it, and leaves a picture to check for cut-off words.
+    private func open(_ button: String, in app: XCUIApplication, _ picture: String) {
+        let named = NSPredicate(format: "identifier == %@ OR label BEGINSWITH %@", button, button)
+        let target = app.buttons.matching(named).firstMatch
+        XCTAssertTrue(target.waitForExistence(timeout: 5), button)
+        if !target.isHittable { scroll(to: target, in: app) }
+        target.tap()
+        sleep(1)
+        snapshot("fi-\(picture)")
+    }
+
+    func testFinnishHomeAndTasks() {
+        let app = launchInFinnish()
+        XCTAssertEqual(app.buttons["tab.Household"].label, "Kotitalous")
+        XCTAssertTrue(app.buttons["Vain yksi asia"].exists || app.buttons["one.start"].exists)
+        snapshot("fi-home")
+        open("calendar.open", in: app, "calendar")
+        app.buttons["tab.Home"].tap()
+        open("tasks.open", in: app, "tasks")
+        app.staticTexts["Varaa vasukeskustelu"].firstMatch.tap()
+        sleep(1)
+        snapshot("fi-task")
+        app.swipeUp()
+        snapshot("fi-task-end")
+        open("Tehtävän asetukset", in: app, "task-menu")
+        open("Muokkaa", in: app, "task-edit")
+        open("Peru", in: app, "task-back")
+        app.buttons["tab.Home"].tap()
+        open("capture.open", in: app, "capture")
+        app.terminate()
+
+        let again = launchInFinnish(["-uitestStuck"])
+        open("one.start", in: again, "one")
+        open("one.stuck", in: again, "stuck")
+        open("Pitää kirjoittaa jotain", in: again, "stuck-draft")
+    }
+
+    func testFinnishNotesHouseholdAndAsk() {
+        let app = launchInFinnish()
+        app.buttons["tab.Notes"].tap()
+        sleep(1)
+        snapshot("fi-notes")
+        let note = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Joulu 2026'")).firstMatch
+        XCTAssertTrue(note.waitForExistence(timeout: 4))
+        note.tap()
+        sleep(1)
+        snapshot("fi-note")
+        open("Muistion asetukset", in: app, "note-menu")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.9)).tap()
+        app.buttons["tab.Ask"].tap()
+        sleep(1)
+        snapshot("fi-ask")
+        app.buttons["tab.Household"].tap()
+        sleep(1)
+        snapshot("fi-household")
+        for part in 1...3 {
+            app.swipeUp()
+            snapshot("fi-household-\(part)")
+        }
+        open("Lisää rutiini", in: app, "routine")
+        open("Sulje", in: app, "routine-back")
+        open("Viikkokatsaus", in: app, "check-in")
+        app.terminate()
+
+        let again = launchInFinnish()
+        again.buttons["tab.Household"].tap()
+        open("Kodin asetukset", in: again, "settings")
+        again.swipeUp()
+        snapshot("fi-settings-end")
+        again.terminate()
+
+        let dates = launchInFinnish()
+        dates.buttons["tab.Household"].tap()
+        open("Tärkeät päivät", in: dates, "dates")
+        open("dates.add", in: dates, "date-new")
     }
 
     /// Each kind of help, with answers made up for the test.
@@ -171,6 +260,19 @@ final class HuusholdUITests: XCTestCase {
         add.tap()
         XCTAssertTrue(app.buttons["Complete Return the photo form"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["Complete The spring concert"].exists)
+        XCTAssertFalse(app.buttons["shared.waiting"].exists)
+    }
+
+    /// Kept as a note, it opens and there's nothing left to review.
+    func testSavingSomethingSharedAsANote() {
+        let app = launch(["-uitestShared"])
+        let save = app.buttons["shared.note"]
+        XCTAssertTrue(save.waitForExistence(timeout: 8))
+        save.tap()
+        XCTAssertTrue(app.staticTexts["Shared with Huushold"].waitForNonExistence(timeout: 5))
+        let words = NSPredicate(format: "label CONTAINS 'spring concert' OR value CONTAINS 'spring concert'")
+        XCTAssertTrue(app.descendants(matching: .any).matching(words).firstMatch.waitForExistence(timeout: 5))
+        snapshot("nest-shared-note")
         XCTAssertFalse(app.buttons["shared.waiting"].exists)
     }
 
@@ -412,6 +514,64 @@ final class HuusholdUITests: XCTestCase {
 
         button.tap()
         XCTAssertTrue(app.staticTexts["Quick capture"].waitForExistence(timeout: 4), "a tap opens it as before")
+    }
+
+    /// With an AI connected, what was said goes there first. When it can't be reached, the iPhone still helps.
+    func testARecordingGoesToTheConnectedAI() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchEnvironment["UITEST_SPEECH"] = "Call the plumber tomorrow"
+        app.launchArguments += [
+            "-uitest", "-AppleLanguages", "(en)", "-localClaude", "-ask.source", "claude", "-ask.agentAgreed", "NO", "-dev.localClaudeURL", "http://127.0.0.1:9/v1",
+        ]
+        app.launch()
+        let button = app.buttons["capture.open"]
+        XCTAssertTrue(button.waitForExistence(timeout: 8))
+        button.press(forDuration: 2)
+        let consent = app.alerts.buttons["Continue"]
+        XCTAssertTrue(consent.waitForExistence(timeout: 5), "asked once before anything is sent")
+        consent.tap()
+        let suggest = app.buttons["capture.suggest"]
+        XCTAssertTrue(suggest.waitForExistence(timeout: 15))
+        XCTAssertEqual(app.descendants(matching: .any)["capture.note"].firstMatch.value as? String, "Call the plumber tomorrow", "nothing said is lost")
+        snapshot("recording-unreachable")
+        suggest.tap()
+        let title = app.descendants(matching: .any).matching(identifier: "shared.title").firstMatch
+        XCTAssertTrue(title.waitForExistence(timeout: 5))
+        XCTAssertEqual(title.value as? String, "Call the plumber")
+    }
+
+    func testARecordingWithClaudeOnThisMac() async throws {
+        let bridge = URL(string: "http://127.0.0.1:8787/v1/models")!
+        let status = try? await (URLSession.shared.data(from: bridge).1 as? HTTPURLResponse)?.statusCode
+        try XCTSkipUnless(status == 200, "Start python3 Tools/claude-bridge.py to run this test.")
+        await MainActor.run {
+            continueAfterFailure = false
+            let app = XCUIApplication()
+            app.launchEnvironment["UITEST_SPEECH"] = "Mark book the daycare meeting as done and remind me to call the plumber tomorrow. What's left on the groceries?"
+            app.launchArguments += [
+                "-uitest", "-AppleLanguages", "(en)", "-localClaude", "-ask.source", "claude", "-ask.agentAgreed", "YES", "-dev.localClaudeURL", "http://127.0.0.1:8787/v1",
+            ]
+            app.launch()
+            let button = app.buttons["capture.open"]
+            XCTAssertTrue(button.waitForExistence(timeout: 8))
+            button.press(forDuration: 2)
+            let via = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Via Claude'")).firstMatch
+            XCTAssertTrue(via.waitForExistence(timeout: 180))
+            snapshot("recording-claude")
+            XCTAssertTrue(app.staticTexts["This is also in your general household chat in Ask Huushold."].exists)
+            let mine = app.switches["Only me"].firstMatch
+            scroll(to: mine, in: app)
+            mine.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
+            let again = app.staticTexts["This is also in your general private chat in Ask Huushold."]
+            XCTAssertTrue(again.waitForExistence(timeout: 180), "taken back and done again, privately")
+            let done = app.buttons["Done"].firstMatch
+            scroll(to: done, in: app)
+            snapshot("recording-claude-end")
+            done.tap()
+            XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'plumber'")).firstMatch.waitForExistence(timeout: 5))
+            XCTAssertFalse(app.buttons["shared.waiting"].exists)
+        }
     }
 
     func testWritingADescriptionOnTheTaskPage() {
@@ -676,6 +836,8 @@ final class HuusholdUITests: XCTestCase {
             XCTAssertEqual(name.value as? String, old)
             name.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: old.count) + new)
             app.alerts.buttons["Rename"].tap()
+            // On iOS 27 the keyboard can slide back in after typing and move the alert from under the tap.
+            if !app.alerts.firstMatch.waitForNonExistence(timeout: 2) { app.alerts.buttons["Rename"].tap() }
         }
         app.buttons["chat.shared.Plan the summer trip"].press(forDuration: 1)
         rename(from: "Plan the summer trip", to: "Summer")
@@ -882,7 +1044,7 @@ final class HuusholdUITests: XCTestCase {
         await MainActor.run {
             continueAfterFailure = false
             let app = XCUIApplication()
-            app.launchArguments += ["-uitest", "-localClaude", "-ask.source", "claude", "-ask.agentAgreed", "YES"]
+            app.launchArguments += ["-uitest", "-AppleLanguages", "(en)", "-localClaude", "-ask.source", "claude", "-ask.agentAgreed", "YES"]
             app.launch()
             app.buttons["briefing"].tap()
             let via = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Via Claude'")).firstMatch
@@ -1036,6 +1198,82 @@ final class HuusholdUITests: XCTestCase {
         snapshot("dust-gone")
     }
 
+    /// One tap pauses every routine, and another brings them back. With dust turned off, nothing gathers.
+    func testRoutinesPauseTogether() {
+        let app = launch(["-uitestDusty", "-dust.shown", "NO"])
+        snapshot("dust-off-home")
+        app.buttons["tab.Household"].tap()
+        XCTAssertTrue(app.staticTexts["0% fresh"].firstMatch.waitForExistence(timeout: 4))
+        snapshot("dust-off-household")
+        let pause = app.buttons["Pause routines"]
+        scroll(to: pause, in: app)
+        pause.tap()
+        let resume = app.buttons["Resume routines"]
+        XCTAssertTrue(resume.waitForExistence(timeout: 4))
+        app.swipeDown()
+        XCTAssertTrue(app.staticTexts["Routines are paused, so nothing is due."].waitForExistence(timeout: 4))
+        XCTAssertFalse(app.buttons["Complete Clean the shower"].exists)
+        snapshot("routines-paused")
+        scroll(to: resume, in: app)
+        resume.tap()
+        XCTAssertTrue(pause.waitForExistence(timeout: 4))
+        app.buttons["tab.Home"].tap()
+        app.buttons["Household settings"].tap()
+        let dust = app.switches["settings.dust"]
+        XCTAssertTrue(app.buttons["Done"].waitForExistence(timeout: 4))
+        scroll(to: dust, in: app)
+        XCTAssertEqual(dust.value as? String, "0")
+        snapshot("dust-setting")
+    }
+
+    /// Whoever ticks a task gets the credit. It can be given to the partner, and then thanked.
+    func testCreditAndThanksGoToWhoDidIt() {
+        let app = launch()
+        app.buttons["Complete Book the daycare meeting"].firstMatch.tap()
+        let by = app.buttons["done.by"]
+        XCTAssertTrue(by.waitForExistence(timeout: 5))
+        XCTAssertTrue(by.label.contains("Anna"), by.label)
+        snapshot("credit-mine")
+        by.tap()
+        app.buttons["Mikko"].firstMatch.tap()
+        let thank = app.buttons["Thank Mikko"]
+        XCTAssertTrue(thank.waitForExistence(timeout: 4))
+        sleep(1)
+        snapshot("credit-partner")
+        app.buttons["Back to Home"].tap()
+        let fold = app.buttons["4 done today"]
+        XCTAssertTrue(fold.waitForExistence(timeout: 4))
+        fold.tap()
+        XCTAssertTrue(thank.firstMatch.waitForExistence(timeout: 4))
+        snapshot("credit-home")
+        thank.firstMatch.tap()
+        XCTAssertTrue(app.images["Thanks sent to Mikko"].firstMatch.waitForExistence(timeout: 4))
+        snapshot("credit-thanked")
+    }
+
+    /// A rhythm can be chosen without the AI.
+    func testATaskCanRepeat() {
+        let app = launch()
+        app.staticTexts["Book the daycare meeting"].firstMatch.tap()
+        let options = app.buttons["Task options"]
+        XCTAssertTrue(options.waitForExistence(timeout: 5))
+        options.tap()
+        app.buttons["Edit"].tap()
+        let rhythm = app.buttons["task.repeat"].firstMatch
+        XCTAssertTrue(rhythm.waitForExistence(timeout: 4))
+        rhythm.tap()
+        XCTAssertTrue(app.buttons["Every month"].waitForExistence(timeout: 4))
+        snapshot("repeat-choices")
+        app.buttons["Another interval"].tap()
+        XCTAssertTrue(app.steppers.firstMatch.waitForExistence(timeout: 4))
+        snapshot("repeat-custom")
+        rhythm.tap()
+        app.buttons["Every month"].tap()
+        app.buttons["Save"].tap()
+        XCTAssertTrue(app.staticTexts["Every month"].waitForExistence(timeout: 4))
+        snapshot("repeat-task")
+    }
+
     /// Home folds away what was done today, routines too. Reopening a task takes it out again.
     func testHomeShowsWhatWasDoneToday() {
         let app = launch()
@@ -1161,7 +1399,7 @@ final class HuusholdUITests: XCTestCase {
         await MainActor.run {
             continueAfterFailure = false
             let app = XCUIApplication()
-            app.launchArguments += ["-uitest", "-localClaude", "-ask.source", "claude", "-ask.agentAgreed", "YES"]
+            app.launchArguments += ["-uitest", "-AppleLanguages", "(en)", "-localClaude", "-ask.source", "claude", "-ask.agentAgreed", "YES"]
             app.launch()
             app.buttons["tab.Ask"].tap()
             let field = app.textFields["ask.message"]
@@ -1339,7 +1577,9 @@ final class HuusholdUITests: XCTestCase {
             row.tap()
             let field = app.descendants(matching: .any).matching(NSPredicate(format: "value == 'Avocados'")).firstMatch
             XCTAssertTrue(field.waitForExistence(timeout: 4))
-            field.tap()
+            // Not tapped again: the line has the keyboard as soon as it opens, also after Undo.
+            let ready = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hasKeyboardFocus == true"), object: field)
+            XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 4), .completed, "the line has the keyboard")
             field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 10))
         }
         clear()

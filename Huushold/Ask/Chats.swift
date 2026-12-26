@@ -14,7 +14,7 @@ struct ChatThread: Hashable, Identifiable {
     /// A chat about a note or task goes by that one's name.
     var canRename: Bool { list == nil && task == nil }
     /// The first chat stays, empty.
-    var deleteLabel: String { isFirst ? "Clear chat" : "Delete chat" }
+    var deleteLabel: String { isFirst ? String(localized: "Clear chat") : String(localized: "Delete chat") }
 
     /// It's listed once it has a message.
     static func new(personal: Bool) -> ChatThread { ChatThread(personal: personal, topic: UUID()) }
@@ -48,9 +48,9 @@ extension Board {
         if let title = thread.list.flatMap({ lists[id: $0]?.title }) ?? thread.task.flatMap({ tasks[id: $0]?.title }) { return title }
         let lines = messages(in: thread)
         if let name = lines.lazy.compactMap(\.chatName).first { return name }
-        if thread.isFirst { return "General" }
+        if thread.isFirst { return String(localized: "General") }
         let first = (lines.first { !$0.assistant } ?? lines.first)?.text.withoutReplyLinks.trimmed.components(separatedBy: .newlines)[0] ?? ""
-        guard first.count > 60 else { return first.isEmpty ? "New chat" : first }
+        guard first.count > 60 else { return first.isEmpty ? String(localized: "New chat") : first }
         return first.prefix(60).trimmingCharacters(in: .whitespaces) + "…"
     }
 
@@ -123,7 +123,7 @@ struct ChatsList: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             if let back {
-                PageHeader("Chats") {
+                PageHeader(String(localized: "Chats")) {
                     Button(action: back) {
                         Image(systemName: "xmark").font(.system(size: 19, weight: .regular)).frame(width: 40, height: 40)
                             .contentShape(Rectangle())
@@ -142,7 +142,7 @@ struct ChatsList: View {
         }
     }
 
-    private func section(_ title: String, personal: Bool) -> some View {
+    private func section(_ title: LocalizedStringKey, personal: Bool) -> some View {
         VStack(spacing: 0) {
             NestHeading(title) {
                 Menu {
@@ -204,9 +204,9 @@ struct ChatsList: View {
     }
 
     private func preview(_ chat: ChatSummary) -> String {
-        guard let last = chat.last else { return "Ask about anything at home" }
+        guard let last = chat.last else { return String(localized: "Ask about anything at home") }
         let text = last.text.withoutReplyLinks.replacingOccurrences(of: "\n", with: " ")
-        return last.author == store.me ? "You: \(text)" : "\(last.author): \(text)"
+        return last.author == store.me ? String(localized: "You: \(text)") : "\(last.author): \(text)"
     }
 
     private func when(_ date: Date) -> String {

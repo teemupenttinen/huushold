@@ -3,11 +3,11 @@ import Foundation
 extension ListKind {
     var nestName: String {
         switch self {
-        case .checklist: "Note"
-        case .packing: "Packing list"
-        case .schedule: "Schedule"
-        case .template: "Template"
-        case .groceries: "Groceries"
+        case .checklist: String(localized: "Note")
+        case .packing: String(localized: "Packing list")
+        case .schedule: String(localized: "Schedule")
+        case .template: String(localized: "Template")
+        case .groceries: String(localized: "Groceries")
         }
     }
 
@@ -24,17 +24,17 @@ extension ListKind {
 
 extension NestList {
     var checkedCount: Int { items.filter(\.checked).count }
-    var isChristmas: Bool { title.localizedCaseInsensitiveContains("christmas") }
+    var isChristmas: Bool { ["christmas", "joulu"].contains { title.localizedCaseInsensitiveContains($0) } }
     var listSubtitle: String {
-        if archived != nil { return "Archived" }
-        if personal { return "Private" }
+        if archived != nil { return String(localized: "Archived") }
+        if personal { return String(localized: "Private") }
         switch kind {
         case .schedule:
             let days = Set(items.map(\.section).filter { !$0.isEmpty }).count
-            return days == 0 ? "Schedule" : "\(days) \(days == 1 ? "day" : "days")"
-        case .packing, .groceries: return "\(remaining) left"
-        case .template: return "\(items.count) items"
-        case .checklist: return checks.isEmpty ? "" : "\(checkedCount) of \(checks.count)"
+            return days == 0 ? String(localized: "Schedule") : days == 1 ? String(localized: "1 day") : String(localized: "\(days) days")
+        case .packing, .groceries: return String(localized: "\(remaining) left")
+        case .template: return String(localized: "\(items.count) items")
+        case .checklist: return checks.isEmpty ? "" : String(localized: "\(checkedCount) of \(checks.count)")
         }
     }
 }
@@ -59,8 +59,7 @@ enum ListPlanning {
         var entries = [ListItem]()
         for part in body.split(whereSeparator: \.isNewline) {
             var text = String(part).listTrimmed
-            let marker =
-                text.listMatch(#"^(?:[-*]\s+)?(?:\[[ xX]\]|☐|☑|☒|○|◯|◉|●|✓|✔|✅|▫|•|[-*] |[0-9]+[.)] )\s*"#) ?? ""
+            let marker = marker(of: text)
             text = String(text.dropFirst(marker.count)).listTrimmed
             guard !text.isEmpty else { continue }
             let day =
@@ -84,6 +83,47 @@ enum ListPlanning {
         return entries
     }
 
+    /// The bullet, number or tick box a line starts with.
+    private static func marker(of line: String) -> String {
+        line.listMatch(#"^(?:[-*]\s+)?(?:\[[ xX]\]|☐|☑|☒|○|◯|◉|●|✓|✔|✅|▫|•|[-*] |[0-9]+[.)] )\s*"#) ?? ""
+    }
+
+    /// Shared text as a note with nothing left out: a list gets an entry for each line, and other text stays as text.
+    static func note(from item: SharedItem, personal: Bool) -> NestList {
+        var lines = item.text.components(separatedBy: .newlines).map(\.listTrimmed)
+        lines = Array(lines.drop(while: \.isEmpty))
+        let first = lines.first ?? ""
+        let rest = Array(lines.dropFirst())
+        var title = item.title.listTrimmed
+        if title.isEmpty {
+            title = String(first.dropFirst(marker(of: first).count)).trimmingCharacters(in: CharacterSet(charactersIn: "# :"))
+            // The first line is only a title when it's set apart from the rest. Otherwise it's an entry too, so it stays.
+            let next = rest.drop(while: \.isEmpty)
+            let spaced = rest.first?.isEmpty == true && next.dropFirst().first?.isEmpty == false
+            let marked = next.first.map { !marker(of: $0).isEmpty } ?? false
+            if marker(of: first).isEmpty, !first.hasSuffix(":"), first.count <= 120, spaced || marked { lines = rest }
+        } else if first == title, rest.contains(where: { !$0.isEmpty }) {
+            lines = rest
+        }
+        let filled = lines.filter { !$0.isEmpty }
+        let sentences = filled.count { $0.count > 80 || $0.hasSuffix(".") }
+        let isList = filled.count { !marker(of: $0).isEmpty } > 1 || (filled.count > 2 && sentences * 3 < filled.count)
+        var note = NestList(id: item.id, title: String(title.prefix(120)), personal: personal, useForSuggestions: !personal)
+        if isList {
+            let body = filled.joined(separator: "\n")
+            note.items = parse(body, kind: .checklist)
+            // Also the headings with nothing under them.
+            var seen = Set<String>()
+            let headings = filled.filter { marker(of: $0).isEmpty && ($0.hasSuffix(":") || $0.hasPrefix("# ")) }
+                .map { $0.trimmingCharacters(in: CharacterSet(charactersIn: "# :")) }.filter { !$0.isEmpty && seen.insert($0).inserted }
+            if !headings.isEmpty { note.sections = headings }
+        } else if !filled.isEmpty {
+            note.items = [.text(lines.joined(separator: "\n").listTrimmed)]
+        }
+        if let link = item.link.flatMap({ WebLink($0, title: item.title) }) { note.items.append(.link(link)) }
+        return note
+    }
+
     static func append(_ item: ListItem, to items: inout [ListItem], kind: ListKind) {
         guard kind == .groceries, item.isCheck else {
             items.append(item)
@@ -98,15 +138,16 @@ enum ListPlanning {
         if next.section.isEmpty {
             let categories = [
                 (
-                    "Fresh produce",
+                    String(localized: "Fresh produce"),
                     [
-                        "apple", "orange", "banana", "salad", "spinach", "avocado", "onion", "potato", "tomato",
-                        "clementine",
+                        "apple", "orange", "banana", "salad", "spinach", "avocado", "onion", "potato", "tomato", "clementine",
+                        "omena", "appelsiini", "banaani", "salaatti", "pinaatti", "sipuli", "peruna", "tomaatti", "klementiini",
+                        "kurkku", "porkkana",
                     ]
                 ),
-                ("Chilled", ["egg", "milk", "butter", "cream", "cheese", "yogurt"]),
-                ("Bakery", ["bread", "bun", "loaf", "bagel"]),
-                ("Pantry", ["coffee", "oat", "rice", "flour", "sugar", "pasta"]),
+                (String(localized: "Chilled"), ["egg", "milk", "butter", "cream", "cheese", "yogurt", "muna", "maito", "kerma", "juusto", "jogurtti", "jugurtti", "rahka"]),
+                (String(localized: "Bakery"), ["bread", "bun", "loaf", "bagel", "leipä", "sämpylä", "pulla"]),
+                (String(localized: "Pantry"), ["coffee", "oat", "rice", "flour", "sugar", "pasta", "kahvi", "kaura", "riisi", "jauho", "sokeri"]),
             ]
             next.section = categories.first { group in group.1.contains { next.title.listKey.contains($0) } }?.0 ?? ""
         }
@@ -131,8 +172,8 @@ enum ListPlanning {
     }
 
     static func scheduleName(_ name: String) -> String {
-        guard let year = nextYear(name) else { return "\(name) schedule" }
-        return name.replacingOccurrences(of: "\(year - 1)", with: "schedule \(year - 1)")
+        guard let year = nextYear(name) else { return String(localized: "\(name) schedule") }
+        return name.replacingOccurrences(of: "\(year - 1)", with: String(localized: "schedule \(String(year - 1))"))
     }
 
     /// Move dates one year on: keep the day and month, recalculate the weekday.
@@ -180,6 +221,7 @@ enum ListPlanning {
             formatter.dateFormat = (longWeekday ? "EEEE" : "EEE") + " d " + (longMonth ? "MMMM" : "MMM")
             result = (result as NSString).replacingCharacters(in: match.range, with: formatter.string(from: moved))
         }
+        result = redatedFinnish(result, year: year, calendar: calendar)
         // Plain years: both years a list can span move on by one ("1 Jan 2027" → "1 Jan 2028").
         if let years = try? NSRegularExpression(pattern: "\\b(\(year - 1)|\(year))\\b") {
             let current = result as NSString
@@ -187,6 +229,39 @@ enum ListPlanning {
                 let value = Int(current.substring(with: match.range))! + 1
                 result = (result as NSString).replacingCharacters(in: match.range, with: String(value))
             }
+        }
+        return result
+    }
+
+    private static let finnishMonths = [
+        "tammi", "helmi", "maalis", "huhti", "touko", "kesä", "heinä", "elo", "syys", "loka", "marras", "joulu",
+    ]
+
+    /// The same for "to 24.12." and "torstai 24. joulukuuta".
+    private static func redatedFinnish(_ text: String, year: Int, calendar: Calendar) -> String {
+        let weekdays = ["sunnuntai", "maanantai", "tiistai", "keskiviikko", "torstai", "perjantai", "lauantai"]
+        let pattern = #"\b(ma|ti|ke|to|pe|la|su|(?:maanan|tiis|tors|perjan|lauan|sunnun)tai|keskiviikko)(na)?(\s+(\d{1,2})\.\s*(?:(\d{1,2})\.|([a-zä]+)kuuta))"#
+        guard let regex = try? NSRegularExpression(pattern: pattern, options: .caseInsensitive) else { return text }
+        var result = text
+        let source = text as NSString
+        for match in regex.matches(in: text, range: NSRange(location: 0, length: source.length)).reversed() {
+            func part(_ index: Int) -> String? {
+                let range = match.range(at: index)
+                return range.location == NSNotFound ? nil : source.substring(with: range)
+            }
+            guard let old = part(1), let day = part(4).flatMap({ Int($0) }),
+                let month = part(5).flatMap({ Int($0) }) ?? part(6).flatMap({ finnishMonths.firstIndex(of: $0.lowercased()) }).map({ $0 + 1 })
+            else { continue }
+            func weekday(_ y: Int) -> String? {
+                let parts = DateComponents(year: y, month: month, day: day)
+                guard parts.isValidDate(in: calendar), let date = calendar.date(from: parts) else { return nil }
+                return weekdays[calendar.component(.weekday, from: date) - 1]
+            }
+            let oldYear = [year - 1, year].first { weekday($0)?.hasPrefix(old.lowercased()) ?? false }
+            guard var moved = weekday(oldYear.map { $0 + 1 } ?? year) else { continue }
+            if old.count == 2 { moved = String(moved.prefix(2)) }
+            if old.first?.isUppercase == true { moved = moved.sentenceCased }
+            result = (result as NSString).replacingCharacters(in: match.range, with: moved + (part(2) ?? "") + (part(3) ?? ""))
         }
         return result
     }
@@ -204,7 +279,7 @@ enum ListPlanning {
             copy.created = Date()
             copy.linkedID = original.linkedID.flatMap { listIDs[$0] }
             copy.title =
-                index == 0 ? title : (year == nil ? "\(original.title) copy" : redated(original.title, year: year))
+                index == 0 ? title : (year == nil ? String(localized: "\(original.title) copy") : redated(original.title, year: year))
             if copy.kind == .template { copy.kind = .checklist }
             copy.pinned = false
             copy.archived = nil
@@ -224,13 +299,21 @@ enum ListPlanning {
     }
 
     static func matches(day: String, item: ListItem) -> Bool {
-        let pattern = #"\b\d{1,2}\s+[a-z]{3}"#
-        guard let value = day.listKey.listMatch(pattern) else { return false }
-        return item.detail.listKey.listMatch(pattern) == value
+        guard let value = date(in: day) else { return false }
+        return date(in: item.detail) == value
+    }
+
+    /// A day to compare by: "24 dec", or "24.12" for "24.12." and "24. joulukuuta".
+    private static func date(in text: String) -> String? {
+        if let english = text.listKey.listMatch(#"\b\d{1,2}\s+[a-z]{3}"#) { return english }
+        if let numbers = text.listKey.listMatch(#"\b\d{1,2}\.\s?\d{1,2}(?=\.)"#) { return numbers.replacingOccurrences(of: " ", with: "") }
+        guard let words = text.listKey.listMatch(#"\b\d{1,2}\.\s?[a-zä]+(?=kuuta)"#) else { return nil }
+        let parts = words.components(separatedBy: ".")
+        return finnishMonths.firstIndex(of: parts[1].trimmed).map { "\(parts[0]).\($0 + 1)" }
     }
 
     static func time(in detail: String) -> String {
-        detail.listMatch(#"\b(?:[01]?\d|2[0-3]):[0-5]\d\b"#) ?? ""
+        detail.listMatch(#"\b(?:[01]?\d|2[0-3]):[0-5]\d\b"#) ?? detail.listMatch(#"(?<=klo )(?:[01]?\d|2[0-3])(?:\.[0-5]\d)?\b"#) ?? ""
     }
 
     static func repeatedItem(in lists: [NestList], memories: [Memory], subject: UUID? = nil, excluded: Set<String> = [])
@@ -248,18 +331,18 @@ enum ListPlanning {
                     })
                 else { continue }
                 return Memory(
-                    id: item.id, text: "Pack \(item.title) for overnight trips.",
-                    source: "\(list.title) and \(other.title)")
+                    id: item.id, text: String(localized: "Pack \(item.title) for overnight trips."),
+                    source: String(localized: "\(list.title) and \(other.title)"))
             }
         }
         return nil
     }
 
     static func packingItem(from memory: Memory) -> String? {
-        guard !memory.personal, memory.text.listKey.hasPrefix("pack ") else { return nil }
+        guard !memory.personal, ["pack ", "pakkaa "].contains(where: memory.text.listKey.hasPrefix) else { return nil }
         let name = memory.text
-            .replacingOccurrences(of: #"(?i)^pack\s+(?:the\s+)?"#, with: "", options: .regularExpression)
-            .replacingOccurrences(of: #"(?i)\s+(?:for|on|when)\s+.*$"#, with: "", options: .regularExpression)
+            .replacingOccurrences(of: #"(?i)^(?:pack\s+(?:the\s+)?|pakkaa\s+)"#, with: "", options: .regularExpression)
+            .replacingOccurrences(of: #"(?i)\s+(?:for|on|when|kun)\s+.*$|\s+\S*matk\w*$|:.*$"#, with: "", options: .regularExpression)
             .trimmingCharacters(in: .punctuationCharacters).listTrimmed
         guard let first = name.first, name.count <= 80 else { return nil }
         return first.uppercased() + name.dropFirst()

@@ -64,25 +64,53 @@ extension ChatGPTClient {
         Never claim a change you didn't make with a tool.
         """
 
-    /// Added for a brain dump from Quick capture.
-    static let captureInstructions = """
-        The user is emptying their head into Huushold. Sort every piece into the right place without asking: \
+    /// Where each piece goes when nobody says what to do with it.
+    private static let sorting = """
         things to do become tasks with dates and owners when they are stated or obvious; \
         things to buy, pack or bring go onto the matching existing list; \
         recurring chores become routines; \
         facts worth keeping (sizes, codes, preferences, where things are, contacts, allergies, how something works) go to memory; \
         birthdays, renewals, inspections and expiry dates are saved with save_date. \
-        Skip nothing. Then reply with one short sentence.
+        Skip nothing.
         """
+
+    /// How a request came in, which decides the extra instructions it gets.
+    enum Intake {
+        case chat
+        /// A brain dump from Quick capture.
+        case capture
+        /// Said while holding the middle button. It can ask for anything, like a question in the chat.
+        case spoken
+
+        @MainActor var instructions: String {
+            switch self {
+            case .chat: ""
+            case .capture:
+                "The user is emptying their head into Huushold. Sort every piece into the right place without asking: \(sorting) Then reply with one short sentence."
+            case .spoken:
+                """
+                The user said this out loud and speech recognition wrote it down, so put right what was clearly misheard. It can hold several things at once. \
+                Do whatever is asked, such as adding, changing, moving, completing or deleting something, answering a question or looking something up. \
+                Sort what is only mentioned into the right place: \(sorting) Add nothing that wasn't said. \
+                If it isn't clear which existing record to change or delete, leave it and ask. \
+                Then reply with one short sentence, or with the answer when something was asked.
+                """
+            }
+        }
+
+        @MainActor var tools: [[String: Any]] {
+            self == .capture ? AgentRun.tools.filter { $0["name"] as? String != "search_web" } : AgentRun.tools
+        }
+    }
     static let maxRounds = 10
 
     static func act(
-        _ question: String, images: [Data] = [], capture: Bool = false, run: AgentRun, context: String,
+        _ question: String, images: [Data] = [], intake: Intake = .chat, run: AgentRun, context: String,
         route: OpenAIRoute, progress: @escaping (String) -> Void
     ) async throws -> Reply {
         do {
             return try await perform(
-                question, images: images, capture: capture, run: run, context: context, route: route,
+                question, images: images, intake: intake, run: run, context: context, route: route,
                 progress: progress)
         } catch {
             throw route.explain(error)
@@ -155,11 +183,11 @@ extension ChatGPTClient {
     // MARK: Requests
 
     private static func perform(
-        _ question: String, images: [Data], capture: Bool, run: AgentRun, context: String, route: OpenAIRoute,
+        _ question: String, images: [Data], intake: Intake, run: AgentRun, context: String, route: OpenAIRoute,
         progress: (String) -> Void
     ) async throws -> Reply {
         var input = [firstMessage(question, context: context, images: images)]
-        let instructions = capture ? agentInstructions + "\n\n" + captureInstructions : agentInstructions
+        let instructions = [agentInstructions, intake.instructions, AppLanguage.reply].filter { !$0.isEmpty }.joined(separator: "\n\n")
         // Reasoning models need their encrypted reasoning back between rounds.
         // Models without reasoning refuse the option, so drop it once if refused.
         var withReasoning = true
@@ -168,7 +196,7 @@ extension ChatGPTClient {
             try Task.checkCancellation()
             var body: [String: Any] = [
                 "store": false, "instructions": instructions, "input": input,
-                "tools": capture ? AgentRun.tools.filter { $0["name"] as? String != "search_web" } : AgentRun.tools,
+                "tools": intake.tools,
                 "parallel_tool_calls": true,
             ]
             if withReasoning { body["include"] = ["reasoning.encrypted_content"] }
@@ -219,13 +247,13 @@ extension ChatGPTClient {
                 let answer = text.trimmed
                 if answer.isEmpty {
                     if run.lines.isEmpty { throw ChatFailure.incomplete }
-                    return Reply(text: "Done.", via: route.via)
+                    return Reply(text: String(localized: "Done."), via: route.via)
                 }
                 return Reply(text: answer, via: route.via)
             }
             round += 1
         }
-        return Reply(text: "I stopped after \(maxRounds) rounds of changes. Here’s what I did so far.", via: route.via)
+        return Reply(text: String(localized: "I stopped after \(maxRounds) rounds of changes. Here’s what I did so far."), via: route.via)
     }
 
     /// The question, the household notes and any photos, as one user message.
@@ -277,6 +305,7 @@ extension ChatGPTClient {
         guard let chosen = route.model ?? model else { throw ChatFailure.noModel }
         var body = body
         body["model"] = chosen
+        if let effort = effort(for: chosen) { body["reasoning"] = ["effort": effort] }
         var request = URLRequest(url: route.base.appendingPathComponent("responses"))
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")

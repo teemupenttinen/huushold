@@ -16,7 +16,11 @@ struct TodayView: View {
     /// The same count the briefing shows, from dates and routines alone.
     private var briefingHint: String {
         let due = BriefingMaker.local(store).should.count
-        return due == 0 ? "Nothing urgent. See what could be done" : "\(due) thing\(due == 1 ? "" : "s") for today, and what could be done next"
+        switch due {
+        case 0: return String(localized: "Nothing urgent. See what could be done")
+        case 1: return String(localized: "1 thing for today, and what could be done next")
+        default: return String(localized: "\(due) things for today, and what could be done next")
+        }
     }
 
     var body: some View {
@@ -26,7 +30,7 @@ struct TodayView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: .sectionGap) {
                     PageHeader(
-                        Date.now.formatted(.dateTime.weekday(.wide)), subtitle: Date.now.formatted(.dateTime.day().month(.wide)),
+                        Date.now.formatted(.dateTime.weekday(.wide)).sentenceCased, subtitle: Date.now.formatted(.dateTime.day().month(.wide)),
                         sparkle: PageSparkle(label: "Plan my day. \(briefingHint)", identifier: "briefing") { store.showBriefing = true })
                     SharedWaiting()
                     TodayCalendarSection()
@@ -136,7 +140,7 @@ struct TodayView: View {
 
 /// What's finished, folded away under one quiet line.
 struct FoldedDone<Rows: View>: View {
-    let title: String
+    let title: LocalizedStringKey
     let empty: Bool
     @Binding var expanded: Bool
     @ViewBuilder let rows: Rows
@@ -168,15 +172,18 @@ struct TaskRow: View {
 
     var body: some View {
         let done = task.completed != nil
+        // Older ones would only make a long list of hearts to give.
+        let recent = task.completed.map { $0 > .now.addingTimeInterval(-7 * 24 * 3600) } ?? false
         let info = done ? "" : task.due.map(Self.day) ?? ""
-        let detail = [task.personal ? "Only you" : "", info].filter { !$0.isEmpty }.joined(separator: " · ")
+        let detail = [task.personal ? String(localized: "Only you") : "", info].filter { !$0.isEmpty }.joined(separator: " · ")
         HStack(spacing: 14) {
             TickButton(done, label: done ? "Reopen \(task.title)" : "Complete \(task.title)") {
                 if done { store.reopen(task.id) } else { store.complete(task) }
             }
             NavigationLink(value: Route.task(task.id)) {
-                RowText(title: task.title, detail: detail, owner: task.owner, done: done)
+                RowText(title: task.title, detail: detail, owner: task.doer, done: done)
             }.buttonStyle(.plain)
+            if recent { ThanksHeart(task: task) }
         }
         .swipeToDelete(task.id) { store.deleteTask(task.id) }
     }
@@ -184,9 +191,9 @@ struct TaskRow: View {
     /// The due day as people say it: "Today", "Tomorrow", then the date.
     static func day(_ due: Date) -> String {
         let calendar = Calendar.current
-        if calendar.isDateInToday(due) { return "Today" }
-        if calendar.isDateInTomorrow(due) { return "Tomorrow" }
-        if calendar.isDateInYesterday(due) { return "Yesterday" }
+        if calendar.isDateInToday(due) { return String(localized: "Today") }
+        if calendar.isDateInTomorrow(due) { return String(localized: "Tomorrow") }
+        if calendar.isDateInYesterday(due) { return String(localized: "Yesterday") }
         return due.formatted(.dateTime.weekday(.abbreviated).day().month())
     }
 }
@@ -219,7 +226,7 @@ struct NewTaskField: View {
     var body: some View {
         HStack(spacing: 14) {
             Tick(false).accessibilityHidden(true)
-            LineField(prompt: "New task", text: $draft, identifier: "newtask.field", onReturn: { save() != nil }, onEnd: finish)
+            LineField(prompt: String(localized: "New task"), text: $draft, identifier: "newtask.field", onReturn: { save() != nil }, onEnd: finish)
             if !draft.trimmed.isEmpty {
                 Button("Details", systemImage: "info.circle") { openDetails() }
                     .labelStyle(.iconOnly).font(.system(size: 20)).foregroundStyle(Color.violet)
@@ -262,6 +269,8 @@ struct NewTaskField: View {
 /// Quick capture: empty your head. With OpenAI, Huushold sorts everything into
 /// tasks, lists, routines and memory and shows what it did, with Undo. Without
 /// it, lines become tasks to review, or memories.
+///
+/// What was said while holding the middle button comes here too, and is sent right away.
 struct CaptureView: View {
     @Environment(NestStore.self) private var store
     @Environment(OpenAIKey.self) private var apiKey
@@ -269,6 +278,10 @@ struct CaptureView: View {
     @Environment(\.dismiss) private var dismiss
     @AppStorage("ask.source") private var source = "local"
     @AppStorage("ask.agentAgreed") private var agreed = false
+    /// What was said, when it came from the middle button.
+    var said: SharedItem? = nil
+    /// Suggest from it on this iPhone instead.
+    var suggest: () -> Void = {}
     @State private var note = ""
     @State private var images: [Data] = []
     @State private var drafts: [NestTask] = []
@@ -279,6 +292,7 @@ struct CaptureView: View {
     @State private var problem: String?
     @State private var consent = false
     @State private var savedMemories = 0
+    @State private var discarding = false
 
     private var route: OpenAIRoute? { OpenAIRoute.current(key: apiKey, account: account, source: source) }
     private var empty: Bool { note.trimmed.isEmpty && (route == nil || images.isEmpty) }
@@ -286,7 +300,7 @@ struct CaptureView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
-                SheetTop(title: "Quick capture")
+                SheetTop(title: said == nil ? "Quick capture" : "You said")
                 if let result, let line = store.board.messages[id: result] {
                     outcome(line)
                 } else {
@@ -298,14 +312,25 @@ struct CaptureView: View {
             drafts = []
             savedMemories = 0
         }
+        .onAppear {
+            guard let said, note.isEmpty else { return }
+            note = said.text
+            if agreed { sort() } else { consent = true }
+        }
         .onDisappear { working?.cancel() }
         .scrollDismissesKeyboard(.interactively).padding(.top, 16).background(Color.snow)
+        .confirmationDialog("Discard what you said?", isPresented: $discarding, titleVisibility: .visible) {
+            Button("Discard", role: .destructive) {
+                if let said { store.finishShared(said) }
+                dismiss()
+            }
+        }
         .alert("Let OpenAI manage your household?", isPresented: $consent) {
             Button("Continue") {
                 agreed = true
                 sort()
             }
-            Button("Cancel", role: .cancel) {}
+            Button("Cancel", role: .cancel) { if said != nil { suggest() } }
         } message: {
             Text(
                 "Huushold sends what you capture, any photos, and your tasks, notes, routines and memory to OpenAI. It then files everything right away and shows each change with Undo."
@@ -342,13 +367,24 @@ struct CaptureView: View {
             }.panel()
             Button("Stop", role: .cancel) { working?.cancel() }.font(.nest(15, .semibold))
         } else if route != nil {
-            Text(
-                "Huushold turns this into tasks, notes, routines and memories, and shows you everything it did. Scan a letter or invitation with +."
-            ).foregroundStyle(Color.muted).font(.nest(15))
+            if said == nil {
+                Text(
+                    "Huushold turns this into tasks, notes, routines and memories, and shows you everything it did. Scan a letter or invitation with +."
+                ).foregroundStyle(Color.muted).font(.nest(15))
+            }
             if let problem { Text(problem).foregroundStyle(.red).font(.nest(14)) }
             PrimaryButton("Sort it out", icon: "sparkles") { agreed ? sort() : (consent = true) }
                 .disabled(empty)
                 .accessibilityIdentifier("capture.sort")
+            if said != nil {
+                if problem != nil {
+                    Button("Get suggestions on this iPhone", systemImage: "iphone") { suggest() }
+                        .font(.nest(15, .semibold)).foregroundStyle(Color.violet)
+                        .accessibilityIdentifier("capture.suggest")
+                }
+                Button("Discard", role: .destructive) { discarding = true }
+                    .font(.nest(15, .medium)).foregroundStyle(Color.muted).frame(maxWidth: .infinity, minHeight: 44)
+            }
         } else {
             localReview
         }
@@ -412,21 +448,31 @@ struct CaptureView: View {
     }
 
     @ViewBuilder private func outcome(_ line: ChatLine) -> some View {
-        Label("Sorted", systemImage: "sparkles").font(.display(24))
+        if said == nil {
+            Label("Sorted", systemImage: "sparkles").font(.display(24))
+        } else {
+            Text(note).font(.nest(16, .regular)).frame(maxWidth: .infinity, alignment: .leading).panel()
+        }
         Group {
             ReplyText(text: line.text, line: line)
             if let log = line.actions { ActionsCard(messageID: line.id, log: log) }
         }.opensLinksOnTop()
         Text(line.via).font(.nest(12)).foregroundStyle(Color.muted)
-        Text("This is also in your general \(line.personal ? "private" : "household") chat in Ask Huushold.")
+        Text(line.personal ? "This is also in your general private chat in Ask Huushold." : "This is also in your general household chat in Ask Huushold.")
             .font(.nest(13)).foregroundStyle(Color.muted)
+        if said != nil {
+            // It was sent without asking whose it is, so switching takes it all back and does it again.
+            Toggle("Only me", isOn: Binding(get: { personal }, set: { redo(line, personal: $0) })).tint(.violet)
+        }
         PrimaryButton("Done", icon: "checkmark") { dismiss() }
-        Button("Capture more") {
-            result = nil
-            note = ""
-            images = []
-            progress = []
-        }.font(.nest(15, .semibold)).foregroundStyle(Color.violet)
+        if said == nil {
+            Button("Capture more") {
+                result = nil
+                note = ""
+                images = []
+                progress = []
+            }.font(.nest(15, .semibold)).foregroundStyle(Color.violet)
+        }
     }
 
     private func sort() {
@@ -438,13 +484,23 @@ struct CaptureView: View {
         working = Task {
             defer { working = nil }
             let outcome = await AskRunner.run(
-                text, images: photos, capture: true, personal: personal, store: store, route: route
+                text, images: photos, intake: said == nil ? .capture : .spoken, personal: personal, store: store, route: route
             ) { progress = $0 }
             switch outcome {
-            case .answered(let id): result = id
+            case .answered(let id):
+                result = id
+                // Also when it was stopped halfway, so what's done isn't done again from Home.
+                if let said { store.finishShared(said) }
             case .failed(let message): problem = message
             }
         }
+    }
+
+    private func redo(_ line: ChatLine, personal: Bool) {
+        store.takeBack(line.id)
+        self.personal = personal
+        result = nil
+        sort()
     }
 
     /// Without OpenAI: each line becomes a memory, filed under no topic.
@@ -453,7 +509,7 @@ struct CaptureView: View {
         let known = Set(store.board.memories.map { $0.text.lowercased() })
         let fresh = lines.filter { !known.contains($0.lowercased()) }
         store.board.memories += fresh.map {
-            Memory(text: $0, source: "Quick capture · \(store.me)", personal: personal, added: .now)
+            Memory(text: $0, source: String(localized: "Quick capture · \(store.me)"), personal: personal, added: .now)
         }
         savedMemories = fresh.isEmpty ? -1 : fresh.count
     }

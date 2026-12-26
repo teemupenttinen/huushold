@@ -1,4 +1,4 @@
-import Foundation
+import SwiftUI
 
 /// Help with whatever keeps someone from going on with a task. Only that task and the household's memory are sent,
 /// and nothing changes until the person says so.
@@ -10,6 +10,7 @@ enum StuckHelp {
         case find = "I need to find something out"
         case choose = "I can’t decide"
 
+        var title: LocalizedStringKey { LocalizedStringKey(rawValue) }
         var icon: String {
             switch self {
             case .big: "square.split.2x1"
@@ -20,10 +21,10 @@ enum StuckHelp {
         }
         var working: String {
             switch self {
-            case .big: "Finding smaller steps…"
-            case .write: "Writing a draft…"
-            case .find: "Looking it up…"
-            case .choose: "Narrowing it down…"
+            case .big: String(localized: "Finding smaller steps…")
+            case .write: String(localized: "Writing a draft…")
+            case .find: String(localized: "Looking it up…")
+            case .choose: String(localized: "Narrowing it down…")
             }
         }
     }
@@ -57,7 +58,7 @@ enum StuckHelp {
         let links = finds.finds.compactMap { item in
             WebLink(
                 item.url, title: item.title, price: item.price,
-                detail: item.details + (item.checked || item.price.isEmpty ? "" : (item.details.isEmpty ? "" : " · ") + "price not checked"),
+                detail: item.details + (item.checked || item.price.isEmpty ? "" : (item.details.isEmpty ? "" : " · ") + String(localized: "price not checked")),
                 note: item.note)
         }
         return .found([known, finds.answer.trimmed].filter { !$0.isEmpty }.joined(separator: "\n\n"), Array(links.prefix(3)))

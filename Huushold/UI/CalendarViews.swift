@@ -81,7 +81,11 @@ struct EventRow: View {
         .padding(.vertical, 10)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(event.title), \(event.timeRange)\(event.location.isEmpty ? "" : ", \(event.location)")\(comments == 0 ? "" : ", \(comments) comment\(comments == 1 ? "" : "s")")")
+        .accessibilityLabel(
+            [
+                event.title, event.timeRange, event.location,
+                comments == 0 ? "" : comments == 1 ? String(localized: "1 comment") : String(localized: "\(comments) comments"),
+            ].filter { !$0.isEmpty }.joined(separator: ", "))
     }
 }
 
@@ -101,7 +105,7 @@ struct EventDetailView: View {
                 VStack(alignment: .leading, spacing: 10) {
                     Text(event.title).font(.page).tracking(-0.9).fixedSize(horizontal: false, vertical: true)
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(event.start, format: .dateTime.weekday(.wide).day().month(.wide)).foregroundStyle(Color.ink)
+                        Text(event.start.formatted(.dateTime.weekday(.wide).day().month(.wide)).sentenceCased).foregroundStyle(Color.ink)
                         Text(event.timeRange).foregroundStyle(Color.muted)
                     }.font(.nest(16, .regular))
                 }
@@ -133,7 +137,7 @@ struct EventDetailView: View {
                     ActionLink("Get ready with Huushold", icon: "sparkles") {
                         store.ask(
                             prompt:
-                                "Help us get ready for \(event.title) on \(event.start.formatted(.dateTime.weekday(.wide).day().month().hour().minute()))"
+                                String(localized: "Help us get ready for \(event.title) on \(event.start.formatted(.dateTime.weekday(.wide).day().month().hour().minute()))")
                         )
                     }
                     }
@@ -149,7 +153,7 @@ struct EventDetailView: View {
     }
 
     /// The icon says what the value is; VoiceOver reads its name.
-    private func detail(_ title: String, _ value: String, icon: String) -> some View {
+    private func detail(_ title: LocalizedStringKey, _ value: String, icon: String) -> some View {
         HStack(spacing: 14) {
             Image(systemName: icon).font(.system(size: 16)).foregroundStyle(Color.muted).frame(width: 22)
                 .accessibilityLabel(title)
@@ -159,11 +163,11 @@ struct EventDetailView: View {
     }
 
     static func alertText(_ offset: TimeInterval) -> String {
-        if offset == 0 { return "At start" }
+        if offset == 0 { return String(localized: "At start") }
         let minutes = Int(-offset / 60)
-        if minutes % 1440 == 0 { return "\(minutes / 1440) day\(minutes == 1440 ? "" : "s") before" }
-        if minutes % 60 == 0 { return "\(minutes / 60) h before" }
-        return "\(minutes) min before"
+        if minutes % 1440 == 0 { return minutes == 1440 ? String(localized: "1 day before") : String(localized: "\(minutes / 1440) days before") }
+        if minutes % 60 == 0 { return String(localized: "\(minutes / 60) h before") }
+        return String(localized: "\(minutes) min before")
     }
 }
 
