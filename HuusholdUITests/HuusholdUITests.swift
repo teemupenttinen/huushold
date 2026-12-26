@@ -185,7 +185,8 @@ final class HuusholdUITests: XCTestCase {
         snapshot("nest-private")
         app.buttons["Add to note"].tap()
         XCTAssertTrue(app.buttons["Undo"].waitForExistence(timeout: 4))
-        app.buttons["Household"].tap()
+        // The switch in Ask, not the tab of the same name.
+        app.buttons.matching(NSPredicate(format: "label == 'Household' AND NOT identifier BEGINSWITH 'tab.'")).firstMatch.tap()
         XCTAssertFalse(app.buttons["Undo"].exists)
     }
 
