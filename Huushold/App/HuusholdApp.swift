@@ -103,7 +103,10 @@ extension AppDelegate: @preconcurrency UNUserNotificationCenterDelegate {
 final class InvitationDelegate: NSObject, UIWindowSceneDelegate {
     func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options: UIScene.ConnectionOptions) {
         if let metadata = options.cloudKitShareMetadata { NestStore.shared.incoming = metadata }
-        if let scene = scene as? UIWindowScene { DevNotesOverlay.shared.attach(to: scene) }
+        if let scene = scene as? UIWindowScene {
+            DustOverlay.shared.attach(to: scene)
+            DevNotesOverlay.shared.attach(to: scene)
+        }
     }
     func windowScene(_ windowScene: UIWindowScene, userDidAcceptCloudKitShareWith metadata: CKShare.Metadata) {
         NestStore.shared.incoming = metadata
@@ -272,6 +275,7 @@ struct NestDock: View {
         // Each pair stays close together near its edge, and the room left goes around the big button.
         .padding(.horizontal, 10).padding(.top, 8)
         .background(Color.snow)
+        .overlay(alignment: .top) { DustOnBar().alignmentGuide(.top) { $0[.bottom] } }
         .overlay(alignment: .top) {
             // No height of its own, so the card grows upwards from the bar and never covers the button being held.
             ZStack {

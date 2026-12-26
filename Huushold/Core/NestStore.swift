@@ -147,6 +147,9 @@ final class NestStore: CloudReplica {
                     if ProcessInfo.processInfo.arguments.contains("-uitestActions") { simulateActions() }
                     if ProcessInfo.processInfo.arguments.contains("-uitestFinds") { simulateFinds() }
                     if ProcessInfo.processInfo.arguments.contains("-uitestShared") { simulateShared() }
+                    if ProcessInfo.processInfo.arguments.contains("-uitestDusty") {
+                        for index in board.routines.indices { board.routines[index].lastDone = nil }
+                    }
                 #endif
             }
         } catch {

@@ -1021,6 +1021,50 @@ final class HuusholdUITests: XCTestCase {
         snapshot("tour-memory")
     }
 
+    /// Dust over the app never gets in the way of a tap, and doing the routines clears it.
+    func testDustLetsTouchesThrough() {
+        let app = launch()
+        snapshot("dust-half-fresh")
+        app.buttons["tab.Household"].tap()
+        XCTAssertTrue(app.staticTexts["50% fresh"].waitForExistence(timeout: 4))
+        snapshot("dust-household")
+        for routine in ["Change the sheets", "Clean the shower"] {
+            app.buttons["Complete \(routine)"].firstMatch.tap()
+        }
+        XCTAssertTrue(app.staticTexts["100% fresh"].firstMatch.waitForExistence(timeout: 4))
+        sleep(2)
+        snapshot("dust-gone")
+    }
+
+    /// Dust also settles on sheets and full-screen pages, and they still work under it.
+    func testDustSettlesOnEveryScreen() {
+        let app = launch(["-uitestDusty"])
+        XCTAssertTrue(app.buttons["one.start"].waitForExistence(timeout: 5))
+        snapshot("dusty-home")
+        app.buttons["one.start"].tap()
+        XCTAssertTrue(app.staticTexts["one.title"].waitForExistence(timeout: 5))
+        sleep(1)
+        snapshot("dusty-one-thing")
+        app.terminate()
+        app.launch()
+        app.buttons["Household settings"].tap()
+        let reminders = app.switches["settings.reminders"]
+        XCTAssertTrue(reminders.waitForExistence(timeout: 4))
+        XCTAssertTrue(reminders.isHittable)
+        sleep(1)
+        snapshot("dusty-settings")
+        app.terminate()
+        app.launch()
+        app.buttons["tab.Household"].tap()
+        XCTAssertTrue(app.staticTexts["0% fresh"].firstMatch.waitForExistence(timeout: 4))
+        app.buttons["Weekly check-in"].tap()
+        XCTAssertTrue(app.buttons["Finish check-in"].waitForExistence(timeout: 4))
+        sleep(1)
+        snapshot("dusty-check-in")
+        app.buttons["Finish check-in"].tap()
+        XCTAssertTrue(app.buttons["Weekly check-in"].waitForExistence(timeout: 4))
+    }
+
     func testTodayShowsCalendarEvents() {
         let app = launch()
         XCTAssertTrue(app.buttons["calendar.open"].waitForExistence(timeout: 4))

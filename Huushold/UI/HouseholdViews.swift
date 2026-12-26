@@ -63,8 +63,7 @@ struct HouseholdView: View {
     }
 
     private func freshness(_ entries: [Routine]) -> Int {
-        let total = entries.reduce(0.0) { $0 + $1.freshness }
-        return Int((100 * total / Double(max(1, entries.count))).rounded())
+        Int((100 * (entries.freshness ?? 0)).rounded())
     }
 
     private func icon(for room: String) -> String {

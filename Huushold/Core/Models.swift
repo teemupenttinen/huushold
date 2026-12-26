@@ -167,6 +167,14 @@ struct Routine: Identifiable, Codable, Hashable {
     var freshness: Double { max(0, 1 - Double(elapsed) / Double(max(1, interval))) }
 }
 
+extension Array where Element == Routine {
+    /// The average freshness from 0 to 1, leaving out paused routines. Nil when there are no others.
+    var freshness: Double? {
+        let active = filter { !$0.paused }
+        return active.isEmpty ? nil : active.reduce(0) { $0 + $1.freshness } / Double(active.count)
+    }
+}
+
 struct Suggestion: Codable, Hashable, Identifiable {
     enum Kind: String, Codable { case tasks, list, add, link, memory }
     var id = UUID()
