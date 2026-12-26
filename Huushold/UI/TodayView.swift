@@ -38,13 +38,12 @@ struct TodayView: View {
                         LinkHeading(title: "Tasks", route: .tasks, identifier: "tasks.open", addLabel: "Add a task", addIdentifier: "capture") {
                             line = UUID()
                         }
-                        OneThingButton(title: "Just one thing", things: OneThing.order(store.board, for: store.me))
                         if open.isEmpty && routines.isEmpty && !adding {
                             Text(store.board.tasks.isEmpty ? "Nothing to do yet. Tap + to add a task." : "Nothing left to do")
                                 .font(.nest(15, .regular)).foregroundStyle(Color.muted)
                                 .frame(maxWidth: .infinity, minHeight: 36, alignment: .leading)
                         }
-                        let home = OneThing.home(store.board, for: store.me, adding: adding)
+                        let home = HomeThing.home(store.board, for: store.me, adding: adding)
                         ForEach(home.shown, id: \.self) { row($0) }
                         if showAll { ForEach(home.rest, id: \.self) { row($0) } }
                         if !home.rest.isEmpty { more(home.rest.count) }
@@ -54,7 +53,7 @@ struct TodayView: View {
                             // Kept in view with the line, so the keyboard's edge doesn't touch it.
                             Color.clear.frame(height: 26).id("newtask.end")
                         }
-                        let done = OneThing.done(store.board)
+                        let done = HomeThing.done(store.board)
                         FoldedDone(title: "\(done.count) done today", empty: done.isEmpty, expanded: $showDone) {
                             ForEach(done, id: \.self) { row($0) }
                         }
@@ -98,7 +97,7 @@ struct TodayView: View {
         }
     }
 
-    @ViewBuilder private func row(_ thing: OneThing) -> some View {
+    @ViewBuilder private func row(_ thing: HomeThing) -> some View {
         switch thing {
         case .task(let id):
             if let task = store.board.tasks[id: id] { TaskRow(task: task) }

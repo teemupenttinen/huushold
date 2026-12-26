@@ -24,50 +24,10 @@ final class HuusholdUITests: XCTestCase {
         return app
     }
 
-    /// One step at a time: begin, get unstuck, finish, go on to the next thing, and stop halfway.
-    func testJustOneThing() {
-        let app = launch()
-        let start = app.buttons["one.start"]
-        XCTAssertTrue(start.waitForExistence(timeout: 5))
-        snapshot("one-home")
-        start.tap()
-        let title = app.staticTexts["one.title"]
-        XCTAssertTrue(title.waitForExistence(timeout: 5))
-        XCTAssertEqual(title.label, "Email Ella’s teacher")
-        snapshot("one-before")
-        app.buttons["Start with 5 minutes"].tap()
-        XCTAssertTrue(app.staticTexts["About 5 minutes left"].waitForExistence(timeout: 4))
-        app.buttons["one.stuck"].tap()
-        let first = app.textFields["one.first"]
-        XCTAssertTrue(first.waitForExistence(timeout: 4))
-        first.typeText("Open my email\n")
-        XCTAssertTrue(app.staticTexts["Open my email"].waitForExistence(timeout: 4))
-        snapshot("one-smaller")
-        let step = app.buttons["Done with this step"]
-        XCTAssertTrue(step.waitForExistence(timeout: 4))
-        step.tap()
-        XCTAssertTrue(app.staticTexts["Email Ella’s teacher"].waitForExistence(timeout: 4))
-        step.tap()
-        XCTAssertTrue(app.staticTexts["Is “Book the daycare meeting” finished?"].waitForExistence(timeout: 4))
-        snapshot("one-check")
-        app.buttons["Yes, it’s finished"].tap()
-        XCTAssertTrue(app.staticTexts["Done"].waitForExistence(timeout: 4))
-        snapshot("one-done")
-        app.buttons["One more thing"].tap()
-        XCTAssertTrue(app.staticTexts["Clean the shower"].waitForExistence(timeout: 4))
-        app.buttons["Start with 5 minutes"].tap()
-        app.buttons["Stop here"].tap()
-        XCTAssertTrue(app.staticTexts["That counts"].waitForExistence(timeout: 4))
-        snapshot("one-stopped")
-        app.buttons["That’s enough for now"].tap()
-        XCTAssertTrue(app.buttons["Complete Clean the shower"].waitForExistence(timeout: 4), "stopping finishes nothing")
-        XCTAssertFalse(app.buttons["Complete Book the daycare meeting"].exists)
-    }
-
-    private func launchInFinnish(_ extra: [String] = []) -> XCUIApplication {
+    private func launchInFinnish() -> XCUIApplication {
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.launchArguments += ["-uitest"] + Self.finnish + extra
+        app.launchArguments += ["-uitest"] + Self.finnish
         app.launch()
         XCTAssertTrue(app.buttons["tab.Notes"].waitForExistence(timeout: 8))
         return app
@@ -87,7 +47,6 @@ final class HuusholdUITests: XCTestCase {
     func testFinnishHomeAndTasks() {
         let app = launchInFinnish()
         XCTAssertEqual(app.buttons["tab.Household"].label, "Kotitalous")
-        XCTAssertTrue(app.buttons["Vain yksi asia"].exists || app.buttons["one.start"].exists)
         snapshot("fi-home")
         open("calendar.open", in: app, "calendar")
         app.buttons["tab.Home"].tap()
@@ -102,12 +61,6 @@ final class HuusholdUITests: XCTestCase {
         open("Peru", in: app, "task-back")
         app.buttons["tab.Home"].tap()
         open("capture.open", in: app, "capture")
-        app.terminate()
-
-        let again = launchInFinnish(["-uitestStuck"])
-        open("one.start", in: again, "one")
-        open("one.stuck", in: again, "stuck")
-        open("Pitää kirjoittaa jotain", in: again, "stuck-draft")
     }
 
     func testFinnishNotesHouseholdAndAsk() {
@@ -150,50 +103,6 @@ final class HuusholdUITests: XCTestCase {
         open("dates.add", in: dates, "date-new")
     }
 
-    /// Each kind of help, with answers made up for the test.
-    func testHelpWithBeingStuck() {
-        let app = launch(["-uitestStuck"])
-        app.buttons["one.start"].tap()
-        let stuck = app.buttons["one.stuck"]
-        XCTAssertTrue(stuck.waitForExistence(timeout: 5))
-        stuck.tap()
-        XCTAssertTrue(app.staticTexts["What’s in the way?"].waitForExistence(timeout: 4))
-        sleep(1)
-        snapshot("stuck-choices")
-        app.buttons["I have to write something"].tap()
-        let draft = app.descendants(matching: .any)["stuck.draft"]
-        XCTAssertTrue(draft.waitForExistence(timeout: 4))
-        XCTAssertTrue((draft.value as? String ?? "").contains("Tuesday afternoon"))
-        snapshot("stuck-draft")
-        let other = app.buttons["Something else is in the way"]
-        scroll(to: other, in: app)
-        other.tap()
-        app.buttons["I need to find something out"].tap()
-        let save = app.buttons["Save Daycare office to the task"]
-        XCTAssertTrue(save.waitForExistence(timeout: 4))
-        snapshot("stuck-found")
-        save.tap()
-        XCTAssertTrue(app.buttons["Saved to the task"].waitForExistence(timeout: 4))
-        scroll(to: other, in: app)
-        other.tap()
-        app.buttons["I can’t decide"].tap()
-        let pick = app.buttons["Go with Tuesday afternoon"]
-        XCTAssertTrue(pick.waitForExistence(timeout: 4))
-        snapshot("stuck-options")
-        scroll(to: pick, in: app)
-        pick.tap()
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Chosen: Tuesday afternoon'")).firstMatch.waitForExistence(timeout: 4))
-        scroll(to: stuck, in: app)
-        stuck.tap()
-        app.buttons["It’s too big"].tap()
-        let use = app.buttons["Use these steps"]
-        XCTAssertTrue(use.waitForExistence(timeout: 4))
-        snapshot("stuck-steps")
-        scroll(to: use, in: app)
-        use.tap()
-        XCTAssertTrue(app.staticTexts["Open the mail app"].waitForExistence(timeout: 4))
-    }
-
     /// Home shows a few things and folds the rest away.
     func testHomeStaysShort() {
         let app = launch()
@@ -216,32 +125,6 @@ final class HuusholdUITests: XCTestCase {
         more.tap()
         XCTAssertTrue(app.buttons["Complete Beta"].waitForExistence(timeout: 4))
         XCTAssertTrue(app.buttons["Complete Change the sheets"].exists, "the partner's are there too")
-    }
-
-    /// From a task's page the last thing left can be finished, and the end still shows.
-    func testStartingFromATaskAndLeavingAPlaceToPickUp() {
-        let app = launch()
-        app.staticTexts["Book the daycare meeting"].firstMatch.tap()
-        let start = app.buttons["one.start"]
-        XCTAssertTrue(start.waitForExistence(timeout: 5))
-        snapshot("one-task")
-        start.tap()
-        app.buttons["Start with 5 minutes"].tap()
-        XCTAssertFalse(app.buttons["Something else"].exists)
-        app.buttons["Stop here"].tap()
-        let next = app.textFields["one.next"]
-        XCTAssertTrue(next.waitForExistence(timeout: 4))
-        next.tap()
-        next.typeText("Find the letter\n")
-        app.buttons["Close"].firstMatch.tap()
-        XCTAssertTrue(app.buttons["Check Find the letter"].waitForExistence(timeout: 4))
-        start.tap()
-        app.buttons["Start with 5 minutes"].tap()
-        for _ in 0..<2 { app.buttons["Done with this step"].tap() }
-        app.buttons["Yes, it’s finished"].tap()
-        XCTAssertTrue(app.staticTexts["Done"].waitForExistence(timeout: 4))
-        app.buttons["Undo"].tap()
-        XCTAssertTrue(app.staticTexts["one.title"].waitForExistence(timeout: 4))
     }
 
     /// A shared school message opens by itself, and only what's approved is added.
@@ -1295,14 +1178,8 @@ final class HuusholdUITests: XCTestCase {
     /// Dust also settles on sheets and full-screen pages, and they still work under it.
     func testDustSettlesOnEveryScreen() {
         let app = launch(["-uitestDusty"])
-        XCTAssertTrue(app.buttons["one.start"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["tasks.open"].waitForExistence(timeout: 5))
         snapshot("dusty-home")
-        app.buttons["one.start"].tap()
-        XCTAssertTrue(app.staticTexts["one.title"].waitForExistence(timeout: 5))
-        sleep(1)
-        snapshot("dusty-one-thing")
-        app.terminate()
-        app.launch()
         app.buttons["Household settings"].tap()
         let reminders = app.switches["settings.reminders"]
         XCTAssertTrue(reminders.waitForExistence(timeout: 4))

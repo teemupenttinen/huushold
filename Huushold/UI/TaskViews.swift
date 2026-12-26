@@ -40,9 +40,6 @@ struct TaskDetailView: View {
                         }.font(.nest(14, .regular)).foregroundStyle(Color.muted).lineLimit(1)
                         if !task.personal && task.completedBy != nil { TaskCredit(task: task) }
                         TaskDescription(task: task) { describing = $0 }
-                        OneThingButton(
-                            title: "Start with one step",
-                            things: task.completed == nil && task.part(for: store.me) != .partner ? [.task(id)] : [])
                     }
                     VStack(spacing: 0) {
                         NestHeading("Steps") { EmptyView() }

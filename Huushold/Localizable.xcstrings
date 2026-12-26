@@ -153,16 +153,6 @@
         }
       }
     },
-    "%@ has the rest of “%@”." : {
-      "localizations" : {
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Loput tehtävästä ”%2$@” hoitaa %1$@."
-          }
-        }
-      }
-    },
     "%@ is %@. Is there something to do first?" : {
       "localizations" : {
         "fi" : {
@@ -635,16 +625,6 @@
         }
       }
     },
-    "%lld of %lld steps done" : {
-      "localizations" : {
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld/%lld vaihetta tehty"
-          }
-        }
-      }
-    },
     "%lld open" : {
       "localizations" : {
         "fi" : {
@@ -1051,16 +1031,6 @@
         }
       }
     },
-    "5 more minutes" : {
-      "localizations" : {
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "5 minuuttia lisää"
-          }
-        }
-      }
-    },
     "6 weeks before" : {
       "localizations" : {
         "fi" : {
@@ -1117,16 +1087,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Kysymys teille molemmille"
-          }
-        }
-      }
-    },
-    "About %lld minutes left" : {
-      "localizations" : {
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Noin %lld minuuttia jäljellä"
           }
         }
       }
@@ -2740,16 +2700,6 @@
         }
       }
     },
-    "Chosen: %@" : {
-      "localizations" : {
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Valittu: %@"
-          }
-        }
-      }
-    },
     "Christmas 2026" : {
       "localizations" : {
         "fi" : {
@@ -3848,16 +3798,6 @@
         }
       }
     },
-    "Done with this step" : {
-      "localizations" : {
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tämä vaihe on tehty"
-          }
-        }
-      }
-    },
     "Done." : {
       "localizations" : {
         "fi" : {
@@ -4218,16 +4158,6 @@
         }
       }
     },
-    "Every step is done" : {
-      "localizations" : {
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Kaikki vaiheet on tehty"
-          }
-        }
-      }
-    },
     "Every week" : {
       "localizations" : {
         "fi" : {
@@ -4304,16 +4234,6 @@
         }
       }
     },
-    "Finding smaller steps…" : {
-      "localizations" : {
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Etsitään pienempiä vaiheita…"
-          }
-        }
-      }
-    },
     "Finish check-in" : {
       "localizations" : {
         "fi" : {
@@ -4360,16 +4280,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ruoka ja perhe"
-          }
-        }
-      }
-    },
-    "For example, open the laptop" : {
-      "localizations" : {
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Esimerkiksi avaa läppäri"
           }
         }
       }
@@ -4610,26 +4520,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Vaihtaa tehtävän ”%@” tekijän: %@"
-          }
-        }
-      }
-    },
-    "Go with %@" : {
-      "localizations" : {
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Valitse %@"
-          }
-        }
-      }
-    },
-    "Go with this" : {
-      "localizations" : {
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Valitse tämä"
           }
         }
       }
@@ -5024,16 +4914,6 @@
         }
       }
     },
-    "Huushold sends this task and your household’s memory to OpenAI. Agreeing also lets Ask Huushold use your tasks, notes and routines." : {
-      "localizations" : {
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Huushold lähettää tämän tehtävän ja kodin muistin OpenAI:lle. Samalla Kysy-näkymä saa käyttää tehtäviäsi, muistioitasi ja rutiinejasi."
-          }
-        }
-      }
-    },
     "Huushold sends what you capture, any photos, and your tasks, notes, routines and memory to OpenAI. It then files everything right away and shows each change with Undo." : {
       "localizations" : {
         "fi" : {
@@ -5084,17 +4964,6 @@
         }
       }
     },
-    "I can’t decide" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "En osaa päättää"
-          }
-        }
-      }
-    },
     "I couldn’t finish." : {
       "localizations" : {
         "fi" : {
@@ -5111,28 +4980,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "En kuullut, mitä pitäisi lisätä."
-          }
-        }
-      }
-    },
-    "I have to write something" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pitää kirjoittaa jotain"
-          }
-        }
-      }
-    },
-    "I need to find something out" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pitää selvittää jotain"
           }
         }
       }
@@ -5240,16 +5087,6 @@
         }
       }
     },
-    "Is “%@” finished?" : {
-      "localizations" : {
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Onko ”%@” valmis?"
-          }
-        }
-      }
-    },
     "It comes back when it’s marked as done." : {
       "localizations" : {
         "fi" : {
@@ -5280,16 +5117,6 @@
         }
       }
     },
-    "It’s done" : {
-      "localizations" : {
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Se on tehty"
-          }
-        }
-      }
-    },
     "It’s on both %@." : {
       "localizations" : {
         "fi" : {
@@ -5300,33 +5127,12 @@
         }
       }
     },
-    "It’s too big" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Se on liian iso"
-          }
-        }
-      }
-    },
     "I’ll take it" : {
       "localizations" : {
         "fi" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Minä hoidan"
-          }
-        }
-      }
-    },
-    "I’m stuck" : {
-      "localizations" : {
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Olen jumissa"
           }
         }
       }
@@ -5387,16 +5193,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Villapaidat"
-          }
-        }
-      }
-    },
-    "Just one thing" : {
-      "localizations" : {
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vain yksi asia"
           }
         }
       }
@@ -5605,16 +5401,6 @@
         }
       }
     },
-    "Less than a minute left" : {
-      "localizations" : {
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Alle minuutti jäljellä"
-          }
-        }
-      }
-    },
     "Let %@ manage your household?" : {
       "localizations" : {
         "fi" : {
@@ -5651,16 +5437,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Anna tekoälyn ehdottaa asioita"
-          }
-        }
-      }
-    },
-    "Let OpenAI help with this?" : {
-      "localizations" : {
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Saako OpenAI auttaa tässä?"
           }
         }
       }
@@ -5855,16 +5631,6 @@
         }
       }
     },
-    "Looking it up…" : {
-      "localizations" : {
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Selvitetään…"
-          }
-        }
-      }
-    },
     "Looking…" : {
       "localizations" : {
         "fi" : {
@@ -5991,16 +5757,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Muisti"
-          }
-        }
-      }
-    },
-    "Message" : {
-      "localizations" : {
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Viesti"
           }
         }
       }
@@ -6195,32 +5951,12 @@
         }
       }
     },
-    "Narrowing it down…" : {
-      "localizations" : {
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Rajataan vaihtoehtoja…"
-          }
-        }
-      }
-    },
     "Never" : {
       "localizations" : {
         "fi" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ei toistu"
-          }
-        }
-      }
-    },
-    "Never mind" : {
-      "localizations" : {
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Antaa olla"
           }
         }
       }
@@ -6401,16 +6137,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Kun seuraavan kerran avaat Huusholdin, se ehdottaa tästä tehtäviä ja päiviä. Sinä valitset, mitä lisätään."
-          }
-        }
-      }
-    },
-    "Next time, start with…" : {
-      "localizations" : {
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aloita ensi kerralla tästä…"
           }
         }
       }
@@ -6735,16 +6461,6 @@
         }
       }
     },
-    "Nothing is waiting for you." : {
-      "localizations" : {
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mikään ei odota sinua."
-          }
-        }
-      }
-    },
     "Nothing is waiting. Enjoy the quiet." : {
       "localizations" : {
         "fi" : {
@@ -6995,16 +6711,6 @@
         }
       }
     },
-    "One more thing" : {
-      "localizations" : {
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vielä yksi asia"
-          }
-        }
-      }
-    },
     "One thought or task per line…" : {
       "localizations" : {
         "fi" : {
@@ -7231,16 +6937,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Asetukset: %@"
-          }
-        }
-      }
-    },
-    "Or do it like this" : {
-      "localizations" : {
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tai tee näin"
           }
         }
       }
@@ -8328,16 +8024,6 @@
         }
       }
     },
-    "Save %@ to the task" : {
-      "localizations" : {
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tallenna tehtävään: %@"
-          }
-        }
-      }
-    },
     "Save birthdays, the car inspection, insurance renewals and passports. Huushold brings each one up early enough to act on." : {
       "localizations" : {
         "fi" : {
@@ -8484,16 +8170,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tallennettu päivä ”%@”"
-          }
-        }
-      }
-    },
-    "Saved to the task" : {
-      "localizations" : {
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tallennettu tehtävään"
           }
         }
       }
@@ -8679,16 +8355,6 @@
       }
     },
     "Send" : {
-      "localizations" : {
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Lähetä"
-          }
-        }
-      }
-    },
-    "Send it" : {
       "localizations" : {
         "fi" : {
           "stringUnit" : {
@@ -9034,26 +8700,6 @@
         }
       }
     },
-    "Something else is in the way" : {
-      "localizations" : {
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Jokin muu on esteenä"
-          }
-        }
-      }
-    },
-    "Something’s left" : {
-      "localizations" : {
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Jotain jäi kesken"
-          }
-        }
-      }
-    },
     "Soon" : {
       "localizations" : {
         "fi" : {
@@ -9134,26 +8780,6 @@
         }
       }
     },
-    "Start with 5 minutes" : {
-      "localizations" : {
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aloita 5 minuutilla"
-          }
-        }
-      }
-    },
-    "Start with one step" : {
-      "localizations" : {
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aloita yhdestä vaiheesta"
-          }
-        }
-      }
-    },
     "Start writing" : {
       "localizations" : {
         "fi" : {
@@ -9210,16 +8836,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Lopeta sanelu"
-          }
-        }
-      }
-    },
-    "Stop here" : {
-      "localizations" : {
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Lopeta tähän"
           }
         }
       }
@@ -9444,26 +9060,6 @@
         }
       }
     },
-    "That counts" : {
-      "localizations" : {
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sekin on jo paljon"
-          }
-        }
-      }
-    },
-    "That didn’t work. %@" : {
-      "localizations" : {
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Se ei onnistunut. %@"
-          }
-        }
-      }
-    },
     "That doesn’t look like an OpenAI API key. It starts with “sk-”." : {
       "localizations" : {
         "fi" : {
@@ -9500,26 +9096,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Se aika meni jo. Milloin muistutan sinua?"
-          }
-        }
-      }
-    },
-    "That was five minutes. Go on if you like, or stop here. Both are fine." : {
-      "localizations" : {
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Viisi minuuttia kului. Jatka, jos haluat, tai lopeta tähän. Kumpikin on hyvä."
-          }
-        }
-      }
-    },
-    "That’s enough for now" : {
-      "localizations" : {
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tämä riittää nyt"
           }
         }
       }
@@ -9580,16 +9156,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mikrofoni ei ole käytettävissä. Yritä uudelleen, kun äänitulo on vapaa."
-          }
-        }
-      }
-    },
-    "The next small thing" : {
-      "localizations" : {
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Seuraava pieni askel"
           }
         }
       }
@@ -9740,16 +9306,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tämä muistio on poistettu. Valitse toinen pitämällä painettuna."
-          }
-        }
-      }
-    },
-    "This one is taken care of." : {
-      "localizations" : {
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tämä on hoidettu."
           }
         }
       }
@@ -10221,26 +9777,6 @@
         }
       }
     },
-    "Use these steps" : {
-      "localizations" : {
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Käytä näitä vaiheita"
-          }
-        }
-      }
-    },
-    "Use this" : {
-      "localizations" : {
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Käytä tätä"
-          }
-        }
-      }
-    },
     "Using your ChatGPT plan" : {
       "localizations" : {
         "fi" : {
@@ -10481,16 +10017,6 @@
         }
       }
     },
-    "What’s in the way?" : {
-      "localizations" : {
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mikä on esteenä?"
-          }
-        }
-      }
-    },
     "What’s left to do?" : {
       "localizations" : {
         "fi" : {
@@ -10541,16 +10067,6 @@
         }
       }
     },
-    "What’s the very first thing to do?" : {
-      "localizations" : {
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mikä on ihan ensimmäinen asia?"
-          }
-        }
-      }
-    },
     "What’s wrong, or what should change?" : {
       "shouldTranslate" : false
     },
@@ -10580,16 +10096,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Kun käytät tilaustasi, Huushold lähettää kysymyksesi ja siihen liittyvät tiedot OpenAI:lle. Kumppanisi näkee vastaukset yhteisessä keskustelussa."
-          }
-        }
-      }
-    },
-    "Where to pick it up next time, if you like" : {
-      "localizations" : {
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mistä jatkat ensi kerralla, jos haluat merkitä sen"
           }
         }
       }
@@ -10767,26 +10273,6 @@
         }
       }
     },
-    "Writing a draft…" : {
-      "localizations" : {
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Kirjoitetaan luonnosta…"
-          }
-        }
-      }
-    },
-    "Yes, it’s finished" : {
-      "localizations" : {
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Kyllä, se on valmis"
-          }
-        }
-      }
-    },
     "Yesterday" : {
       "localizations" : {
         "fi" : {
@@ -10823,16 +10309,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sinä ja %@ muutitte %lld asiaa samaan aikaan. Versiot, jotka eivät jääneet voimaan, ovat historiassa."
-          }
-        }
-      }
-    },
-    "You began, and that’s often the hardest part. It’s all kept as it is." : {
-      "localizations" : {
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aloitit, ja se on usein vaikeinta. Kaikki säilyy sellaisenaan."
           }
         }
       }
@@ -11013,16 +10489,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nimesi"
-          }
-        }
-      }
-    },
-    "Your part is done" : {
-      "localizations" : {
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sinun osuutesi on tehty"
           }
         }
       }
