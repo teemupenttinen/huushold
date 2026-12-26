@@ -21,6 +21,7 @@
   </array>
   <key>CKSharingSupported</key><true/>
   <key>HuusholdCloudContainer</key><string>$(HUUSHOLD_CLOUD_CONTAINER)</string>
+  <key>HuusholdAppGroup</key><string>$(HUUSHOLD_APP_GROUP)</string>
   <key>ChatGPTClientID</key><string>$(CHATGPT_CLIENT_ID)</string>
   <key>ChatGPTCallbackHost</key><string>$(CHATGPT_CALLBACK_HOST)</string>
   <key>ChatGPTPlanUsage</key><string>$(CHATGPT_PLAN_USAGE)</string>

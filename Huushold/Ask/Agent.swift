@@ -4,7 +4,7 @@ import Foundation
 /// record before and after so the whole reply can be undone.
 struct AgentLog: Codable, Hashable {
     struct Change: Codable, Hashable {
-        enum Kind: String, Codable { case task, list, memory, routine, area }
+        enum Kind: String, Codable { case task, list, memory, routine, area, date }
         var kind: Kind
         var id: UUID
         var index: Int
@@ -36,6 +36,7 @@ struct AgentLog: Codable, Hashable {
         case .memory: revert(change, in: &board.memories)
         case .routine: revert(change, in: &board.routines)
         case .area: revert(change, in: &board.areas)
+        case .date: revert(change, in: &board.dates)
         }
     }
 
@@ -81,6 +82,7 @@ final class AgentRun {
     private var memories: [String: UUID] = [:]
     private var routines: [String: UUID] = [:]
     private var areas: [String: UUID] = [:]
+    private var dates: [String: UUID] = [:]
     private var touched: [String: AgentLog.Change] = [:]
     private var order: [String] = []
     private var counter = 0
@@ -194,6 +196,21 @@ final class AgentRun {
         let calendars = CalendarFeed.shared.writableNames
         if !calendars.isEmpty {
             out.append("Calendars create_event can add to, the usual one first: \(calendars.joined(separator: ", ")).")
+        }
+
+        let kept = board.dates.filter { visible($0.personal) }
+        if !kept.isEmpty {
+            out.append("\nDates to remember (Huushold brings each up in time):")
+            for item in kept.prefix(150) {
+                let next = item.next(from: now)
+                var line = "\(ref(date: item.id)) “\(item.title)” \(item.kind.rawValue) · \(next.map { "next \(Day.text($0))" } ?? "passed \(item.day)")"
+                if let next, let age = item.turns(on: next) { line += " · turns \(age)" }
+                line += item.years > 0 ? " · every \(item.years) years" : " · once"
+                line += " · brought up \(item.lead) days before"
+                if !item.notes.isEmpty { line += " · notes: \(item.notes.prefix(300))" }
+                if item.personal { line += " · private" }
+                out.append(line)
+            }
         }
 
         let remembered = board.memories.filter { visible($0.personal) }
@@ -322,7 +339,16 @@ final class AgentRun {
         return "m\(counter)"
     }
 
-    private func ref(event: DayEvent) -> String {
+    private func ref(date id: UUID) -> String {
+        if let key = dates.first(where: { $0.value == id })?.key { return key }
+        counter += 1
+        dates["d\(counter)"] = id
+        return "d\(counter)"
+    }
+
+    func event(for ref: String) -> DayEvent? { shown[ref] }
+
+    func ref(event: DayEvent) -> String {
         if let key = shown.first(where: { $0.value == event })?.key { return key }
         counter += 1
         shown["e\(counter)"] = event
@@ -356,13 +382,14 @@ final class AgentRun {
         return (result + rest).trimmed
     }
 
-    private func title(of link: AgentLog.Link) -> String? {
+    func title(of link: AgentLog.Link) -> String? {
         switch link.kind {
         case .task: board.tasks[id: link.id]?.title
         case .list: board.lists[id: link.id]?.title
         case .memory: board.memories[id: link.id]?.text
         case .routine: board.routines[id: link.id]?.title
         case .area: board.areas[id: link.id]?.title
+        case .date: board.dates[id: link.id]?.title
         }
     }
 
@@ -374,6 +401,7 @@ final class AgentRun {
         if let id = routines[key] { return AgentLog.Link(kind: .routine, id: id) }
         if let id = areas[key] { return AgentLog.Link(kind: .area, id: id) }
         if let id = memories[key] { return AgentLog.Link(kind: .memory, id: id) }
+        if let id = dates[key] { return AgentLog.Link(kind: .date, id: id) }
         if let item = items[key] { return AgentLog.Link(kind: .list, id: item.list) }
         if let step = steps[key] { return AgentLog.Link(kind: .task, id: step.task) }
         return nil
@@ -386,6 +414,7 @@ final class AgentRun {
     private func touch(memory id: UUID) { touch(.memory, id, board.memories) }
     private func touch(routine id: UUID) { touch(.routine, id, board.routines) }
     private func touch(area id: UUID) { touch(.area, id, board.areas) }
+    private func touch(date id: UUID) { touch(.date, id, board.dates) }
 
     private func touch<T: Codable & Identifiable>(_ kind: AgentLog.Change.Kind, _ id: UUID, _ array: [T])
     where T.ID == UUID {
@@ -408,6 +437,7 @@ final class AgentRun {
             case .memory: change.after = AgentLog.encode(board.memories[id: change.id])
             case .routine: change.after = AgentLog.encode(board.routines[id: change.id])
             case .area: change.after = AgentLog.encode(board.areas[id: change.id])
+            case .date: change.after = AgentLog.encode(board.dates[id: change.id])
             }
             if change.after != change.before { changes.append(change) }
         }
@@ -539,6 +569,18 @@ final class AgentRun {
                 "update_memory", "Correct or extend a memory, or change its topic.",
                 ["memory": text, "text": text, "topic": text], ["memory"]),
             tool("forget", "Remove a memory.", ["memory": text], ["memory"]),
+            tool(
+                "save_date",
+                "Save a day that needs something done before it, such as a birthday, car inspection, insurance renewal, passport expiry or school holiday, or change one by giving its ref. Huushold brings it up in time.",
+                [
+                    "date": ["type": "string", "description": "The ref of a saved date to change, like d3. Leave out for a new one."],
+                    "title": text, "kind": ["type": "string", "enum": KeyDate.Kind.allCases.map(\.rawValue)],
+                    "day": ["type": "string", "description": "YYYY-MM-DD. For a birthday, the day of birth when the year is known."],
+                    "every_years": ["type": "integer", "description": "How often it comes round, in years. 0 is once."],
+                    "days_before": ["type": "integer", "description": "How many days before to bring it up."],
+                    "notes": text,
+                ], []),
+            tool("delete_date", "Delete a saved date.", ["date": text], ["date"]),
             tool(
                 "create_event",
                 "Add an event to the user’s calendar, once or repeating. Existing events can’t be changed or deleted.",
@@ -1113,6 +1155,36 @@ final class AgentRun {
             touch(memory: id)
             board.memories[id: id] = nil
             say("Forgot: \(memory.text)")
+            return "Removed."
+
+        case "save_date":
+            let key = args.text("date") ?? ""
+            let known = dates[key].flatMap { board.dates[id: $0] }
+            if !key.isEmpty, known == nil { throw AgentError(text: "No date \(key).") }
+            var item = known ?? KeyDate(title: "", day: "", personal: personal)
+            let kind = args.text("kind").flatMap(KeyDate.Kind.init(rawValue:))
+            if let kind, kind != item.kind || known == nil { (item.kind, item.lead, item.years) = (kind, kind.lead, kind.years) }
+            if let title = args.text("title"), !title.isEmpty { item.title = title }
+            if let day = args.text("day"), !day.isEmpty {
+                guard Day.date(day) != nil else { throw AgentError(text: "Use YYYY-MM-DD for the day.") }
+                item.day = day
+            }
+            if let years = args.int("every_years") { item.years = min(max(years, 0), 20) }
+            if let days = args.int("days_before") { item.lead = min(max(days, 1), 365) }
+            if let notes = args.text("notes") { item.notes = notes }
+            guard !item.title.isEmpty, !item.day.isEmpty else { throw AgentError(text: "Give a title and a day.") }
+            guard item != known else { return "Nothing to change." }
+            touch(date: item.id)
+            if known == nil { board.dates.append(item) } else { board.dates[id: item.id] = item }
+            say(known == nil ? "Saved the date “\(item.title)”" : "Changed the date “\(item.title)”")
+            return "Saved as \(ref(date: item.id))."
+
+        case "delete_date":
+            let key = try args.required("date")
+            guard let id = dates[key], let item = board.dates[id: id] else { throw AgentError(text: "No date \(key).") }
+            touch(date: id)
+            board.dates[id: id] = nil
+            say("Deleted the date “\(item.title)”")
             return "Removed."
 
         case "save_links":

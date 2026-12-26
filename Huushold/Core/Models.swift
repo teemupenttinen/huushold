@@ -250,6 +250,7 @@ struct Board: Codable, Equatable {
     var messages: [ChatLine] = []
     var history: [HistoryEntry] = []
     var eventComments: [EventComment] = []
+    var dates: [KeyDate] = []
 
     func comments(on event: DayEvent) -> [TaskComment] {
         guard !eventComments.isEmpty else { return [] }

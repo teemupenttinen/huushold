@@ -87,6 +87,13 @@ extension Board {
             NestList(title: "Gift ideas", personal: true, useForSuggestions: false),
         ]
         b.memories = [Memory(text: "Pack the car charger for road trips.", source: "Summer cabin · Mikko")]
+        let calendar = Day.calendar
+        func ahead(_ days: Int) -> String { Day.text(calendar.date(byAdding: .day, value: days, to: .now)!) }
+        b.dates = [
+            KeyDate(title: "Ella’s birthday", day: Day.text(calendar.date(byAdding: .year, value: -8, to: Day.date(ahead(20))!)!), notes: "Likes skating and horses. Wears size 128."),
+            KeyDate(title: "Car inspection", kind: .inspection, day: ahead(27), lead: 30),
+            KeyDate(title: "Mikko’s passport", kind: .passport, day: ahead(84), years: 5, lead: 90),
+        ]
         return b
     }
 }

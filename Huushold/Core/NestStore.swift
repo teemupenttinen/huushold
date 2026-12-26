@@ -20,7 +20,7 @@ enum Tab: String, CaseIterable {
 enum Route: Hashable {
     case list(UUID)
     case task(UUID)
-    case packing, memory, areas, tasks
+    case packing, memory, areas, tasks, dates
     case event(DayEvent)
     case calendar
 }
@@ -52,6 +52,13 @@ final class NestStore: CloudReplica {
     var notice: String?
     var incoming: CKShare.Metadata?
     var showConnection = false
+    /// Shared from other apps and not reviewed yet.
+    private(set) var shared: [SharedItem] = []
+    /// The shared thing on screen.
+    var reviewing: SharedItem?
+    /// Suggestions already made for them, kept while the app runs.
+    @ObservationIgnored var suggested: [UUID: (drafts: [SharedDraft], via: String)] = [:]
+    @ObservationIgnored let inbox: SharedInbox?
     /// Set when the chat opens a routine, area or memory; the screen showing it picks it up.
     var focusRoutine: UUID?
     var showBriefing = false
@@ -59,9 +66,15 @@ final class NestStore: CloudReplica {
     var briefing: Briefing?
     var focusArea: UUID?
     var focusMemory: UUID?
+    var focusDate: UUID?
+    @ObservationIgnored let ahead: LookingAhead
     private(set) var demo = false
     private(set) var started = false {
-        didSet { if started != oldValue { Reminders.shared.update(self) } }
+        didSet {
+            guard started != oldValue else { return }
+            Reminders.shared.update(self)
+            WidgetFeed.update(self)
+        }
     }
     private(set) var syncing = false
     private(set) var syncEnabled = false
@@ -75,6 +88,7 @@ final class NestStore: CloudReplica {
             if !restoring && board != oldValue { save() }
             // Also for changes from iCloud, so a task the partner adds or finishes counts.
             if board.tasks != oldValue.tasks || board.household != oldValue.household { Reminders.shared.update(self) }
+            if started && board != oldValue { WidgetFeed.update(self) }
         }
     }
 
@@ -87,6 +101,9 @@ final class NestStore: CloudReplica {
 
     init(ephemeral: Bool = ProcessInfo.processInfo.arguments.contains("-uitest")) {
         self.ephemeral = ephemeral
+        inbox = ephemeral
+            ? SharedInbox(folder: FileManager.default.temporaryDirectory.appending(path: "Shared-\(UUID())")) : SharedInbox.shared
+        ahead = LookingAhead(file: ephemeral ? nil : .applicationSupportDirectory.appending(path: "LookingAhead.json"))
         if !ephemeral { Self.removeOldRecoveryCopies() }
         do {
             let storage = try LocalStore(memoryOnly: ephemeral)
@@ -111,6 +128,7 @@ final class NestStore: CloudReplica {
                     if ProcessInfo.processInfo.arguments.contains("-uitestClash") { simulateClash() }
                     if ProcessInfo.processInfo.arguments.contains("-uitestActions") { simulateActions() }
                     if ProcessInfo.processInfo.arguments.contains("-uitestFinds") { simulateFinds() }
+                    if ProcessInfo.processInfo.arguments.contains("-uitestShared") { simulateShared() }
                 #endif
             }
         } catch {
@@ -229,13 +247,14 @@ final class NestStore: CloudReplica {
         tab = .ask
     }
 
-    func complete(_ task: NestTask) {
+    /// `quietly` leaves out the celebration, for a task finished outside the app.
+    func complete(_ task: NestTask, at date: Date = .now, quietly: Bool = false) {
         guard var current = board.tasks[id: task.id], current.completed == nil else { return }
-        current.completed = .now
+        current.completed = date
         current.autoDone = current.steps.filter { !$0.done }.map(\.id)
         for index in current.steps.indices { current.steps[index].done = true }
         board.tasks[id: task.id] = current
-        finished = task
+        if !quietly { finished = task }
     }
 
     /// Reopen a task and untick the steps that completing it ticked. Works on the
@@ -258,6 +277,7 @@ final class NestStore: CloudReplica {
         case .memory: board.memories[id: link.id] != nil
         case .routine: board.routines[id: link.id] != nil
         case .area: board.areas[id: link.id] != nil
+        case .date: board.dates[id: link.id] != nil
         }
     }
 
@@ -275,6 +295,58 @@ final class NestStore: CloudReplica {
         show { self.showPage(link) }
     }
 
+    /// Work out what's worth bringing up today. With a route, the AI fits it to the household once a day.
+    func lookAhead(route: OpenAIRoute?) async {
+        // On its own, so a change on Today while the AI is reading doesn't cut it off.
+        await Task {
+            await ahead.update(
+                self, write: route.map { route in { input in try await AheadWriter.write(input, store: self, route: route) } })
+        }.value
+    }
+
+    /// Look for things shared since. A new one opens by itself, unless something else is open.
+    func checkShared() {
+        guard started, let inbox else { return }
+        shared = inbox.items()
+        guard let new = shared.first(where: { !$0.seen }), reviewing == nil, chat == nil, finished == nil,
+            !showCapture, !showBriefing, !showSettings, !showWeekly, !showConnection
+        else { return }
+        review(new)
+    }
+
+    /// A tap on the notification of something shared.
+    func openShared(_ id: UUID) {
+        guard started, let inbox else { return }
+        shared = inbox.items()
+        guard let item = shared.first(where: { $0.id == id }), reviewing?.id != id else { return }
+        show { self.review(item) }
+    }
+
+    private func review(_ item: SharedItem) {
+        inbox?.markSeen(item)
+        reviewing = item
+    }
+
+    /// Added or discarded: it leaves this iPhone.
+    func finishShared(_ item: SharedItem) {
+        inbox?.remove(item.id)
+        suggested[item.id] = nil
+        shared.removeAll { $0.id == item.id }
+    }
+
+    /// A tap on a widget.
+    func open(_ url: URL) {
+        guard started else { return }
+        if case .record(let link) = ReplyLink(url) {
+            open(link)
+        } else if url == WidgetBoard.todayURL {
+            show {
+                self.path = []
+                self.tab = .today
+            }
+        }
+    }
+
     private func show(_ page: @escaping @MainActor () -> Void) {
         chat = nil
         showCapture = false
@@ -282,6 +354,7 @@ final class NestStore: CloudReplica {
         showSettings = false
         showWeekly = false
         finished = nil
+        reviewing = nil
         Task {
             // Let the sheet finish closing before showing another one.
             try? await Task.sleep(for: .milliseconds(450))
@@ -296,6 +369,9 @@ final class NestStore: CloudReplica {
             case .memory:
                 focusMemory = link.id
                 path = [.memory]
+            case .date:
+                focusDate = link.id
+                path = [.dates]
             case .routine:
                 path = []
                 tab = .home
@@ -336,9 +412,9 @@ final class NestStore: CloudReplica {
         board.tasks[id: id] = current
     }
 
-    func finishRoutine(_ routine: Routine) {
+    func finishRoutine(_ routine: Routine, at date: Date = .now) {
         var changed = routine
-        changed.lastDone = Date()
+        changed.lastDone = date
         if changed.alternating { changed.owner = changed.owner == me ? partner : me }
         board.routines[id: routine.id] = changed
     }
@@ -476,6 +552,19 @@ final class NestStore: CloudReplica {
                 author: "Huushold", text: "I’d start with the used pair: it’s the cheapest.\n" + pages.joined(separator: "\n"),
                 personal: false, assistant: true, via: "Via your OpenAI key", created: question.created.addingTimeInterval(1),
                 taskID: task.id, replyTo: question.id))
+    }
+
+    /// A school message shared from another app.
+    private func simulateShared() {
+        let calendar = Calendar.current
+        func day(_ days: Int) -> String {
+            let parts = calendar.dateComponents([.day, .month, .year], from: calendar.date(byAdding: .day, value: days, to: .now)!)
+            return "\(parts.day!).\(parts.month!).\(parts.year!)"
+        }
+        try? inbox?.add(
+            SharedItem(
+                title: "News from school",
+                text: "Dear parents,\nThe spring concert is on \(day(20)) at 17:30-19:00 in the gym.\nPlease return the photo form by \(day(6))."))
     }
 
     private func simulateClash() {

@@ -171,6 +171,7 @@ extension NestStore {
             case .event(let event): parts.append("Event “\(event.title)”")
             case .calendar: parts.append("Calendar")
             case .tasks: parts.append("Tasks")
+            case .dates: parts.append("Dates")
             }
         }
         if showSettings { parts.append("Settings") }

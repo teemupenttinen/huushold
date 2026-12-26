@@ -1,0 +1,79 @@
+import Foundation
+
+/// Something shared to Huushold from another app, waiting for the person to approve what comes of it.
+struct SharedItem: Codable, Equatable, Identifiable, Sendable {
+    static let textLimit = 20_000
+    static let maxPhotos = 4
+
+    var id = UUID()
+    var created = Date()
+    /// The page's title or the message's subject, when the other app gave one.
+    var title = ""
+    var text = ""
+    var link: String? = nil
+    var photos = 0
+    /// Shown once already. It then waits on Today instead of opening by itself.
+    var seen = false
+
+    var isEmpty: Bool { text.isEmpty && link == nil && photos == 0 }
+    /// One line that says what this is.
+    var headline: String {
+        let first = text.split(whereSeparator: \.isNewline).first { !$0.allSatisfy(\.isWhitespace) }.map(String.init)
+        let line = title.isEmpty ? first ?? link.flatMap { URL(string: $0)?.host() } ?? "" : title
+        if !line.isEmpty { return String(line.trimmingCharacters(in: .whitespaces).prefix(120)) }
+        return photos == 1 ? "A photo" : "\(photos) photos"
+    }
+}
+
+/// The share sheet writes here and the app reads. Each item is a folder of its own.
+struct SharedInbox: Sendable {
+    static let notification = "shared-"
+    let folder: URL
+
+    static let shared = AppGroup.url.map { SharedInbox(folder: $0.appending(path: "Shared", directoryHint: .isDirectory)) }
+
+    private func place(_ id: UUID) -> URL { folder.appending(path: id.uuidString, directoryHint: .isDirectory) }
+
+    func add(_ item: SharedItem, photos: [Data] = []) throws {
+        let files = FileManager.default
+        var item = item
+        item.photos = photos.count
+        // Built aside and moved in whole, so the app never reads half an item.
+        let draft = folder.appending(path: "." + item.id.uuidString, directoryHint: .isDirectory)
+        try files.createDirectory(at: draft, withIntermediateDirectories: true)
+        do {
+            for (index, photo) in photos.enumerated() {
+                try photo.write(to: draft.appending(path: "\(index).jpg"), options: .completeFileProtectionUntilFirstUserAuthentication)
+            }
+            try JSONEncoder().encode(item).write(
+                to: draft.appending(path: "item.json"), options: .completeFileProtectionUntilFirstUserAuthentication)
+            try files.moveItem(at: draft, to: place(item.id))
+        } catch {
+            try? files.removeItem(at: draft)
+            throw error
+        }
+    }
+
+    /// Oldest first.
+    func items() -> [SharedItem] {
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
+        return names.compactMap(UUID.init(uuidString:)).compactMap { id in
+            (try? Data(contentsOf: place(id).appending(path: "item.json")))
+                .flatMap { try? JSONDecoder().decode(SharedItem.self, from: $0) }
+        }.sorted { $0.created < $1.created }
+    }
+
+    func photos(of item: SharedItem) -> [Data] {
+        (0..<item.photos).compactMap { try? Data(contentsOf: place(item.id).appending(path: "\($0).jpg")) }
+    }
+
+    func markSeen(_ item: SharedItem) {
+        var item = item
+        item.seen = true
+        try? JSONEncoder().encode(item).write(
+            to: place(item.id).appending(path: "item.json"),
+            options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+    }
+
+    func remove(_ id: UUID) { try? FileManager.default.removeItem(at: place(id)) }
+}

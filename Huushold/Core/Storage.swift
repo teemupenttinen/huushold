@@ -50,7 +50,8 @@ final class LocalStore {
         if !memoryOnly {
             try FileManager.default.createDirectory(at: .applicationSupportDirectory, withIntermediateDirectories: true)
         }
-        let config = ModelConfiguration(isStoredInMemoryOnly: memoryOnly, cloudKitDatabase: .none)
+        // Not in the folder shared with the widgets, where SwiftData would otherwise move it: it has private items.
+        let config = ModelConfiguration(isStoredInMemoryOnly: memoryOnly, groupContainer: .none, cloudKitDatabase: .none)
         container = try ModelContainer(for: LocalRecord.self, configurations: config)
         context.autosaveEnabled = false
     }
@@ -91,6 +92,7 @@ enum BoardCodec {
         case list(NestList), item(UUID, ListItem, Double, Bool), message(ChatLine)
         case history(HistoryEntry)
         case eventComment(EventComment)
+        case date(KeyDate)
 
         var identity: (String, Bool) {
             switch self {
@@ -104,6 +106,7 @@ enum BoardCodec {
             case .message(let m): ("chat-\(m.id)", m.personal)
             case .history(let h): ("history-\(h.id)", h.personal)
             case .eventComment(let c): ("event-comment-\(c.id)", false)
+            case .date(let d): ("date-\(d.id)", d.personal)
             }
         }
 
@@ -120,6 +123,7 @@ enum BoardCodec {
         pieces += board.messages.map(Piece.message)
         pieces += board.history.map(Piece.history)
         pieces += board.eventComments.map(Piece.eventComment)
+        pieces += board.dates.map(Piece.date)
         // Decode the previous lists and positions once.
         var knownLists = Set<UUID>()
         var positions = [String: Double]()
@@ -211,6 +215,7 @@ enum BoardCodec {
             case .message(let m): board.messages.append(m)
             case .history(let h): board.history.append(h)
             case .eventComment(let c): board.eventComments.append(c)
+            case .date(let d): board.dates.append(d)
             }
         }
         guard hasHousehold else { throw CloudIssue.invalidRow }
@@ -225,6 +230,7 @@ enum BoardCodec {
         board.messages.sort { $0.created < $1.created }
         board.history.sort { $0.at > $1.at }
         board.eventComments.sort { $0.comment.created < $1.comment.created }
+        board.dates.sort { $0.added < $1.added }
         board.tasks.sort { $0.created < $1.created }
         board.areas.sort { $0.title < $1.title }
         board.routines.sort { $0.title < $1.title }

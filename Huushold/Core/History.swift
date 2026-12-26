@@ -46,6 +46,11 @@ enum History {
             if case .history = piece { continue }
             if case .message = piece { continue }
             if case .eventComment = piece { continue }
+            // Saying a date needs nothing this time is an answer, not a change to it.
+            if case .date(var b)? = decode(before), case .date(let a)? = decode(after) {
+                b.skipped = a.skipped
+                if a == b { continue }
+            }
             let kind: HistoryEntry.Kind = before == nil ? .added : (after == nil ? .removed : .edited)
             if case .household = piece, kind == .added { continue }  // Creating the household isn't a change.
 
@@ -128,6 +133,7 @@ enum History {
         case .memory(let m): "the memory \(quoted(m.text))"
         case .area(let a): "the area \(quoted(a.title))"
         case .household: "the household settings"
+        case .date(let d): "the date \(quoted(d.title))"
         case .message, .history, .eventComment: nil
         }
     }
@@ -221,6 +227,8 @@ enum History {
             if b.offeredTo == nil, let to = a.offeredTo { return "offered the area \(quoted(a.title)) to \(to)" }
             if b.owner != a.owner { return "handed the area \(quoted(a.title)) to \(a.owner)" }
             return "edited the area \(quoted(a.title))"
+        case (.date?, .date(let a)?):
+            return "edited the date \(quoted(a.title))"
         case (.household?, .household?):
             return "changed the household settings"
         default:
@@ -237,6 +245,7 @@ enum History {
             return added ? "added the routine \(quoted(r.title))" : "deleted the routine \(quoted(r.title))"
         case .memory(let m)?: return added ? "saved the memory \(quoted(m.text))" : "forgot \(quoted(m.text))"
         case .area(let a)?: return added ? "added the area \(quoted(a.title))" : "removed the area \(quoted(a.title))"
+        case .date(let d)?: return added ? "added the date \(quoted(d.title))" : "deleted the date \(quoted(d.title))"
         default: return "changed the household"
         }
     }
@@ -246,7 +255,7 @@ enum History {
     /// Whether `restore` can act on this entry.
     static func canRestore(_ entry: HistoryEntry) -> Bool {
         switch decode(entry.kind == .added ? entry.after : entry.before) {
-        case .task?, .routine?, .memory?, .area?, .list?, .item?, .household?: true
+        case .task?, .routine?, .memory?, .area?, .list?, .item?, .household?, .date?: true
         default: false
         }
     }
@@ -315,6 +324,7 @@ enum History {
             case .routine(let r)?: board.routines[id: r.id] = nil
             case .memory(let m)?: board.memories[id: m.id] = nil
             case .area(let a)?: board.areas[id: a.id] = nil
+            case .date(let d)?: board.dates[id: d.id] = nil
             case .list(let l)?: board.lists[id: l.id] = nil
             case .item(let list, let item, _, _)?:
                 guard let index = board.lists.firstIndex(where: { $0.id == list }) else { return false }
@@ -328,6 +338,7 @@ enum History {
         case .routine(let r)?: board.routines[id: r.id] = r
         case .memory(let m)?: board.memories[id: m.id] = m
         case .area(let a)?: board.areas[id: a.id] = a
+        case .date(let d)?: board.dates[id: d.id] = d
         case .household(let h)?: board.household = h
         case .list(var l)?:
             if let current = board.lists.first(where: { $0.id == l.id }) {

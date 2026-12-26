@@ -21,6 +21,7 @@ struct RoutePage: View {
             case .event(let event): EventDetailView(event: event)
             case .calendar: CalendarMonthView()
             case .tasks: TasksView()
+            case .dates: DatesView()
             }
         }
         .background(Color.snow.ignoresSafeArea())
@@ -35,6 +36,7 @@ private enum Peek: Identifiable {
     case routine(Routine)
     case area(Area)
     case memory(Memory)
+    case date(KeyDate)
 
     var id: String {
         switch self {
@@ -42,6 +44,7 @@ private enum Peek: Identifiable {
         case .routine(let routine): "routine-\(routine.id)"
         case .area(let area): "area-\(area.id)"
         case .memory(let memory): "memory-\(memory.id)"
+        case .date(let item): "date-\(item.id)"
         }
     }
 
@@ -56,6 +59,7 @@ private enum Peek: Identifiable {
             case .routine: self = .routine(store.board.routines[id: record.id]!)
             case .area: self = .area(store.board.areas[id: record.id]!)
             case .memory: self = .memory(store.board.memories[id: record.id]!)
+            case .date: self = .date(store.board.dates[id: record.id]!)
             }
         }
     }
@@ -79,6 +83,7 @@ private struct LinksOnTop: ViewModifier {
                     case .page(let route): PeekPage(route: route)
                     case .routine(let routine): RoutineEditor(routine: routine)
                     case .area(let area): AreaEditor(area: area)
+                    case .date(let item): DateEditor(item: item, existing: true)
                     case .memory(let memory):
                         MemoryEditor(memory: memory, existing: true) { store.board.memories[id: $0.id] = $0 }
                     }

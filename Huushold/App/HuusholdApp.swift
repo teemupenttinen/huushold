@@ -10,13 +10,22 @@ struct HuusholdApp: App {
     @State private var account = ChatGPTAccount()
     @State private var apiKey = OpenAIKey()
 
+    init() {
+        // Also when iOS starts the app in the background for a tick in a widget.
+        TickIntent.received = { WidgetFeed.receive(NestStore.shared) }
+    }
+
     var body: some Scene {
         WindowGroup {
             AppRoot()
                 .font(.nest(16)).foregroundStyle(Color.ink).tint(.violet)
                 .environment(store).environment(account).environment(apiKey)
                 .preferredColorScheme(.dark)
+                .onOpenURL { store.open($0) }
                 .task {
+                    WidgetFeed.receive(store)
+                    WidgetFeed.update(store)
+                    store.checkShared()
                     Reminders.shared.update(store)
                     if store.syncEnabled {
                         UIApplication.shared.registerForRemoteNotifications()
@@ -27,6 +36,8 @@ struct HuusholdApp: App {
                     if value == .active {
                         account.load()
                         apiKey.load()
+                        WidgetFeed.receive(store)
+                        store.checkShared()
                         Reminders.shared.update(store)
                         HuusholdShortcuts.updateAppShortcutParameters()
                         Task { await store.refresh() }
@@ -79,7 +90,10 @@ extension AppDelegate: @preconcurrency UNUserNotificationCenterDelegate {
         _ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
         withCompletionHandler completion: @escaping () -> Void
     ) {
-        if let task = TaskAlert.task(in: response.notification.request.identifier) {
+        let identifier = response.notification.request.identifier
+        if identifier.hasPrefix(SharedInbox.notification), let id = UUID(uuidString: String(identifier.dropFirst(SharedInbox.notification.count))) {
+            NestStore.shared.openShared(id)
+        } else if let task = TaskAlert.task(in: identifier) {
             NestStore.shared.open(AgentLog.Link(kind: .task, id: task))
         }
         completion()
@@ -152,6 +166,7 @@ struct AppRoot: View {
                 }
                 .sheet(isPresented: $store.showCapture) { CaptureView() }
                 .sheet(isPresented: $store.showBriefing) { BriefingView() }
+                .sheet(item: $store.reviewing) { SharedReviewView(item: $0) }
                 .sheet(isPresented: $store.showWeekly) { WeeklyView() }
                 .sheet(isPresented: $store.showSettings) { SettingsView() }
                 .sheet(item: $store.finished) { CompletionView(original: $0) }

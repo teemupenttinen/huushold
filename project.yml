@@ -25,6 +25,8 @@ targets:
     dependencies:
       # Linked explicitly so the build extracts App Intents metadata for Siri and Shortcuts.
       - sdk: AppIntents.framework
+      - target: HuusholdWidget
+      - target: HuusholdShare
     configFiles:
       Debug: Config/Huushold.xcconfig
       Release: Config/Huushold.xcconfig
@@ -42,6 +44,59 @@ targets:
         GENERATE_INFOPLIST_FILE: NO
         SWIFT_EMIT_LOC_STRINGS: YES
         INFOPLIST_KEY_UIUserInterfaceStyle: Dark
+  HuusholdWidget:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: HuusholdWidget
+      # Shared with the app: the widgets' data, the tick action, and the look.
+      - path: Huushold/Widget
+      - path: Huushold/Share/AppGroup.swift
+      - path: Huushold/UI/Palette.swift
+      - path: Huushold/Resources/DMSans400.ttf
+      - path: Huushold/Resources/DMSans500.ttf
+    dependencies:
+      - sdk: WidgetKit.framework
+      - sdk: SwiftUI.framework
+    configFiles:
+      Debug: Config/Huushold.xcconfig
+      Release: Config/Huushold.xcconfig
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(HUUSHOLD_BUNDLE_ID).widget
+        CURRENT_PROJECT_VERSION: 1
+        MARKETING_VERSION: 0.1.0
+        CODE_SIGN_STYLE: Automatic
+        CODE_SIGN_ENTITLEMENTS: Config/HuusholdWidget.entitlements
+        INFOPLIST_FILE: Config/HuusholdWidget-Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        APPLICATION_EXTENSION_API_ONLY: YES
+        SKIP_INSTALL: YES
+  HuusholdShare:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: HuusholdShare
+      - path: Huushold/Share
+      - path: Huushold/UI/Palette.swift
+      - path: Huushold/Resources/DMSans400.ttf
+      - path: Huushold/Resources/DMSans500.ttf
+    dependencies:
+      - sdk: SwiftUI.framework
+    configFiles:
+      Debug: Config/Huushold.xcconfig
+      Release: Config/Huushold.xcconfig
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(HUUSHOLD_BUNDLE_ID).share
+        CURRENT_PROJECT_VERSION: 1
+        MARKETING_VERSION: 0.1.0
+        CODE_SIGN_STYLE: Automatic
+        CODE_SIGN_ENTITLEMENTS: Config/HuusholdShare.entitlements
+        INFOPLIST_FILE: Config/HuusholdShare-Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        APPLICATION_EXTENSION_API_ONLY: YES
+        SKIP_INSTALL: YES
   HuusholdTests:
     type: bundle.unit-test
     platform: iOS

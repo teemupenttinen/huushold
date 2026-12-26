@@ -21,6 +21,7 @@ struct TodayView: View {
                     PageHeader(
                         "Today", subtitle: Date.now.formatted(.dateTime.weekday(.wide).day().month(.wide)),
                         sparkle: PageSparkle(label: "Plan my day. \(briefingHint)", identifier: "briefing") { store.showBriefing = true })
+                    SharedWaiting()
                     TodayCalendarSection()
                     VStack(spacing: 0) {
                         LinkHeading(title: "To do", route: .tasks, identifier: "tasks.open", addLabel: "Add a task", addIdentifier: "capture") {
@@ -51,6 +52,7 @@ struct TodayView: View {
                         }
                         CompletedTasks(tasks: complete, expanded: $showDone)
                     }
+                    AheadSection()
                     if !pinned.isEmpty {
                         VStack(spacing: 0) {
                             NestHeading("Pinned notes") { EmptyView() }

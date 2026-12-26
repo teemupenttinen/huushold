@@ -20,6 +20,72 @@ final class HuusholdUITests: XCTestCase {
         return app
     }
 
+    /// A shared school message opens by itself, and only what's approved is added.
+    func testReviewingSomethingShared() {
+        let app = launch(["-uitestShared"])
+        XCTAssertTrue(app.staticTexts["Shared with Huushold"].waitForExistence(timeout: 8))
+        XCTAssertTrue(app.staticTexts["News from school"].exists)
+        let titles = app.descendants(matching: .any).matching(identifier: "shared.title")
+        XCTAssertTrue(titles.firstMatch.waitForExistence(timeout: 5))
+        XCTAssertEqual(titles.count, 2)
+        snapshot("nest-shared-review")
+        app.buttons["Leave out The spring concert"].tap()
+        let add = app.buttons["shared.add"]
+        XCTAssertEqual(add.label, "Add 1")
+        scroll(to: add, in: app)
+        add.tap()
+        XCTAssertTrue(app.buttons["Complete Return the photo form"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Complete The spring concert"].exists)
+        XCTAssertFalse(app.buttons["shared.waiting"].exists)
+    }
+
+    /// Closed without deciding, it waits on Today.
+    func testSomethingSharedWaitsOnTodayUntilHandled() {
+        let app = launch(["-uitestShared"])
+        XCTAssertTrue(app.staticTexts["Shared with Huushold"].waitForExistence(timeout: 8))
+        app.buttons["Close"].firstMatch.tap()
+        let waiting = app.buttons["shared.waiting"]
+        XCTAssertTrue(waiting.waitForExistence(timeout: 5))
+        snapshot("nest-shared-waiting")
+        waiting.tap()
+        let discard = app.buttons["shared.discard"]
+        XCTAssertTrue(discard.waitForExistence(timeout: 5))
+        scroll(to: discard, in: app)
+        discard.tap()
+        let confirm = app.buttons.matching(NSPredicate(format: "label == 'Discard' AND identifier != 'shared.discard'")).firstMatch
+        XCTAssertTrue(confirm.waitForExistence(timeout: 4))
+        confirm.tap()
+        XCTAssertTrue(waiting.waitForNonExistence(timeout: 5))
+    }
+
+    /// What comes round again is brought up in time, and one tap makes it someone's task.
+    func testLookingAhead() {
+        let app = launch()
+        let take = app.buttons["Mikko takes it"].firstMatch
+        XCTAssertTrue(app.buttons["dates.open"].waitForExistence(timeout: 5))
+        // Clear of the tab bar too, which would take the tap.
+        for _ in 0..<4 where take.frame.maxY > app.buttons["tab.Today"].frame.minY - 20 { app.swipeUp(velocity: .slow) }
+        XCTAssertTrue(app.staticTexts["Ella turns 8 in 3 weeks. Nobody has the gift yet."].exists)
+        snapshot("nest-ahead")
+        take.tap()
+        XCTAssertTrue(app.buttons["Complete Get a gift for Ella"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["Ella turns 8 in 3 weeks. Nobody has the gift yet."].exists)
+
+        let dates = app.buttons["dates.open"]
+        for _ in 0..<4 where dates.frame.maxY > app.buttons["tab.Today"].frame.minY - 20 { app.swipeUp(velocity: .slow) }
+        dates.tap()
+        XCTAssertTrue(app.staticTexts["Mikko’s passport"].waitForExistence(timeout: 5))
+        snapshot("nest-dates")
+        app.buttons["dates.add"].tap()
+        let title = app.textFields["date.title"]
+        XCTAssertTrue(title.waitForExistence(timeout: 5))
+        title.tap()
+        title.typeText("Grandpa’s birthday")
+        snapshot("nest-date-editor")
+        app.buttons["Save date"].tap()
+        XCTAssertTrue(app.staticTexts["Grandpa’s birthday"].waitForExistence(timeout: 5))
+    }
+
     /// The pop-up chat about the open note, from its options.
     private func askAboutNote(_ app: XCUIApplication) {
         app.buttons["Note options"].firstMatch.tap()

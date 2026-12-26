@@ -1,5 +1,7 @@
 HUUSHOLD_BUNDLE_ID = app.huushold
 HUUSHOLD_CLOUD_CONTAINER = iCloud.$(HUUSHOLD_BUNDLE_ID)
+// Where the app leaves what its widgets show.
+HUUSHOLD_APP_GROUP = group.$(HUUSHOLD_BUNDLE_ID)
 HUUSHOLD_CLOUD_CONTAINER[sdk=iphonesimulator*] =
 CHATGPT_CLIENT_ID =
 CHATGPT_CALLBACK_HOST = example.invalid

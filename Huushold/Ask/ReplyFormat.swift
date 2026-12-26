@@ -289,6 +289,10 @@ private struct ReplyCard: View {
                 if let memory = store.board.memories[id: record.id] {
                     row("brain.head.profile", memory.text, memory.topic ?? "", nil)
                 } else { gone }
+            case .date:
+                if let item = store.board.dates[id: record.id] {
+                    row(item.kind.icon, item.title, (item.next() ?? item.date).formatted(date: .abbreviated, time: .omitted), nil)
+                } else { gone }
             }
         }
     }
