@@ -67,7 +67,8 @@ final class LookingAhead {
                 if state.home == Self.home(store) {
                     (state.written, state.covered, state.writtenOn) = (answer.suggestions, answer.covered, today)
                     // What was up already makes room, unless it was answered.
-                    state.today.removeAll { isOpen($0, now) }
+                    // Not `removeAll`: `isOpen` reads `state`, which can't be read while it's being changed.
+                    state.today = state.today.filter { !isOpen($0, now) }
                     failed = nil
                 }
             } catch is CancellationError {
