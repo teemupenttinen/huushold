@@ -856,13 +856,14 @@ final class AgentRun {
             let done = args.flag("done") ?? true
             guard (task.completed != nil) != done else { return done ? "Already done." : "Already open." }
             touch(task: task.id)
+            // The next round of a repeating task comes or goes with it, and Undo takes that back too.
+            if task.repeatDays > 0 { touch(task: task.nextID) }
             if done {
-                var current = task
-                current.completed = .now
-                current.autoDone = current.steps.filter { !$0.done }.map(\.id)
-                for index in current.steps.indices { current.steps[index].done = true }
-                board.tasks[id: task.id] = current
+                store.complete(task, quietly: true)
                 say("Completed “\(task.title)”")
+                if task.repeatDays > 0, let next = board.tasks[id: task.nextID], let due = next.due {
+                    return "Done. It repeats, so the next one is \(ref(task: next.id) ?? "") due \(Self.day(due))."
+                }
             } else {
                 store.reopen(task.id)
                 say("Reopened “\(task.title)”")

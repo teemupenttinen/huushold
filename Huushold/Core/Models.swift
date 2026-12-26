@@ -117,6 +117,8 @@ struct NestTask: Identifiable, Codable, Hashable {
     var comments: [TaskComment]? = nil
     /// Web pages saved for the task, such as things to choose between.
     var links: [WebLink]? = nil
+    /// The finished task this one repeats.
+    var previous: UUID? = nil
 
     /// Comments oldest first. Merging two devices' additions can leave them out of order.
     var thread: [TaskComment] { (comments ?? []).sorted { $0.created < $1.created } }

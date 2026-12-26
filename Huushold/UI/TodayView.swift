@@ -5,6 +5,8 @@ struct TodayView: View {
     @Environment(\.scenePhase) private var phase
     @Environment(NestStore.self) private var store
     @State private var showDone = false
+    /// Everything there is to do, not just the first few.
+    @State private var showAll = false
     /// The new task line being typed in. Each has its own id, so + can start another while the last one is closing.
     @State private var line: UUID?
     private var adding: Bool { line != nil }
@@ -33,24 +35,16 @@ struct TodayView: View {
                         LinkHeading(title: "Tasks", route: .tasks, identifier: "tasks.open", addLabel: "Add a task", addIdentifier: "capture") {
                             line = UUID()
                         }
+                        OneThingButton(title: "Just one thing", things: OneThing.order(store.board, for: store.me))
                         if open.isEmpty && routines.isEmpty && !adding {
                             Text(complete.isEmpty ? "Nothing to do yet. Tap + to add a task." : "Nothing left to do")
                                 .font(.nest(15, .regular)).foregroundStyle(Color.muted)
                                 .frame(maxWidth: .infinity, minHeight: 36, alignment: .leading)
                         }
-                        ForEach(open) { task in taskRow(task) }
-                        ForEach(routines) { routine in
-                            HStack(spacing: 14) {
-                                TickButton(false, label: "Complete \(routine.title)") { store.finishRoutine(routine) }
-                                Button {
-                                    store.tab = .household
-                                } label: {
-                                    RowText(
-                                        title: routine.title, detail: "\(routine.room) · \(routine.minutes) min",
-                                        owner: routine.owner)
-                                }.buttonStyle(.plain)
-                            }
-                        }
+                        let home = OneThing.home(store.board, for: store.me, adding: adding)
+                        ForEach(home.shown, id: \.self) { row($0) }
+                        if showAll { ForEach(home.rest, id: \.self) { row($0) } }
+                        if !home.rest.isEmpty { more(home.rest.count) }
                         if let line {
                             NewTaskField(adding: Binding(get: { self.line == line }, set: { if !$0, self.line == line { self.line = nil } }))
                                 .id(line)
@@ -98,7 +92,38 @@ struct TodayView: View {
         }
     }
 
-    func taskRow(_ task: NestTask) -> some View { TaskRow(task: task) }
+    @ViewBuilder private func row(_ thing: OneThing) -> some View {
+        switch thing {
+        case .task(let id):
+            if let task = store.board.tasks[id: id] { TaskRow(task: task) }
+        case .routine(let id):
+            if let routine = store.board.routines[id: id] {
+                HStack(spacing: 14) {
+                    TickButton(false, label: "Complete \(routine.title)") { store.finishRoutine(routine) }
+                    Button {
+                        store.tab = .household
+                    } label: {
+                        RowText(title: routine.title, detail: "\(routine.room) · \(routine.minutes) min", owner: routine.owner)
+                    }.buttonStyle(.plain)
+                }
+            }
+        }
+    }
+
+    /// The rest, folded away so the page stays short.
+    private func more(_ count: Int) -> some View {
+        Button {
+            withAnimation(.snappy) { showAll.toggle() }
+        } label: {
+            HStack(spacing: 14) {
+                Image(systemName: "chevron.right").font(.system(size: 12, weight: .medium))
+                    .rotationEffect(.degrees(showAll ? 90 : 0)).frame(width: 22)
+                Text(showAll ? "Show fewer" : "Show all · \(count) more").font(.nest(15, .regular))
+                Spacer()
+            }
+            .foregroundStyle(Color.muted).frame(minHeight: 44).contentShape(Rectangle())
+        }.buttonStyle(.plain).accessibilityIdentifier("tasks.more")
+    }
 }
 
 /// The finished tasks, folded away under one quiet line.

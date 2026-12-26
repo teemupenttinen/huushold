@@ -29,12 +29,19 @@ struct TaskDetailView: View {
                                 Text("·")
                                 Text("\(TaskRow.day(due)) \(due.formatted(.dateTime.hour().minute()))")
                             }
+                            if let rhythm = task.rhythm {
+                                Text("·")
+                                Text(rhythm)
+                            }
                             if task.personal {
                                 Text("·")
                                 Text("Only you")
                             }
                         }.font(.nest(14, .regular)).foregroundStyle(Color.muted).lineLimit(1)
                         TaskDescription(task: task) { describing = $0 }
+                        OneThingButton(
+                            title: "Start with one step",
+                            things: task.completed == nil && task.part(for: store.me) != .partner ? [.task(id)] : [])
                     }
                     VStack(spacing: 0) {
                         NestHeading("Steps") { EmptyView() }

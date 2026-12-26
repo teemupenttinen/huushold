@@ -351,7 +351,11 @@ final class NestStore: CloudReplica {
         current.completed = date
         current.autoDone = current.steps.filter { !$0.done }.map(\.id)
         for index in current.steps.indices { current.steps[index].done = true }
-        board.tasks[id: task.id] = current
+        // Together, so it's saved and undone as one change.
+        var tasks = board.tasks
+        tasks[id: task.id] = current
+        if let next = current.next(after: date), tasks[id: next.id] == nil { tasks.append(next) }
+        board.tasks = tasks
         if !quietly { finished = task }
     }
 
@@ -526,9 +530,13 @@ final class NestStore: CloudReplica {
         for index in current.steps.indices where ticked.contains(current.steps[index].id) {
             current.steps[index].done = false
         }
+        var tasks = board.tasks
+        // Its next round goes away again, unless someone has touched it.
+        if let next = current.next(after: current.completed!), tasks[id: next.id] == next { tasks[id: next.id] = nil }
         current.completed = nil
         current.autoDone = nil
-        board.tasks[id: id] = current
+        tasks[id: id] = current
+        board.tasks = tasks
     }
 
     func finishRoutine(_ routine: Routine, at date: Date = .now) {
