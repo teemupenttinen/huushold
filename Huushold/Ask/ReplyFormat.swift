@@ -29,7 +29,8 @@ enum ReplyLink: Equatable {
     }
 
     init?(_ url: URL) {
-        guard url.scheme == "huushold", let host = url.host() else { return nil }
+        // The kind and the ID make it one of ours. The scheme may differ in chats saved by an earlier version.
+        guard let scheme = url.scheme, !["http", "https"].contains(scheme), let host = url.host() else { return nil }
         if host == Self.day {
             let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
             func value(_ name: String) -> String { items.first { $0.name == name }?.value ?? "" }
@@ -106,7 +107,7 @@ enum ReplyBlock: Equatable {
     }
 
     private static func card(_ line: String) -> ReplyBlock? {
-        guard let match = line.wholeMatch(of: /\[((?:\\.|[^\]\\])+)\]\((huushold:\/\/[^)\s]+)\)[.,;]?/),
+        guard let match = line.wholeMatch(of: /\[((?:\\.|[^\]\\])+)\]\((\w+:\/\/[^)\s]+)\)[.,;]?/),
             let url = URL(string: String(match.2)), let link = ReplyLink(url)
         else { return nil }
         return .card(link, title: String(match.1).replacingOccurrences(of: #"\\(.)"#, with: "$1", options: .regularExpression))
@@ -116,9 +117,7 @@ enum ReplyBlock: Equatable {
 extension String {
     /// A reply as plain words, for previews and for the assistant's own context.
     var withoutReplyLinks: String {
-        replacingOccurrences(
-            of: #"\[((?:\\.|[^\]\\])+)\]\(huushold://[^)\s]+\)"#, with: "$1", options: .regularExpression)
-            .replacingOccurrences(of: #"\[((?:\\.|[^\]\\])+)\]\(https?://[^)\s]+\)"#, with: "$1", options: .regularExpression)
+        replacingOccurrences(of: #"\[((?:\\.|[^\]\\])+)\]\(\w+://[^)\s]+\)"#, with: "$1", options: .regularExpression)
             .replacingOccurrences(of: #"(?m)^#{1,6}\s+"#, with: "", options: .regularExpression)
             .replacingOccurrences(of: "**", with: "")
     }

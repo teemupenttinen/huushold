@@ -170,6 +170,11 @@ final class NoteTests: XCTestCase {
         XCTAssertFalse(last.contains("[["))
         XCTAssertTrue(reply.withoutReplyLinks.contains("Start with Groceries."))
         XCTAssertFalse(reply.withoutReplyLinks.contains("huushold://"))
+
+        // A chat saved when the links had another scheme.
+        let old = reply.replacingOccurrences(of: "huushold://", with: "earlier://")
+        XCTAssertEqual(ReplyBlock.parse(old).dropFirst(3).first, blocks[3])
+        XCTAssertFalse(old.withoutReplyLinks.contains("earlier://"))
     }
 
     func testTitlesWithBracketsStillLink() throws {

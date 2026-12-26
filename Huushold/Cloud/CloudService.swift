@@ -148,7 +148,8 @@ final class CloudService: CKSyncEngineDelegate {
     }
 
     private static func decode(_ record: CKRecord, personal: Bool) -> SyncRow? {
-        guard record.recordType == recordType, let data: Data = record.encryptedValues[field],
+        // The body and the name's hash say it's one of ours, whatever the record type was called when it was made.
+        guard let data: Data = record.encryptedValues[field],
             let row = try? PropertyListDecoder().decode(SyncRow.self, from: data),
             row.personal == personal, row.id.hasPrefix(personal ? "private-" : "home-"),
             SHA256.hash(data: Data(row.id.utf8)).map({ String(format: "%02x", $0) }).joined()

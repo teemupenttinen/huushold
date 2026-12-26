@@ -15,7 +15,7 @@
             buildForAnalyzing = "YES">
             <BuildableReference
                BuildableIdentifier = "primary"
-               BlueprintIdentifier = "8CE1F118854B2D568517693A"
+               BlueprintIdentifier = "D3355F010D5C73B2C06E19A6"
                BuildableName = "Huushold.app"
                BlueprintName = "Huushold"
                ReferencedContainer = "container:Huushold.xcodeproj">
@@ -32,7 +32,7 @@
       <MacroExpansion>
          <BuildableReference
             BuildableIdentifier = "primary"
-            BlueprintIdentifier = "8CE1F118854B2D568517693A"
+            BlueprintIdentifier = "D3355F010D5C73B2C06E19A6"
             BuildableName = "Huushold.app"
             BlueprintName = "Huushold"
             ReferencedContainer = "container:Huushold.xcodeproj">
@@ -44,7 +44,7 @@
             parallelizable = "NO">
             <BuildableReference
                BuildableIdentifier = "primary"
-               BlueprintIdentifier = "47A74BA15E163397903DACF5"
+               BlueprintIdentifier = "0FF0B45E8E1E8DDE15299F63"
                BuildableName = "HuusholdTests.xctest"
                BlueprintName = "HuusholdTests"
                ReferencedContainer = "container:Huushold.xcodeproj">
@@ -55,7 +55,7 @@
             parallelizable = "NO">
             <BuildableReference
                BuildableIdentifier = "primary"
-               BlueprintIdentifier = "478185C79D894ECF1EEE635B"
+               BlueprintIdentifier = "92C400C9D97A426F32AE52E7"
                BuildableName = "HuusholdUITests.xctest"
                BlueprintName = "HuusholdUITests"
                ReferencedContainer = "container:Huushold.xcodeproj">
@@ -79,7 +79,7 @@
          runnableDebuggingMode = "0">
          <BuildableReference
             BuildableIdentifier = "primary"
-            BlueprintIdentifier = "8CE1F118854B2D568517693A"
+            BlueprintIdentifier = "D3355F010D5C73B2C06E19A6"
             BuildableName = "Huushold.app"
             BlueprintName = "Huushold"
             ReferencedContainer = "container:Huushold.xcodeproj">
@@ -98,7 +98,7 @@
          runnableDebuggingMode = "0">
          <BuildableReference
             BuildableIdentifier = "primary"
-            BlueprintIdentifier = "8CE1F118854B2D568517693A"
+            BlueprintIdentifier = "D3355F010D5C73B2C06E19A6"
             BuildableName = "Huushold.app"
             BlueprintName = "Huushold"
             ReferencedContainer = "container:Huushold.xcodeproj">
