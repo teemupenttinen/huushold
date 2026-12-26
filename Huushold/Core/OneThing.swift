@@ -44,6 +44,15 @@ enum OneThing: Hashable {
     }
     static let homeLimit = 3
 
+    /// What either of them finished on this day, tasks and routines, the latest first.
+    static func done(_ board: Board, on day: Date = .now) -> [OneThing] {
+        let tasks = board.tasks.map { (thing: OneThing.task($0.id), at: $0.completed) }
+        let routines = board.routines.map { (thing: OneThing.routine($0.id), at: $0.lastDone) }
+        return (tasks + routines).compactMap { entry in entry.at.map { (thing: entry.thing, at: $0) } }
+            .filter { Calendar.current.isDate($0.at, inSameDayAs: day) }
+            .sorted { $0.at > $1.at }.map(\.thing)
+    }
+
     /// The time left in words. Counting seconds would hurry.
     static func left(until end: Date, now: Date = .now) -> String {
         let minutes = Int((end.timeIntervalSince(now) / 60).rounded(.up))

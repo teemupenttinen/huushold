@@ -65,7 +65,9 @@ struct TasksView: View {
                             .font(.nest(15, .regular)).foregroundStyle(Color.muted)
                             .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
                     }
-                    CompletedTasks(tasks: done, expanded: $showDone).padding(.top, open.isEmpty ? 0 : .sectionGap)
+                    FoldedDone(title: "\(done.count) completed", empty: done.isEmpty, expanded: $showDone) {
+                        ForEach(done) { TaskRow(task: $0) }
+                    }.padding(.top, open.isEmpty ? 0 : .sectionGap)
                 }
             }.page()
         }

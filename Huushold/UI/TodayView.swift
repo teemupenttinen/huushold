@@ -12,7 +12,6 @@ struct TodayView: View {
     private var adding: Bool { line != nil }
     private var pinned: [NestList] { Array(store.board.openLists.filter(\.pinned).prefix(3)) }
     private var open: [NestTask] { store.board.tasks.filter { $0.completed == nil } }
-    private var complete: [NestTask] { store.board.tasks.filter { $0.completed != nil }.reversed() }
     private var routines: [Routine] { store.board.routines.filter(\.due) }
     /// The same count the briefing shows, from dates and routines alone.
     private var briefingHint: String {
@@ -37,7 +36,7 @@ struct TodayView: View {
                         }
                         OneThingButton(title: "Just one thing", things: OneThing.order(store.board, for: store.me))
                         if open.isEmpty && routines.isEmpty && !adding {
-                            Text(complete.isEmpty ? "Nothing to do yet. Tap + to add a task." : "Nothing left to do")
+                            Text(store.board.tasks.isEmpty ? "Nothing to do yet. Tap + to add a task." : "Nothing left to do")
                                 .font(.nest(15, .regular)).foregroundStyle(Color.muted)
                                 .frame(maxWidth: .infinity, minHeight: 36, alignment: .leading)
                         }
@@ -51,7 +50,10 @@ struct TodayView: View {
                             // Kept in view with the line, so the keyboard's edge doesn't touch it.
                             Color.clear.frame(height: 26).id("newtask.end")
                         }
-                        CompletedTasks(tasks: complete, expanded: $showDone)
+                        let done = OneThing.done(store.board)
+                        FoldedDone(title: "\(done.count) done today", empty: done.isEmpty, expanded: $showDone) {
+                            ForEach(done, id: \.self) { row($0) }
+                        }
                         // In this stack, not its own section: with nothing to show it must take no space.
                         AheadSection()
                     }
@@ -98,12 +100,18 @@ struct TodayView: View {
             if let task = store.board.tasks[id: id] { TaskRow(task: task) }
         case .routine(let id):
             if let routine = store.board.routines[id: id] {
+                // Done today it's in the fold below, where it can't be ticked again.
+                let done = !routine.due
                 HStack(spacing: 14) {
-                    TickButton(false, label: "Complete \(routine.title)") { store.finishRoutine(routine) }
+                    TickButton(done, label: "\(done ? "Done" : "Complete") \(routine.title)") { store.finishRoutine(routine) }
+                        .disabled(done)
                     Button {
                         store.tab = .household
                     } label: {
-                        RowText(title: routine.title, detail: "\(routine.room) · \(routine.minutes) min", owner: routine.owner)
+                        // Once done, the owner is whose turn is next, not who did it.
+                        RowText(
+                            title: routine.title, detail: "\(routine.room) · \(routine.minutes) min", owner: done ? nil : routine.owner,
+                            done: done)
                     }.buttonStyle(.plain)
                 }
             }
@@ -126,26 +134,28 @@ struct TodayView: View {
     }
 }
 
-/// The finished tasks, folded away under one quiet line.
-struct CompletedTasks: View {
-    let tasks: [NestTask]
+/// What's finished, folded away under one quiet line.
+struct FoldedDone<Rows: View>: View {
+    let title: String
+    let empty: Bool
     @Binding var expanded: Bool
+    @ViewBuilder let rows: Rows
     var body: some View {
         // One stack, so spacing set from outside goes above the whole group, not above each row.
         VStack(spacing: 0) {
-            if !tasks.isEmpty {
+            if !empty {
                 Button {
                     withAnimation(.snappy) { expanded.toggle() }
                 } label: {
                     HStack(spacing: 14) {
                         Image(systemName: "chevron.right").font(.system(size: 12, weight: .medium))
                             .rotationEffect(.degrees(expanded ? 90 : 0)).frame(width: 22)
-                        Text("\(tasks.count) completed").font(.nest(15, .regular))
+                        Text(title).font(.nest(15, .regular))
                         Spacer()
                     }
                     .foregroundStyle(Color.faint).frame(minHeight: 44).contentShape(Rectangle())
                 }.buttonStyle(.plain)
-                if expanded { ForEach(tasks) { TaskRow(task: $0) } }
+                if expanded { rows }
             }
         }
     }

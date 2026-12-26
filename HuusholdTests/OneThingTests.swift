@@ -115,4 +115,21 @@ final class OneThingTests: XCTestCase {
         XCTAssertThrowsError(try SmallSteps.decode(#"{"steps":[]}"#))
         XCTAssertThrowsError(try SmallSteps.decode("no"))
     }
+
+    func testDoneTodayIsOnlyToday() {
+        let now = Calendar.current.date(bySettingHour: 12, minute: 0, second: 0, of: .now)!
+        let earlier = now.addingTimeInterval(-3600)
+        let yesterday = now.addingTimeInterval(-24 * 3600)
+        var board = Board()
+        board.tasks = [
+            NestTask(title: "Now", owner: "Mikko", completed: now), NestTask(title: "Yesterday", owner: "Anna", completed: yesterday),
+            NestTask(title: "Open", owner: "Anna"),
+        ]
+        board.routines = [
+            Routine(title: "Earlier", room: "Kitchen", owner: "Anna", lastDone: earlier),
+            Routine(title: "Before", room: "Kitchen", owner: "Anna", lastDone: yesterday),
+            Routine(title: "Never", room: "Kitchen", owner: "Anna"),
+        ]
+        XCTAssertEqual(OneThing.done(board, on: now), [.task(board.tasks[0].id), .routine(board.routines[0].id)])
+    }
 }

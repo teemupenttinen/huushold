@@ -1036,6 +1036,24 @@ final class HuusholdUITests: XCTestCase {
         snapshot("dust-gone")
     }
 
+    /// Home folds away what was done today, routines too. Reopening a task takes it out again.
+    func testHomeShowsWhatWasDoneToday() {
+        let app = launch()
+        let fold = app.buttons["3 done today"]
+        XCTAssertTrue(fold.waitForExistence(timeout: 5))
+        app.buttons["Complete Clean the shower"].firstMatch.tap()
+        let more = app.buttons["4 done today"]
+        XCTAssertTrue(more.waitForExistence(timeout: 4), "a routine counts")
+        more.tap()
+        let routine = app.buttons["Done Clean the shower"]
+        XCTAssertTrue(routine.waitForExistence(timeout: 4))
+        XCTAssertFalse(routine.isEnabled)
+        sleep(1)
+        snapshot("done-today")
+        app.buttons["Reopen Order school photos"].tap()
+        XCTAssertTrue(app.buttons["3 done today"].waitForExistence(timeout: 4))
+    }
+
     /// Dust also settles on sheets and full-screen pages, and they still work under it.
     func testDustSettlesOnEveryScreen() {
         let app = launch(["-uitestDusty"])
