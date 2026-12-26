@@ -65,13 +65,6 @@ struct ListsView: View {
                 Image(systemName: searching ? "xmark" : "magnifyingglass")
                     .font(.system(size: 19, weight: .regular)).frame(width: 40, height: 40)
             }.accessibilityLabel(searching ? "Close search" : "Search all notes")
-            Menu {
-                Button("Packing lists", systemImage: "suitcase") { store.path.append(.packing) }
-                Button("Household memory", systemImage: "sparkles") { store.path.append(.memory) }
-            } label: {
-                Image(systemName: "ellipsis").font(.system(size: 19, weight: .regular)).frame(width: 40, height: 40)
-                    .contentShape(Rectangle())
-            }.accessibilityLabel("More")
             Button {
                 store.startNote()
             } label: {
@@ -177,16 +170,28 @@ private struct RemovedNoteBar: View {
 
     @ViewBuilder private var bar: some View {
         if let removed = store.removedNote {
-            HStack(spacing: 12) {
-                Text("“\(removed.note.title)” \(removed.deleted ? "deleted" : "archived")").lineLimit(1).foregroundStyle(Color.ink)
-                Spacer(minLength: 0)
-                Button("Undo") { withAnimation(.snappy) { store.undoRemovedNote() } }.foregroundStyle(Color.violet)
-                    .frame(minHeight: 44).buttonStyle(.plain).accessibilityIdentifier("notes.undo")
+            UndoBar(text: "“\(removed.note.title)” \(removed.deleted ? "deleted" : "archived")", identifier: "notes.undo") {
+                store.undoRemovedNote()
             }
-            .font(.nest(15, .medium)).padding(.horizontal, 18).background(Color.field, in: Capsule())
-            .padding(.horizontal, 24).padding(.bottom, 8)
-            .transition(.move(edge: .bottom).combined(with: .opacity))
         }
+    }
+}
+
+/// What was just removed, with a way back, at the bottom of the page.
+struct UndoBar: View {
+    let text: String
+    let identifier: String
+    let undo: () -> Void
+    var body: some View {
+        HStack(spacing: 12) {
+            Text(text).lineLimit(1).foregroundStyle(Color.ink)
+            Spacer(minLength: 0)
+            Button("Undo") { withAnimation(.snappy) { undo() } }.foregroundStyle(Color.violet)
+                .frame(minHeight: 44).buttonStyle(.plain).accessibilityIdentifier(identifier)
+        }
+        .font(.nest(15, .medium)).padding(.horizontal, 18).background(Color.field, in: Capsule())
+        .padding(.horizontal, 24).padding(.bottom, 8)
+        .transition(.move(edge: .bottom).combined(with: .opacity))
     }
 }
 

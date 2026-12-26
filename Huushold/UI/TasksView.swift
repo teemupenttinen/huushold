@@ -72,6 +72,7 @@ struct TasksView: View {
         .foregroundStyle(Color.ink)
         .toolbar(.visible, for: .navigationBar)
         .scrollDismissesKeyboard(.interactively)
+        .taskPage()
         .refreshable { await store.refresh() }
     }
 }

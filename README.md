@@ -14,7 +14,7 @@ Choose **Explore a sample household** to try Anna and Mikko’s lists. The sampl
 
 1. Open **Notes → Christmas 2026 → ⋯ → Ask Huushold → Check the schedule**. Review the proposed cake pickup. Link it to the day, then try **Undo**.
 2. Open the Christmas checklist options and plan next Christmas. Choose which entries to keep. The copy gets fresh checkboxes and updated weekdays. The original stays intact.
-3. Choose **Notes → ⋯ → Packing lists → New packing list**. Describe a winter road trip with Ella. Review items from prior trips, travel basics and approved memories. Adjust the selections before creating the list.
+3. In **Ask**, choose **Make a packing list**. Review the suggested items, which come from prior trips and saved memories, before creating the note. It's then an ordinary note under **Notes**.
 4. Open **Ask → Private** and plan a surprise. Save the suggestion to **Gift ideas**. Switch to **Household** to verify the private message is absent.
 5. Paste a checklist from Notes or dictate a task in quick capture. On a supported device, the attachment menu can extract text from a photo or import a UTF-8 text file. Review the text before sending.
 6. In **Household**, start a timed cleaning plan or edit a routine. In **Areas**, offer a handover and review the week together.

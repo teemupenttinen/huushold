@@ -166,11 +166,6 @@ struct SettingsView: View {
                         Label(apiKey.hasKey ? "OpenAI API key" : "Use my own API key", systemImage: "key")
                     }
                     .accessibilityIdentifier("settings.apikey")
-                    NavigationLink {
-                        MemoryView()
-                    } label: {
-                        Label("Household memory", systemImage: "brain.head.profile")
-                    }
                     Text(
                         account.canUsePlan || apiKey.isReady
                             ? "You can choose to send a question and relevant context to OpenAI in Ask Huushold."

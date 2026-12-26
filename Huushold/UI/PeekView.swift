@@ -16,7 +16,6 @@ struct RoutePage: View {
             case .list(let id): ListDetailView(id: id)
             case .task(let id): TaskDetailView(id: id)
             case .memory: MemoryView()
-            case .packing: PackingListsView()
             case .areas: AreasView()
             case .event(let event): EventDetailView(event: event)
             case .calendar: CalendarMonthView()

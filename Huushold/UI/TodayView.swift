@@ -79,6 +79,7 @@ struct TodayView: View {
                 }.page()
             }
             .scrollDismissesKeyboard(.interactively)
+            .taskPage()
             .refreshable { await store.refresh() }
             .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidShowNotification)) { _ in show(reader) }
             .onChange(of: open.count) { show(reader) }
@@ -139,6 +140,7 @@ struct TaskRow: View {
                 RowText(title: task.title, detail: detail, owner: task.owner, done: done)
             }.buttonStyle(.plain)
         }
+        .swipeToDelete(task.id) { store.deleteTask(task.id) }
     }
 
     /// The due day as people say it: "Today", "Tomorrow", then the date.

@@ -65,6 +65,7 @@ struct HouseholdView: View {
                 }
                 VStack(spacing: 0) {
                     LinkRow("Dates to remember", icon: "calendar.badge.clock") { store.path.append(.dates) }
+                    LinkRow("Household memory", icon: "brain.head.profile") { store.path.append(.memory) }
                     LinkRow("Weekly check-in", icon: "calendar") { store.showWeekly = true }
                     if !active.isEmpty {
                         LinkRow("Plan a 30-minute reset", icon: "sparkles") { planning = true }

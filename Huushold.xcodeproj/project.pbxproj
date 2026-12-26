@@ -116,6 +116,7 @@
 		C96A2BADBC8633A28FE66195 /* DevNotes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D1FD698C7249CCF8B1783C4 /* DevNotes.swift */; };
 		C9F2605C62137608A1BB2449 /* Agent.swift in Sources */ = {isa = PBXBuildFile; fileRef = D54B624141ACEF8172FE65C9 /* Agent.swift */; };
 		CA2BDE59F48CA50BE58B795D /* SpokenActions.swift in Sources */ = {isa = PBXBuildFile; fileRef = B09339384B4ACD12E0D9D36C /* SpokenActions.swift */; };
+		CFE7DED129E19CD4CD607D0C /* SwipeToDelete.swift in Sources */ = {isa = PBXBuildFile; fileRef = B69D2BE262380A52F737E3ED /* SwipeToDelete.swift */; };
 		D16BA9C3101A4CC2103E011D /* LineField.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5EFDFEB0097944B3FFA18E0 /* LineField.swift */; };
 		D215C415286DD0C36835A945 /* NestStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1ED23247ABCA4E3147F4F4C5 /* NestStore.swift */; };
 		D6D5C7F4C1FC4D9EBC91ADB2 /* bricolage-grotesque-LICENSE.txt in Resources */ = {isa = PBXBuildFile; fileRef = 356B20D08D30A15E34383BEF /* bricolage-grotesque-LICENSE.txt */; };
@@ -126,7 +127,6 @@
 		E451CA91B03B3FC93FD77BD8 /* CloudShareView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D64C461459FB959F04D48E4E /* CloudShareView.swift */; };
 		E473981E30F7F6B4C2473779 /* Reminders.swift in Sources */ = {isa = PBXBuildFile; fileRef = BAA0608C72A43A62B53C4078 /* Reminders.swift */; };
 		E561BE500181C3B9BEA75B7E /* SharedInbox.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3D7AB7467A88493009A9A5DA /* SharedInbox.swift */; };
-		E567EFED043C0E98424E7BB7 /* PackingListsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE6368E98380C24B8547022B /* PackingListsView.swift */; };
 		E5FCE765885B97E2BBBE4019 /* DMSans400.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 672C0B24371DD27F5CA2ECF6 /* DMSans400.ttf */; };
 		E65035A8497DED67B9410363 /* Storage.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2366700E2B4528AC55DEAB9 /* Storage.swift */; };
 		EE7FA189C9C9EA21250E7F5F /* DMSans400.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 672C0B24371DD27F5CA2ECF6 /* DMSans400.ttf */; };
@@ -281,6 +281,7 @@
 		B2A4EC1BCFDC609A4A548F52 /* Palette.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Palette.swift; sourceTree = "<group>"; };
 		B2BBB4B25D5D9115E39B66A9 /* nest-lapland.jpeg */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; path = "nest-lapland.jpeg"; sourceTree = "<group>"; };
 		B4BE1766FB380F89F53CD414 /* ChatView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatView.swift; sourceTree = "<group>"; };
+		B69D2BE262380A52F737E3ED /* SwipeToDelete.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwipeToDelete.swift; sourceTree = "<group>"; };
 		B71B7B4AF1CBD246BEF55D43 /* TickIntent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TickIntent.swift; sourceTree = "<group>"; };
 		B9018A168D6BC1276F054B6A /* AgentTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentTests.swift; sourceTree = "<group>"; };
 		B9C42DF6ACF83D927B46FF83 /* WidgetViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetViews.swift; sourceTree = "<group>"; };
@@ -296,7 +297,6 @@
 		D54B624141ACEF8172FE65C9 /* Agent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Agent.swift; sourceTree = "<group>"; };
 		D64C461459FB959F04D48E4E /* CloudShareView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CloudShareView.swift; sourceTree = "<group>"; };
 		D9AFFF17C4FE0D5727015CA8 /* AheadWriter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AheadWriter.swift; sourceTree = "<group>"; };
-		DE6368E98380C24B8547022B /* PackingListsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PackingListsView.swift; sourceTree = "<group>"; };
 		DF0D30EB2B7EDE6B7720A278 /* AppGroup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppGroup.swift; sourceTree = "<group>"; };
 		E39F0C2221FE13684B985448 /* DevNotesOverlay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DevNotesOverlay.swift; sourceTree = "<group>"; };
 		E5FE50448CAD6FAF5F9E5BEF /* LocalClaude.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalClaude.swift; sourceTree = "<group>"; };
@@ -382,6 +382,7 @@
 				61718F91B5A638F362787E8A /* PeekView.swift */,
 				7BF20DC152B497D9D6049CF7 /* SharedReviewView.swift */,
 				16CAADC690256F9AC30F8153 /* Style.swift */,
+				B69D2BE262380A52F737E3ED /* SwipeToDelete.swift */,
 				341FE98ACB0FB1D3D6D43D1C /* TasksView.swift */,
 				7DCB7F4E89A95BA3ED32AE85 /* TaskViews.swift */,
 				A1430F2B94E4832D422BFE37 /* TodayView.swift */,
@@ -476,7 +477,6 @@
 				011236D56A91116610630656 /* ListsView.swift */,
 				7F81C7A6710BE1A346795C43 /* MemoryView.swift */,
 				3BC5A9EA7AFF21F557C581A5 /* NoteBlocks.swift */,
-				DE6368E98380C24B8547022B /* PackingListsView.swift */,
 			);
 			path = Lists;
 			sourceTree = "<group>";
@@ -864,7 +864,6 @@
 				A44F1A29C61815B682CA76AC /* OpenAIIdentity.swift in Sources */,
 				8A0A38B3E1A81FED5BFA5D26 /* OpenAIKey.swift in Sources */,
 				8611642C3D60A1EBC1BF2FD9 /* OpenAIKeyView.swift in Sources */,
-				E567EFED043C0E98424E7BB7 /* PackingListsView.swift in Sources */,
 				4B429C728FBD9A968A523503 /* Palette.swift in Sources */,
 				82C392EE5C2735947BC56E33 /* PeekView.swift in Sources */,
 				E473981E30F7F6B4C2473779 /* Reminders.swift in Sources */,
@@ -879,6 +878,7 @@
 				CA2BDE59F48CA50BE58B795D /* SpokenActions.swift in Sources */,
 				E65035A8497DED67B9410363 /* Storage.swift in Sources */,
 				852A41DC61BB880CD57DE6FF /* Style.swift in Sources */,
+				CFE7DED129E19CD4CD607D0C /* SwipeToDelete.swift in Sources */,
 				7EDA0DC3AFE56D68101A8B3D /* TaskViews.swift in Sources */,
 				6CAD0B746E5239829FC0C889 /* TasksView.swift in Sources */,
 				782D17D1AB6587C4CBE4778A /* TickIntent.swift in Sources */,

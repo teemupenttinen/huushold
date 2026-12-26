@@ -442,6 +442,9 @@ struct ChatView: View {
                 }.frame(maxWidth: .infinity, alignment: .leading).padding(1)
             }
             .scrollDismissesKeyboard(.interactively)
+            // With a hardware keyboard there is nothing to pull down, so a tap beside the field ends typing too.
+            .contentShape(Rectangle())
+            .onTapGesture { focused = false }
             .onChange(of: messages.last?.id, initial: true) { _, _ in reader.scrollTo("end", anchor: .bottom) }
             .onChange(of: partial) { reader.scrollTo("end", anchor: .bottom) }
         }

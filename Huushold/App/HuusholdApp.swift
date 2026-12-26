@@ -158,8 +158,12 @@ struct AppRoot: View {
                     if !typing { NestDock() }
                 }
                 // The bar steps aside for the keyboard, so there's room to see what you're adding to.
-                .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
-                    typing = true
+                // With a hardware keyboard iOS sends the same notifications, but nothing needs the room.
+                .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { note in
+                    typing = Self.coversBar(note)
+                }
+                .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)) { note in
+                    typing = Self.coversBar(note)
                 }
                 .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
                     typing = false
@@ -211,6 +215,13 @@ struct AppRoot: View {
         } message: {
             Text(store.message ?? "")
         }
+    }
+
+    /// Whether the keys themselves are on screen, and not just the thin strip a hardware keyboard may leave.
+    private static func coversBar(_ note: Notification) -> Bool {
+        guard let frame = note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect else { return true }
+        let screen = (note.object as? UIScreen ?? .main).bounds
+        return screen.intersection(frame).height > 120
     }
 }
 

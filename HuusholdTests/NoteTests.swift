@@ -54,6 +54,19 @@ final class NoteTests: XCTestCase {
         XCTAssertEqual(store.board.lists, before)
     }
 
+    func testADeletedTaskCanBePutBack() throws {
+        let store = NestStore(ephemeral: true)
+        let before = store.board.tasks
+        let task = try XCTUnwrap(before.dropFirst().first)
+        store.deleteTask(task.id)
+        XCTAssertNil(store.board.tasks[id: task.id])
+        XCTAssertEqual(store.board.tasks.count, before.count - 1)
+        store.undoRemovedTask()
+        XCTAssertEqual(store.board.tasks, before, "The task is back in its place")
+        store.undoRemovedTask()
+        XCTAssertEqual(store.board.tasks, before)
+    }
+
     func testAskArchivesANoteAndPutsItBack() throws {
         let store = NestStore(ephemeral: true)
         let note = try XCTUnwrap(store.board.lists.first { !$0.personal && $0.linkedID == nil })

@@ -204,6 +204,13 @@ final class HuusholdUITests: XCTestCase {
         field.tap()
         field.typeText("Half a question")
         snapshot("ask-page-typing")
+        // Below the prompts, where the conversation is empty.
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.45)).tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 4), "a tap beside the field ends typing")
+        XCTAssertTrue(app.buttons["tab.Home"].waitForExistence(timeout: 4), "and the bar comes back")
+
+        field.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 4))
         // The bar is out of the way while typing: pull the keyboard down first.
         // By place: the keyboard's suggestions are a scroll view too. Beside the prompts, below the header.
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.45))
@@ -247,6 +254,48 @@ final class HuusholdUITests: XCTestCase {
         mine.tap()
         XCTAssertTrue(mine.waitForNonExistence(timeout: 4))
         XCTAssertEqual(pinned.count, before)
+    }
+
+    func testSwipingDeletesATask() {
+        let app = launch()
+        func check(_ page: String) {
+            let tick = app.buttons["Complete Book the daycare meeting"]
+            XCTAssertTrue(tick.waitForExistence(timeout: 5))
+            for _ in 0..<4 where tick.frame.maxY > app.frame.maxY - 160 { app.swipeUp(velocity: .slow) }
+            let delete = app.buttons["task.delete"]
+            func drag(_ from: CGFloat, _ to: CGFloat) {
+                let line = tick.frame.midY
+                let start = app.coordinate(withNormalizedOffset: .zero)
+                start.withOffset(CGVector(dx: app.frame.width * from, dy: line)).press(
+                    forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: app.frame.width * to, dy: line)), withVelocity: .default,
+                    thenHoldForDuration: 0.1)
+            }
+            drag(0.7, 0.45)
+            XCTAssertTrue(delete.waitForExistence(timeout: 3), "a short swipe shows Delete on \(page)")
+            snapshot("task-swipe-\(page)")
+            drag(0.4, 0.7)
+            XCTAssertTrue(delete.waitForNonExistence(timeout: 3), "swiping back hides it")
+            XCTAssertTrue(tick.exists)
+            drag(0.7, 0.45)
+            XCTAssertTrue(delete.waitForExistence(timeout: 3))
+            delete.tap()
+            XCTAssertTrue(tick.waitForNonExistence(timeout: 3))
+            snapshot("task-deleted-\(page)")
+            app.buttons["tasks.undo"].tap()
+            XCTAssertTrue(tick.waitForExistence(timeout: 3), "Undo brings it back")
+            sleep(1)
+            drag(0.9, 0.05)
+            XCTAssertTrue(tick.waitForNonExistence(timeout: 3), "a full swipe deletes")
+            app.buttons["tasks.undo"].tap()
+            XCTAssertTrue(tick.waitForExistence(timeout: 3))
+        }
+        check("home")
+        XCTAssertTrue(app.buttons["Household settings"].exists, "swiping never opens the task")
+        app.swipeDown()
+        app.buttons["tasks.open"].tap()
+        XCTAssertTrue(app.staticTexts["Tasks"].waitForExistence(timeout: 4))
+        sleep(1)
+        check("tasks")
     }
 
     func testSwipingArchivesAndDeletesANote() {
@@ -575,9 +624,9 @@ final class HuusholdUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Saved 2 to memory"].waitForExistence(timeout: 4))
         app.buttons["Close"].firstMatch.tap()
 
-        app.buttons["Household settings"].tap()
+        app.buttons["tab.Household"].tap()
         let memory = app.buttons["Household memory"]
-        XCTAssertTrue(app.buttons["Done"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Manage areas"].waitForExistence(timeout: 5))
         scroll(to: memory, in: app)
         memory.tap()
         let search = app.textFields["memory.search"]
@@ -731,10 +780,11 @@ final class HuusholdUITests: XCTestCase {
         starting("Christmas schedule").tap()
         XCTAssertTrue(app.descendants(matching: .any)["note.title"].firstMatch.waitForExistence(timeout: 4))
         snapshot("tour-schedule")
-        app.buttons["tab.Notes"].tap()
-        app.buttons["More"].firstMatch.tap()
-        XCTAssertTrue(app.buttons["Household memory"].waitForExistence(timeout: 4))
-        app.buttons["Household memory"].tap()
+        app.buttons["tab.Household"].tap()
+        let memory = app.buttons["Household memory"]
+        XCTAssertTrue(app.buttons["Manage areas"].waitForExistence(timeout: 4))
+        scroll(to: memory, in: app)
+        memory.tap()
         XCTAssertTrue(app.textFields["memory.search"].waitForExistence(timeout: 4))
         snapshot("tour-memory")
     }

@@ -20,7 +20,7 @@ enum Tab: String, CaseIterable {
 enum Route: Hashable {
     case list(UUID)
     case task(UUID)
-    case packing, memory, areas, tasks, dates, archive
+    case memory, areas, tasks, dates, archive
     case event(DayEvent)
     case calendar
 }
@@ -43,6 +43,12 @@ struct RemovedNote: Identifiable {
     var linked: [NestList] = []
 }
 
+struct RemovedTask: Identifiable {
+    let id = UUID()
+    var task: NestTask
+    var index: Int
+}
+
 @MainActor @Observable
 final class NestStore: CloudReplica {
     static let shared = NestStore()
@@ -55,6 +61,8 @@ final class NestStore: CloudReplica {
     var newNote: NestList?
     /// The note just archived or deleted, for Undo.
     private(set) var removedNote: RemovedNote?
+    /// The task just deleted, for Undo.
+    private(set) var removedTask: RemovedTask?
     var showCapture = false
     var showWeekly = false
     var finished: NestTask?
@@ -313,6 +321,25 @@ final class NestStore: CloudReplica {
         }
     }
 
+    func deleteTask(_ id: UUID) {
+        guard let index = board.tasks.firstIndex(where: { $0.id == id }) else { return }
+        let removed = RemovedTask(task: board.tasks[index], index: index)
+        board.tasks.remove(at: index)
+        removedTask = removed
+        Task { [weak self] in
+            try? await Task.sleep(for: .seconds(8))
+            if self?.removedTask?.id == removed.id { self?.removedTask = nil }
+        }
+    }
+
+    /// Brings back the task just deleted. Other changes made since stay.
+    func undoRemovedTask() {
+        guard let last = removedTask else { return }
+        removedTask = nil
+        guard board.tasks[id: last.task.id] == nil else { return }
+        board.tasks.insert(last.task, at: min(last.index, board.tasks.count))
+    }
+
     /// The Ask page in the tab bar. `ask` opens a chat about something over the page it's on.
     func showAsk() {
         path = []
@@ -445,16 +472,17 @@ final class NestStore: CloudReplica {
             case .list: path = [.list(link.id)]
             case .memory:
                 focusMemory = link.id
+                tab = .household
                 path = [.memory]
             case .date:
                 focusDate = link.id
                 path = [.dates]
             case .routine:
                 path = []
-                tab = .home
+                tab = .household
                 focusRoutine = link.id
             case .area:
-                tab = .home
+                tab = .household
                 path = [.areas]
                 focusArea = link.id
             }
