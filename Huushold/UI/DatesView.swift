@@ -37,6 +37,8 @@ struct AheadSection: View {
     @AppStorage("ahead.introduced") private var introduced = false
     @State private var adding = false
     @State private var consent = false
+    /// Only a refresh asked for here says that it failed.
+    @State private var refreshed = false
 
     private var route: OpenAIRoute? { OpenAIRoute.current(key: apiKey, account: account, source: source) }
     private var ahead: LookingAhead { store.ahead }
@@ -44,23 +46,28 @@ struct AheadSection: View {
     private var offersAI: Bool { route != nil && !tailored && !offered }
 
     var body: some View {
-        // A stack even when empty, so there's something for the work below to hang on.
         VStack(alignment: .leading, spacing: 0) {
-            if !ahead.suggestions.isEmpty || ahead.writing || ahead.done != nil || showsIntro || offersAI {
-                NestHeading("Suggestions") { EmptyView() }.padding(.top, .sectionGap)
-                if ahead.writing && ahead.suggestions.isEmpty {
+            NestHeading("Suggestions") { refresh }
+            if let done = ahead.done { AheadDone(text: done.text) { ahead.undo(in: store) } }
+            if ahead.suggestions.isEmpty {
+                if ahead.writing {
                     HStack(spacing: 10) {
                         ProgressView()
                         Text("Seeing what’s coming…").font(.nest(15, .regular)).foregroundStyle(Color.muted)
                     }.frame(minHeight: 44)
+                } else {
+                    Text("No suggestions").font(.nest(15, .regular)).foregroundStyle(Color.muted)
+                        .frame(maxWidth: .infinity, minHeight: 36, alignment: .leading).accessibilityIdentifier("ahead.empty")
                 }
-                if let done = ahead.done { AheadDone(text: done.text) { ahead.undo(in: store) } }
-                VStack(spacing: 4) { ForEach(ahead.suggestions) { AheadCard(suggestion: $0) } }
-                if showsIntro, !ahead.writing { intro }
-                if offersAI {
-                    Button("Let AI suggest things for us", systemImage: "sparkles") { consent = true }
-                        .font(.nest(15, .medium)).foregroundStyle(Color.violet).frame(minHeight: 44).padding(.top, 4)
-                }
+            }
+            VStack(spacing: 4) { ForEach(ahead.suggestions) { AheadCard(suggestion: $0) } }
+            if refreshed, tailored, !ahead.writing, let problem = ahead.problem {
+                Text("The last try didn’t work. \(problem)").font(.nest(13, .regular)).foregroundStyle(Color.muted)
+            }
+            if showsIntro, !ahead.writing { intro.padding(.top, 8) }
+            if offersAI {
+                Button("Let AI suggest things for us", systemImage: "sparkles") { consent = true }
+                    .font(.nest(15, .medium)).foregroundStyle(Color.violet).frame(minHeight: 44).padding(.top, 4)
             }
         }
         .animation(.snappy, value: ahead.suggestions)
@@ -69,6 +76,21 @@ struct AheadSection: View {
         .task(id: stamp) { await store.lookAhead(route: tailored ? route : nil) }
         .sheet(isPresented: $adding) { DateEditor(item: KeyDate(title: "", day: Day.text(.now)), existing: false) }
         .modifier(AheadConsent(shown: $consent, service: route?.via == LocalClaude.via ? "Claude" : "OpenAI"))
+    }
+
+    private var refresh: some View {
+        Button {
+            refreshed = true
+            ahead.again()
+            Task { await store.lookAhead(route: tailored ? route : nil) }
+        } label: {
+            HStack(spacing: 6) {
+                if !ahead.writing { Image(systemName: "arrow.clockwise").font(.system(size: 13)) }
+                Text(ahead.writing ? "Looking…" : "Refresh")
+            }
+            .foregroundStyle(ahead.writing ? Color.muted : Color.violet).frame(minHeight: 44).contentShape(Rectangle())
+        }
+        .disabled(ahead.writing).accessibilityLabel("Refresh suggestions").accessibilityIdentifier("ahead.refresh")
     }
 
     private var intro: some View {
@@ -253,7 +275,7 @@ struct DatesView: View {
                         Toggle("Daily suggestions from \(service)", isOn: Binding(get: { tailored }, set: { $0 ? (consent = true) : (tailored = false) }))
                             .tint(.violet).accessibilityIdentifier("dates.ai")
                         if tailored, let problem = store.ahead.problem {
-                            Text("The last try didn’t work, so suggestions come from the dates alone. \(problem)")
+                            Text("The last try didn’t work. \(problem)")
                                 .font(.nest(13, .regular)).foregroundStyle(Color.muted)
                         }
                         if tailored {

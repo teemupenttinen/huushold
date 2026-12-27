@@ -20,41 +20,38 @@ struct TodayView: View {
         let routines = HomeThing.routines(store.board, for: store.me)
         ScrollViewReader { reader in
             ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    VStack(alignment: .leading, spacing: .sectionGap) {
-                        PageHeader(
-                            Date.now.formatted(.dateTime.weekday(.wide)).sentenceCased, subtitle: Date.now.formatted(.dateTime.day().month(.wide)))
-                        SharedWaiting()
-                        TodayCalendarSection()
-                        VStack(spacing: 0) {
-                            taskSection(tasks)
-                            if !routines.items.isEmpty {
-                                Color.hairline.frame(height: 1).padding(.vertical, 6)
-                                routineSection(routines)
-                            }
-                            let done = HomeThing.done(store.board)
-                            FoldedDone(title: "\(done.count) done today", empty: done.isEmpty, expanded: $showDone) {
-                                ForEach(done, id: \.self) { finishedRow($0) }
-                            }
+                VStack(alignment: .leading, spacing: .sectionGap) {
+                    PageHeader(
+                        Date.now.formatted(.dateTime.weekday(.wide)).sentenceCased, subtitle: Date.now.formatted(.dateTime.day().month(.wide)))
+                    SharedWaiting()
+                    TodayCalendarSection()
+                    VStack(spacing: 0) {
+                        taskSection(tasks)
+                        if !routines.items.isEmpty {
+                            Color.hairline.frame(height: 1).padding(.vertical, 6)
+                            routineSection(routines)
                         }
-                        if !pinned.isEmpty {
-                            VStack(spacing: 0) {
-                                NestHeading("Pinned notes") {
-                                    // Pinned, so it's here afterwards.
-                                    Button { store.startNote(pinned: true) } label: {
-                                        Image(systemName: "plus").font(.system(size: 16)).frame(width: 44, height: 44, alignment: .trailing)
-                                            .contentShape(Rectangle())
-                                    }.accessibilityLabel("New pinned note").accessibilityIdentifier("pinned.add")
-                                }
-                                ForEach(pinned) { list in
-                                    NavigationLink(value: Route.list(list.id)) {
-                                        LibraryRow(title: list.title, subtitle: list.listSubtitle, icon: list.kindIcon)
-                                    }.buttonStyle(.plain)
-                                }
+                        let done = HomeThing.done(store.board)
+                        FoldedDone(title: "\(done.count) done today", empty: done.isEmpty, expanded: $showDone) {
+                            ForEach(done, id: \.self) { finishedRow($0) }
+                        }
+                    }
+                    if !pinned.isEmpty {
+                        VStack(spacing: 0) {
+                            NestHeading("Pinned notes") {
+                                // Pinned, so it's here afterwards.
+                                Button { store.startNote(pinned: true) } label: {
+                                    Image(systemName: "plus").font(.system(size: 16)).frame(width: 44, height: 44, alignment: .trailing)
+                                        .contentShape(Rectangle())
+                                }.accessibilityLabel("New pinned note").accessibilityIdentifier("pinned.add")
+                            }
+                            ForEach(pinned) { list in
+                                NavigationLink(value: Route.list(list.id)) {
+                                    LibraryRow(title: list.title, subtitle: list.listSubtitle, icon: list.kindIcon)
+                                }.buttonStyle(.plain)
                             }
                         }
                     }
-                    // Outside the stack with gaps: with nothing to show it must take no space.
                     AheadSection()
                 }.page()
             }

@@ -476,6 +476,32 @@ final class HuusholdUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Grandpa’s birthday"].waitForExistence(timeout: 5))
     }
 
+    /// The section stays when there's nothing to suggest, and Refresh is there either way.
+    func testSuggestionsStayOnHomeWhenThereAreNone() {
+        let app = launch()
+        let refresh = app.buttons["ahead.refresh"]
+        XCTAssertTrue(refresh.waitForExistence(timeout: 5))
+        let empty = app.staticTexts["ahead.empty"]
+        let more = app.buttons["ahead.more"].firstMatch
+        XCTAssertTrue(more.waitForExistence(timeout: 5))
+        XCTAssertFalse(empty.exists)
+        let edge = app.buttons["tab.Home"].frame.minY - 20
+        for _ in 0..<5 where !empty.exists {
+            for _ in 0..<6 where more.frame.maxY > edge { app.swipeUp(velocity: .slow) }
+            more.tap()
+            let decline = app.buttons["Not needed this time"]
+            XCTAssertTrue(decline.waitForExistence(timeout: 4))
+            decline.tap()
+            _ = empty.waitForExistence(timeout: 2)
+        }
+        XCTAssertTrue(empty.exists)
+        XCTAssertEqual(empty.label, "No suggestions")
+        snapshot("nest-no-suggestions")
+        refresh.tap()
+        XCTAssertTrue(refresh.waitForExistence(timeout: 4))
+        XCTAssertTrue(app.staticTexts["Suggestions"].exists)
+    }
+
     /// The AI's ideas come with ready changes: one tap makes one, and Undo takes it back.
     func testSuggestionsMakeChangesInOneTap() {
         let app = launch(["-uitestIdeas"])

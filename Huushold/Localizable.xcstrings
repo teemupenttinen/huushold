@@ -5861,6 +5861,16 @@
         }
       }
     },
+    "No suggestions" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ei ehdotuksia"
+          }
+        }
+      }
+    },
     "Once a day and when you open the app with new tasks, Huushold sends %@ your tasks, notes, archived notes, routines, memory and dates. It also sends how often tasks were put off and groceries bought, which suggestions you took or turned down, and the next four months of the calendars you chose. Nothing changes until you tap a suggestion. You can turn this off under Dates to remember." : {
       "localizations" : {
         "fi" : {
@@ -5897,6 +5907,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tai säilytä jokainen rivi sellaisenaan, ilman ehdotuksia:"
+          }
+        }
+      }
+    },
+    "Refresh" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Päivitä"
+          }
+        }
+      }
+    },
+    "Refresh suggestions" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Päivitä ehdotukset"
           }
         }
       }
@@ -9070,12 +9100,12 @@
         }
       }
     },
-    "The last try didn’t work, so suggestions come from the dates alone. %@" : {
+    "The last try didn’t work. %@" : {
       "localizations" : {
         "fi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Viime yritys ei onnistunut, joten ehdotukset perustuvat vain päiviin. %@"
+            "value" : "Viime yritys ei onnistunut. %@"
           }
         }
       }

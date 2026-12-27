@@ -48,6 +48,8 @@ final class LookingAhead {
     private(set) var done: Done?
     @ObservationIgnored private let file: URL?
     @ObservationIgnored private var failed: Date?
+    /// Asked for by hand: look again whatever the day has already brought.
+    @ObservationIgnored private var wanted = false
 
     init(file: URL?) {
         self.file = file
@@ -78,9 +80,11 @@ final class LookingAhead {
             return suggestions.removeAll { item in all.contains { $0.key == item.id && Horizon.isCovered($0, among: all, in: store) } }
         }
         // As they are now. One added while the AI is reading is new the next time.
+        let wanted = wanted
+        self.wanted = false
         let tasks = Self.openTasks(store)
         let isNew = opened && !tasks.isSubset(of: state.known ?? [])
-        if let write, state.writtenOn != today || isNew, failed.map({ now.timeIntervalSince($0) > 3600 }) ?? true {
+        if let write, wanted || (state.writtenOn != today || isNew) && failed.map({ now.timeIntervalSince($0) > 3600 }) ?? true {
             let all = Horizon.all(store, events: events, now: now)
             writing = true
             problem = nil
@@ -92,7 +96,7 @@ final class LookingAhead {
                     state.known = tasks.union(state.known ?? [])
                     // What was up already makes room, unless it was answered. For new tasks, those answered do too.
                     // Not `removeAll`: `isOpen` reads `state`, which can't be read while it's being changed.
-                    state.today = isNew ? [] : state.today.filter { !isOpen($0, now) }
+                    state.today = isNew || wanted ? [] : state.today.filter { !isOpen($0, now) }
                     failed = nil
                 }
             } catch is CancellationError {
@@ -101,6 +105,9 @@ final class LookingAhead {
                 problem = error.localizedDescription
             }
             writing = false
+        } else if wanted {
+            // Those dealt with make room for the next ones.
+            state.today = []
         }
         guard store.started else { return suggestions = [] }
         prepare(store, now: now)
@@ -179,10 +186,8 @@ final class LookingAhead {
         return open.isEmpty ? nil : suggestion
     }
 
-    /// Have the AI look once more today.
-    func again() {
-        (state.writtenOn, state.today, failed) = ("", [], nil)
-    }
+    /// Have the next update look once more today. If the AI can't be reached, what was there stays.
+    func again() { wanted = true }
 
     // MARK: Answers
 

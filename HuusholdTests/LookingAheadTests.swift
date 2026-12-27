@@ -248,6 +248,42 @@ final class LookingAheadTests: XCTestCase {
         XCTAssertNil(store.ahead.problem)
     }
 
+    func testRefreshingLooksAgainAndAFailureTakesNothingAway() async throws {
+        let store = store([
+            item("Ella’s birthday", .birthday, in: 20), item("Car inspection", .inspection, in: 25), item("Home insurance", .insurance, in: 28),
+        ])
+        await store.ahead.update(store, events: [], now: now)
+        for suggestion in store.ahead.suggestions { store.ahead.decline(suggestion, in: store) }
+        await store.ahead.update(store, events: [], now: now)
+        XCTAssertEqual(titles(store), [], "The third waits for tomorrow")
+        store.ahead.again()
+        await store.ahead.update(store, events: [], now: now)
+        XCTAssertEqual(titles(store), ["Home insurance"], "unless asked for, and what was turned down stays away")
+
+        var asked = 0
+        func look(fails: Bool = false) async {
+            await store.ahead.update(store, events: [], now: now) { input in
+                asked += 1
+                if fails { throw ChatFailure.offline }
+                var fitted = input.coming.map { AheadSuggestion($0, store: store, now: self.now) }
+                for index in fitted.indices { fitted[index].message = "Answer \(asked)" }
+                return AheadAnswer(suggestions: fitted, covered: [])
+            }
+        }
+        await look()
+        XCTAssertEqual(store.ahead.suggestions.map(\.message), ["Answer 1"])
+        store.ahead.again()
+        await look(fails: true)
+        XCTAssertEqual(store.ahead.suggestions.map(\.message), ["Answer 1"])
+        XCTAssertNotNil(store.ahead.problem)
+        await look()
+        XCTAssertEqual(asked, 2, "one tap asks once")
+        store.ahead.again()
+        await look()
+        XCTAssertEqual(store.ahead.suggestions.map(\.message), ["Answer 3"], "a tap right after a failure asks again")
+        XCTAssertNil(store.ahead.problem)
+    }
+
     /// Opening the app with new tasks asks again on the same day.
     func testNewTasksAskAgainWhenTheAppIsOpened() async throws {
         let store = store([item("Ella’s birthday", .birthday, in: 20), item("Car inspection", .inspection, in: 25)])
