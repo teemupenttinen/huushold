@@ -181,18 +181,20 @@ final class HuusholdUITests: XCTestCase {
     /// What comes round again is brought up in time, and one tap makes it someone's task.
     func testLookingAhead() {
         let app = launch()
-        let take = app.buttons["Mikko takes it"].firstMatch
-        XCTAssertTrue(app.buttons["dates.open"].waitForExistence(timeout: 5))
+        let take = app.buttons["Create a task for Mikko"].firstMatch
+        XCTAssertTrue(take.waitForExistence(timeout: 5))
         // Clear of the tab bar too, which would take the tap.
         for _ in 0..<4 where take.frame.maxY > app.buttons["tab.Home"].frame.minY - 20 { app.swipeUp(velocity: .slow) }
-        XCTAssertTrue(app.staticTexts["Ella turns 8 in 3 weeks. Nobody has the gift yet."].exists)
+        XCTAssertTrue(app.staticTexts["Ella turns 8 in 3 weeks. There’s no task for a gift yet."].exists)
         snapshot("nest-ahead")
         take.tap()
-        XCTAssertTrue(app.buttons["Complete Get a gift for Ella"].waitForExistence(timeout: 5))
-        XCTAssertFalse(app.staticTexts["Ella turns 8 in 3 weeks. Nobody has the gift yet."].exists)
+        XCTAssertTrue(app.buttons["Complete Figure out a gift for Ella"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["Ella turns 8 in 3 weeks. There’s no task for a gift yet."].exists)
 
-        let dates = app.buttons["dates.open"]
-        for _ in 0..<4 where dates.frame.maxY > app.buttons["tab.Home"].frame.minY - 20 { app.swipeUp(velocity: .slow) }
+        app.buttons["tab.Household"].tap()
+        let dates = app.buttons["Dates to remember"]
+        XCTAssertTrue(dates.waitForExistence(timeout: 5))
+        scroll(to: dates, in: app)
         dates.tap()
         XCTAssertTrue(app.staticTexts["Mikko’s passport"].waitForExistence(timeout: 5))
         snapshot("nest-dates")
@@ -475,13 +477,31 @@ final class HuusholdUITests: XCTestCase {
         XCTAssertTrue((field.value as? String ?? "").contains("Ask about lunch."), "a tap in the field keeps it open")
         snapshot("task-description-typing")
         app.staticTexts["Book the daycare meeting"].firstMatch.tap()
-        XCTAssertTrue(done.waitForExistence(timeout: 4), "a tap elsewhere ends typing")
+        let enabled = expectation(for: NSPredicate(format: "isEnabled == true"), evaluatedWith: done)
+        wait(for: [enabled], timeout: 4)  // A tap elsewhere ends typing.
         app.navigationBars.buttons.firstMatch.tap()
         XCTAssertTrue(task.waitForExistence(timeout: 4))
         task.tap()
         XCTAssertTrue(field.waitForExistence(timeout: 4))
         let saved = field.value as? String ?? ""
         XCTAssertTrue(saved.contains("Bring the form.") && saved.contains("Ask about lunch.") && saved.contains("Email Ella"), saved)
+    }
+
+    func testFinishingAndReopeningOnTheTaskPage() {
+        let app = launch()
+        let task = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Book the daycare meeting'")).firstMatch
+        XCTAssertTrue(task.waitForExistence(timeout: 5))
+        task.tap()
+        let done = app.navigationBars.buttons["Mark as done"]
+        XCTAssertTrue(done.waitForExistence(timeout: 4))
+        snapshot("task-open")
+        done.tap()
+        let reopen = app.navigationBars.buttons["Reopen task"]
+        XCTAssertTrue(reopen.waitForExistence(timeout: 4), "it stays on the page")
+        XCTAssertTrue(app.buttons["done.by"].exists)
+        snapshot("task-done")
+        reopen.tap()
+        XCTAssertTrue(done.waitForExistence(timeout: 4))
     }
 
     func testSwipingDeletesATask() {
@@ -807,8 +827,10 @@ final class HuusholdUITests: XCTestCase {
         XCTAssertTrue(done.waitForExistence(timeout: 5))
         done.tap()
         snapshot("nest-completion")
-        XCTAssertTrue(app.staticTexts["All done!"].waitForExistence(timeout: 5))
-        app.buttons["Undo completion"].tap()
+        let undo = app.buttons["tasks.reopen"]
+        XCTAssertTrue(undo.waitForExistence(timeout: 5))
+        XCTAssertFalse(done.exists)
+        undo.tap()
         XCTAssertTrue(done.waitForExistence(timeout: 5))
     }
 
@@ -903,38 +925,21 @@ final class HuusholdUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Edit routine"].waitForExistence(timeout: 5))
     }
 
-    func testBriefingShowsWhatToDoAndOpensIt() {
-        let app = launch()
-        XCTAssertTrue(app.buttons["briefing"].label.contains("2 things for today"), app.buttons["briefing"].label)
-        app.buttons["briefing"].tap()
-        let sheet = app.otherElements["briefing.Today"]
-        XCTAssertTrue(sheet.waitForExistence(timeout: 5))
-        XCTAssertTrue(app.otherElements["briefing.Soon"].exists)
-        snapshot("nest-briefing")
-        let tick = sheet.buttons["Complete Clean the shower"]
-        tick.tap()
-        XCTAssertFalse(tick.isEnabled, "ticked right in the briefing")
-        sheet.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Book the daycare meeting'")).firstMatch.tap()
-        let description = app.descendants(matching: .any)["task.description"].firstMatch
-        XCTAssertTrue(description.waitForExistence(timeout: 5))
-        XCTAssertEqual(description.value as? String, "Email Ella’s teacher with times that work for both of us.")
-    }
-
-    func testBriefingWithClaudeOnThisMac() async throws {
+    func testSuggestionsWithClaudeOnThisMac() async throws {
         let bridge = URL(string: "http://127.0.0.1:8787/v1/models")!
         let status = try? await (URLSession.shared.data(from: bridge).1 as? HTTPURLResponse)?.statusCode
         try XCTSkipUnless(status == 200, "Start python3 Tools/claude-bridge.py to run this test.")
         await MainActor.run {
             continueAfterFailure = false
             let app = XCUIApplication()
-            app.launchArguments += ["-uitest", "-AppleLanguages", "(en)", "-localClaude", "-ask.source", "claude", "-ask.agentAgreed", "YES"]
+            app.launchArguments += ["-uitest", "-AppleLanguages", "(en)", "-localClaude", "-ask.source", "claude", "-ahead.ai", "YES"]
             app.launch()
-            app.buttons["briefing"].tap()
-            let via = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Via Claude'")).firstMatch
-            XCTAssertTrue(via.waitForExistence(timeout: 90))
-            snapshot("briefing-claude")
-            app.swipeUp()
-            snapshot("briefing-claude-end")
+            let looking = app.staticTexts["Seeing what’s coming…"]
+            _ = looking.waitForExistence(timeout: 5)
+            XCTAssertTrue(looking.waitForNonExistence(timeout: 100))
+            XCTAssertTrue(app.otherElements["ahead.card"].firstMatch.waitForExistence(timeout: 5))
+            for _ in 0..<3 { app.swipeUp() }
+            snapshot("suggestions-claude")
         }
     }
 
@@ -1113,6 +1118,10 @@ final class HuusholdUITests: XCTestCase {
     func testCreditAndThanksGoToWhoDidIt() {
         let app = launch()
         app.buttons["Complete Book the daycare meeting"].firstMatch.tap()
+        let fold = app.buttons["4 done today"]
+        XCTAssertTrue(fold.waitForExistence(timeout: 4))
+        fold.tap()
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Book the daycare meeting'")).firstMatch.tap()
         let by = app.buttons["done.by"]
         XCTAssertTrue(by.waitForExistence(timeout: 5))
         XCTAssertTrue(by.label.contains("Anna"), by.label)
@@ -1123,10 +1132,7 @@ final class HuusholdUITests: XCTestCase {
         XCTAssertTrue(thank.waitForExistence(timeout: 4))
         sleep(1)
         snapshot("credit-partner")
-        app.buttons["Back to Home"].tap()
-        let fold = app.buttons["4 done today"]
-        XCTAssertTrue(fold.waitForExistence(timeout: 4))
-        fold.tap()
+        app.navigationBars.buttons.firstMatch.tap()
         XCTAssertTrue(thank.firstMatch.waitForExistence(timeout: 4))
         snapshot("credit-home")
         thank.firstMatch.tap()

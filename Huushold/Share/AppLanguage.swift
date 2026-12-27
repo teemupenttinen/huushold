@@ -18,6 +18,11 @@ enum AppLanguage {
         return "Write to the user in \(name ?? "Finnish"), unless they write in another language."
     }
 
+    /// For short texts the app shows as its own, also when the household's notes are in another language.
+    static var own: String {
+        "Write in \(Locale(identifier: "en").localizedString(forLanguageCode: current) ?? "Finnish"), also when the notes or the examples here are in another language, but keep names as they are."
+    }
+
     private static var current: String { Bundle.main.preferredLocalizations.first ?? standard }
 
     /// What the app was last opened in, for its widgets and share sheet.

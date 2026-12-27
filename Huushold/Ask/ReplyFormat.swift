@@ -257,13 +257,7 @@ private struct ReplyCard: View {
                     let done = task.completed != nil
                     HStack(spacing: 14) {
                         TickButton(done, label: done ? "Reopen \(task.title)" : "Complete \(task.title)") {
-                            if done {
-                                store.reopen(task.id)
-                            } else {
-                                store.complete(task)
-                                // The celebration is a sheet of its own, and the chat is already one.
-                                store.finished = nil
-                            }
+                            if done { store.reopen(task.id) } else { store.complete(task) }
                         }
                         open {
                             RowText(title: task.title, detail: detail(task), owner: task.doer, done: done)

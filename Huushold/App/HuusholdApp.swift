@@ -24,7 +24,7 @@ struct HuusholdApp: App {
 
     var body: some Scene {
         WindowGroup {
-            AppRoot()
+            AppRoot().modifier(SuggestionRunner())
                 .font(.nest(16)).foregroundStyle(Color.ink).tint(.violet)
                 .environment(store).environment(account).environment(apiKey)
                 .preferredColorScheme(.dark)
@@ -179,11 +179,10 @@ struct AppRoot: View {
                     typing = false
                 }
                 .sheet(isPresented: $store.showCapture) { CaptureView() }
-                .sheet(isPresented: $store.showBriefing) { BriefingView() }
                 .sheet(item: $store.reviewing) { ReviewSheet(item: $0) }
                 .sheet(isPresented: $store.showWeekly) { WeeklyView() }
                 .sheet(isPresented: $store.showSettings) { SettingsView() }
-                .sheet(item: $store.finished) { CompletionView(original: $0) }
+                .sensoryFeedback(.success, trigger: store.finished?.id) { _, now in now != nil }
                 .sheet(item: $store.chat) { context in
                     ChatView(context: context)
                         .presentationDragIndicator(.visible).presentationCornerRadius(31)

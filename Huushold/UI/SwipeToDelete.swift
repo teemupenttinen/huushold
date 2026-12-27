@@ -13,12 +13,12 @@ extension View {
         modifier(SwipeToDelete(id: id, action: action))
     }
 
-    /// A page with tasks: scrolling puts an open row back, and a deleted task can be brought back.
+    /// A page with tasks: scrolling puts an open row back, and a task just deleted or finished can be brought back.
     func taskPage() -> some View {
         onScrollPhaseChange { _, phase in
             if phase == .interacting, OpenSwipe.shared.id != nil { withAnimation(.snappy) { OpenSwipe.shared.id = nil } }
         }
-        .safeAreaInset(edge: .bottom, spacing: 0) { RemovedTaskBar() }
+        .safeAreaInset(edge: .bottom, spacing: 0) { UndoTaskBar() }
     }
 }
 
@@ -136,14 +136,18 @@ private struct SidewaysPan: UIGestureRecognizerRepresentable {
     }
 }
 
-/// Undo for a task just deleted. It goes away by itself.
-private struct RemovedTaskBar: View {
+/// Undo for a task just deleted or finished. It goes away by itself.
+private struct UndoTaskBar: View {
     @Environment(NestStore.self) private var store
     var body: some View {
         VStack(spacing: 0) {
             if let removed = store.removedTask {
-                UndoBar(text: "“\(removed.task.title)” deleted", identifier: "tasks.undo") { store.undoRemovedTask() }
+                UndoBar(text: String(localized: "“\(removed.task.title)” deleted"), identifier: "tasks.undo") { store.undoRemovedTask() }
             }
-        }.animation(.snappy, value: store.removedTask?.id)
+            if let task = store.finished {
+                UndoBar(text: String(localized: "“\(task.title)” done"), identifier: "tasks.reopen") { store.reopen(task.id) }
+            }
+        }
+        .animation(.snappy, value: store.removedTask?.id).animation(.snappy, value: store.finished?.id)
     }
 }

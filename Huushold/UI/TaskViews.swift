@@ -3,7 +3,6 @@ import SwiftUI
 
 struct TaskDetailView: View {
     @Environment(NestStore.self) private var store
-    @Environment(\.openPage) private var openPage
     @Environment(\.dismiss) private var dismiss
     var id: UUID
     @State private var edit = false
@@ -13,7 +12,6 @@ struct TaskDetailView: View {
     @State private var addingLink = false
     @State private var address = ""
     @FocusState private var commenting: Bool
-    @State private var chatting = false
     @State private var describing = false
     var body: some View {
         if let task = store.board.tasks[id: id] {
@@ -84,7 +82,7 @@ struct TaskDetailView: View {
                             }.buttonStyle(.plain)
                         }
                     }
-                    ChatView(context: ChatContext(task: id), style: .inline) { chatting = $0 }
+                    ChatView(context: ChatContext(task: id), style: .inline)
                 }.page()
             }
             .scrollDismissesKeyboard(.interactively)
@@ -100,23 +98,9 @@ struct TaskDetailView: View {
                 if now { withAnimation { scroller.scrollTo("comment.field", anchor: .bottom) } }
             }
             }
-            .safeAreaInset(edge: .bottom) {
-                // Typing needs the room; the button returns when the keyboard goes.
-                if !commenting && !chatting && !describing {
-                PrimaryButton(task.completed == nil ? "Mark as done" : "Reopen task", icon: "checkmark") {
-                    if task.completed == nil {
-                        store.complete(task)
-                        // Over a chat the celebration has no room: it's a sheet from the page below.
-                        if openPage != nil { store.finished = nil }
-                    } else {
-                        store.reopen(id)
-                    }
-                }
-                .padding(.horizontal, 24).padding(.vertical, 8).background(Color.snow)
-                }
-            }
             .toolbar {
-                // Placed like the other pages' menus, so it stays at the edge with Ask beside it.
+                ToolbarItem(placement: .topBarTrailing) { doneButton(task) }
+                // Last, so the menu stays at the edge like on the other pages.
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu("Task options", systemImage: "ellipsis") {
                         Button("Edit", systemImage: "pencil") { edit = true }
@@ -147,6 +131,22 @@ struct TaskDetailView: View {
         } else {
             ContentUnavailableView("Task removed", systemImage: "checkmark.circle")
         }
+    }
+
+    /// A bare checkmark until the task is done, then a filled one that reopens it.
+    private func doneButton(_ task: NestTask) -> some View {
+        let done = task.completed != nil
+        let label: LocalizedStringKey = done ? "Reopen task" : "Mark as done"
+        return Button(label, systemImage: done ? "checkmark.circle.fill" : "checkmark") {
+            if done {
+                store.reopen(id)
+            } else {
+                store.complete(task)
+            }
+        }
+        .labelStyle(.iconOnly).tint(Color.violet)
+        // A description is saved when typing ends, and a repeating task copies it to its next round.
+        .disabled(describing)
     }
 
     private func saved(_ links: [WebLink]) -> some View {
@@ -404,121 +404,6 @@ extension TaskEditor {
             current.steps = steps
         }
         store.board.tasks[id: task.id] = current
-    }
-}
-
-struct CompletionView: View {
-    @Environment(NestStore.self) private var store
-    @Environment(OpenAIKey.self) private var apiKey
-    @Environment(ChatGPTAccount.self) private var account
-    @Environment(\.dismiss) private var dismiss
-    @AppStorage("ask.source") private var source = "local"
-    @AppStorage("ask.agentAgreed") private var agreed = false
-    let original: NestTask
-    @State private var suggestions: [MemorySuggestion] = []
-    @State private var kept: [String] = []
-    @State private var appeared = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    /// As it was finished, with who did what.
-    private var task: NestTask { store.board.tasks[id: original.id] ?? original }
-    var body: some View {
-        ScrollView {
-            VStack(spacing: 22) {
-                SheetTop(title: "")
-                Image(systemName: "checkmark").font(.system(size: 30, weight: .semibold)).foregroundStyle(Color.paper)
-                    .frame(width: 72, height: 72).background(Color.check, in: Circle())
-                    .scaleEffect(appeared || reduceMotion ? 1 : 0.8).accessibilityHidden(true)
-                VStack(spacing: 7) {
-                    Text("All done!").font(.display(33))
-                    Text(original.title).multilineTextAlignment(.center).foregroundStyle(Color.muted)
-                }
-                VStack(alignment: .leading, spacing: 12) {
-                    Text("How it got done").font(.nest(18, .medium))
-                    ForEach(task.steps) { step in
-                        let doer = step.doneBy ?? step.owner
-                        HStack {
-                            NestAvatar(name: doer)
-                            VStack(alignment: .leading) {
-                                Text(doer).font(.nest(15, .bold))
-                                Text(step.title).font(.nest(14))
-                            }
-                        }
-                    }
-                    DoneBy(task: task)
-                }.panel()
-                let thanked = task.thankedBy == store.me
-                if thanked || task.canThank(store.partner) {
-                    Button {
-                        store.thank(task.id)
-                    } label: {
-                        Label(
-                            thanked ? "Thanks sent to \(store.partner)" : "Thank \(store.partner)",
-                            systemImage: thanked ? "heart.fill" : "heart"
-                        )
-                        .font(.nest(16, .bold)).panel(.butter)
-                    }.buttonStyle(.plain).disabled(thanked)
-                }
-                if !suggestions.isEmpty || !kept.isEmpty { remember }
-                PrimaryButton("Back to Home") {
-                    store.path = []
-                    store.tab = .home
-                    dismiss()
-                }
-                Button("Undo completion") {
-                    store.reopen(original.id)
-                    dismiss()
-                }.font(.nest(14, .semibold))
-            }.page()
-        }
-        .background(Color.snow).onAppear { withAnimation(.spring(duration: 0.5)) { appeared = true } }
-        .task { await suggest() }
-        .sensoryFeedback(.success, trigger: appeared)
-    }
-}
-
-extension CompletionView {
-    /// Facts from the finished task worth keeping. Nothing is saved without a tap.
-    private var remember: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Label("Remember for next time?", systemImage: "brain.head.profile")
-                .font(.nest(15, .semibold)).foregroundStyle(Color.violet)
-            ForEach(kept, id: \.self) { text in
-                Label(text, systemImage: "checkmark.circle.fill").font(.nest(15))
-            }
-            ForEach(suggestions) { suggestion in
-                VStack(alignment: .leading, spacing: 8) {
-                    Text(suggestion.text).font(.nest(16, .semibold))
-                    Text(suggestion.topic).font(.nest(13)).foregroundStyle(Color.muted)
-                    HStack {
-                        LittleButton("Remember", dark: true) { keep(suggestion) }
-                        LittleButton("No thanks") { suggestions.removeAll { $0 == suggestion } }
-                    }
-                }
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading).panel(.butter)
-        .accessibilityElement(children: .contain).accessibilityIdentifier("completion.memories")
-    }
-
-    private func keep(_ suggestion: MemorySuggestion) {
-        var memory = Memory(
-            text: suggestion.text, source: "\(original.title) · \(store.me)", personal: original.personal,
-            added: .now)
-        let topics = store.board.memories.compactMap(\.topic)
-        memory.topic = topics.first { $0.lowercased() == suggestion.topic.lowercased() } ?? suggestion.topic
-        store.board.memories.append(memory)
-        suggestions.removeAll { $0 == suggestion }
-        kept.append(suggestion.text)
-    }
-
-    /// Asks only when OpenAI is set up and the person agreed to send household data.
-    private func suggest() async {
-        guard agreed, let route = OpenAIRoute.current(key: apiKey, account: account, source: source) else { return }
-        let visible = store.board.memories.filter { !$0.personal || original.personal }
-        let task = store.board.tasks[id: original.id] ?? original
-        if let found = try? await ChatGPTClient.memorySuggestions(for: task, memories: visible, route: route) {
-            withAnimation { suggestions = found }
-        }
     }
 }
 

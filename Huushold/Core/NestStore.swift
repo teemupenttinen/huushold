@@ -73,7 +73,8 @@ final class NestStore: CloudReplica {
     private(set) var removedTask: RemovedTask?
     var showCapture = false
     var showWeekly = false
-    var finished: NestTask?
+    /// The task just finished here, for Undo.
+    private(set) var finished: NestTask?
     var message: String?
     /// A short, dismissible note, for example when both partners changed the same thing.
     var notice: String?
@@ -88,9 +89,6 @@ final class NestStore: CloudReplica {
     @ObservationIgnored let inbox: SharedInbox?
     /// Set when the chat opens a routine or memory; the screen showing it picks it up.
     var focusRoutine: UUID?
-    var showBriefing = false
-    /// The last briefing, kept while the app runs so reopening it is free.
-    var briefing: Briefing?
     var focusMemory: UUID?
     var focusDate: UUID?
     @ObservationIgnored let ahead: LookingAhead
@@ -356,7 +354,7 @@ final class NestStore: CloudReplica {
         tab = .ask
     }
 
-    /// `quietly` leaves out the celebration, for a task finished outside the app. Without a name, this person did it.
+    /// `quietly` leaves out the Undo bar, for a task finished outside the app. Without a name, this person did it.
     func complete(_ task: NestTask, by name: String? = nil, at date: Date = .now, quietly: Bool = false) {
         guard var current = board.tasks[id: task.id], current.completed == nil else { return }
         current.finish(by: name ?? me, at: date)
@@ -365,7 +363,12 @@ final class NestStore: CloudReplica {
         tasks[id: task.id] = current
         if let next = current.next(after: date), tasks[id: next.id] == nil { tasks.append(next) }
         board.tasks = tasks
-        if !quietly { finished = task }
+        guard !quietly else { return }
+        finished = task
+        Task { [weak self] in
+            try? await Task.sleep(for: .seconds(8))
+            if self?.finished?.id == task.id { self?.finished = nil }
+        }
     }
 
     /// Reopen a task and untick the steps that completing it ticked. Works on the
@@ -400,7 +403,7 @@ final class NestStore: CloudReplica {
         ).first { $0.title == event.title && abs($0.start.timeIntervalSince(event.start)) < 60 } ?? event
     }
 
-    /// Go from the briefing to the item: close the sheet, then show it.
+    /// Close what's on top, then show the item.
     func open(_ link: AgentLog.Link) {
         guard exists(link) else { return }
         show { self.showPage(link) }
@@ -410,8 +413,9 @@ final class NestStore: CloudReplica {
         show { self.path = [.event(self.current(event))] }
     }
 
-    /// Work out what's worth bringing up today. With a route, the AI fits it to the household once a day.
-    func lookAhead(route: OpenAIRoute?) async {
+    /// Work out what's worth bringing up today. With a route, the AI fits it to the household once a day,
+    /// and again when the app is `opened` with new tasks.
+    func lookAhead(route: OpenAIRoute?, opened: Bool = false) async {
         // On its own, so a change on Home while the AI is reading doesn't cut it off.
         await Task {
             var write: ((AheadInput) async throws -> AheadAnswer)? = route.map { route in
@@ -420,7 +424,7 @@ final class NestStore: CloudReplica {
             #if DEBUG
                 if ephemeral, ProcessInfo.processInfo.arguments.contains("-uitestIdeas") { write = sampleIdeas }
             #endif
-            await ahead.update(self, write: write)
+            await ahead.update(self, opened: opened, write: write)
         }.value
     }
 
@@ -430,8 +434,8 @@ final class NestStore: CloudReplica {
         shared = inbox.items()
         // Saved as notes in the share sheet, so there's nothing to review.
         let notes = shared.filter { $0.note == true }.map { saveNote($0, personal: $0.personal == true) }
-        guard reviewing == nil, chat == nil, finished == nil,
-            !showCapture, !showBriefing, !showSettings, !showWeekly, !showConnection
+        guard reviewing == nil, chat == nil,
+            !showCapture, !showSettings, !showWeekly, !showConnection
         else { return }
         if let new = shared.first(where: { !$0.seen }) { review(new) } else if let note = notes.last { open(note) }
     }
@@ -487,10 +491,8 @@ final class NestStore: CloudReplica {
     private func show(_ page: @escaping @MainActor () -> Void) {
         chat = nil
         showCapture = false
-        showBriefing = false
         showSettings = false
         showWeekly = false
-        finished = nil
         reviewing = nil
         Task {
             // Let the sheet finish closing before showing another one.
@@ -552,6 +554,7 @@ final class NestStore: CloudReplica {
     }
 
     func reopen(_ id: UUID) {
+        if finished?.id == id { finished = nil }
         guard var current = board.tasks[id: id], current.completed != nil else { return }
         let ticked = Set(current.autoDone ?? [])
         for index in current.steps.indices where ticked.contains(current.steps[index].id) {
@@ -738,7 +741,7 @@ final class NestStore: CloudReplica {
         }
         func idea(_ ref: String, _ date: String, _ message: String, task: String = "", by: String = "", options: [String] = []) -> String {
             let options = options.map { #"{"changes":[\#($0)]}"# }.joined(separator: ",")
-            return #"{"ref":"\#(ref)","date":"\#(date)","message":"\#(message)","task":"\#(task)","by":"\#(by)","owner":"","help":"","steps":[],"options":[\#(options)]}"#
+            return #"{"ref":"\#(ref)","date":"\#(date)","message":"\#(message)","task":"\#(task)","by":"\#(by)","owner":"","steps":[],"options":[\#(options)]}"#
         }
         let later = Day.text(Day.calendar.date(byAdding: .day, value: 3, to: input.now)!)
         let ideas = [

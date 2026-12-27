@@ -447,16 +447,7 @@ final class AgentRun {
         }
     }
 
-    /// Who a task is for, or whose turn a routine is.
-    func owner(of link: AgentLog.Link) -> String? {
-        switch link.kind {
-        case .task: board.tasks[id: link.id]?.owner
-        case .routine: board.routines[id: link.id]?.owner
-        default: nil
-        }
-    }
-
-    /// What a ref from the notes points at, for links in a briefing. Items and steps link to their list or task.
+    /// What a ref from the notes points at. Items and steps link to their list or task.
     func link(for ref: String) -> AgentLog.Link? {
         let key = ref.trimmed
         if let id = tasks[key] { return AgentLog.Link(kind: .task, id: id) }

@@ -27,6 +27,8 @@ final class LookingAhead {
         /// What the AI found already taken care of.
         var covered: [String] = []
         var writtenOn = ""
+        /// The open tasks the AI had then. Others are new. Optional so what was saved before still loads.
+        var known: Set<UUID>? = nil
     }
 
     /// On screen now.
@@ -57,9 +59,14 @@ final class LookingAhead {
         try? data.write(to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
     }
 
-    /// Work out what to show. `write` asks the AI, once a day.
+    /// Shared tasks that are still open. The next round of a repeating one is nothing new.
+    private static func openTasks(_ store: NestStore) -> Set<UUID> {
+        Set(store.board.tasks.filter { $0.completed == nil && !$0.personal && $0.previous == nil }.map(\.id))
+    }
+
+    /// Work out what to show. `write` asks the AI, once a day and when the app is `opened` with new tasks.
     func update(
-        _ store: NestStore, events: [DayEvent]? = nil, now: Date = .now, write: ((AheadInput) async throws -> AheadAnswer)? = nil
+        _ store: NestStore, events: [DayEvent]? = nil, now: Date = .now, opened: Bool = false, write: ((AheadInput) async throws -> AheadAnswer)? = nil
     ) async {
         guard store.started else { return suggestions = [] }
         let events = events ?? Horizon.events(store, now: now)
@@ -70,7 +77,10 @@ final class LookingAhead {
             let all = Horizon.all(store, events: events, now: now)
             return suggestions.removeAll { item in all.contains { $0.key == item.id && Horizon.isCovered($0, among: all, in: store) } }
         }
-        if let write, state.writtenOn != today, failed.map({ now.timeIntervalSince($0) > 3600 }) ?? true {
+        // As they are now. One added while the AI is reading is new the next time.
+        let tasks = Self.openTasks(store)
+        let isNew = opened && !tasks.isSubset(of: state.known ?? [])
+        if let write, state.writtenOn != today || isNew, failed.map({ now.timeIntervalSince($0) > 3600 }) ?? true {
             let all = Horizon.all(store, events: events, now: now)
             writing = true
             problem = nil
@@ -79,9 +89,10 @@ final class LookingAhead {
                 // The household may have been left or changed while waiting.
                 if state.home == Self.home(store) {
                     (state.written, state.covered, state.writtenOn) = (answer.suggestions, answer.covered, today)
-                    // What was up already makes room, unless it was answered.
+                    state.known = tasks.union(state.known ?? [])
+                    // What was up already makes room, unless it was answered. For new tasks, those answered do too.
                     // Not `removeAll`: `isOpen` reads `state`, which can't be read while it's being changed.
-                    state.today = state.today.filter { !isOpen($0, now) }
+                    state.today = isNew ? [] : state.today.filter { !isOpen($0, now) }
                     failed = nil
                 }
             } catch is CancellationError {
@@ -222,6 +233,8 @@ final class LookingAhead {
                 notes: [day, suggestion.notes].filter { !$0.isEmpty }.joined(separator: "\n"),
                 due: due, steps: suggestion.steps.map { WorkStep(title: $0, owner: owner) })
             store.board.tasks.append(task)
+            // Not a reason to ask the AI again.
+            state.known?.insert(id)
             answer(suggestion)
             let change = AgentLog.Change(
                 kind: .task, id: id, index: store.board.tasks.count - 1, after: AgentLog.encode(store.board.tasks[id: id]))

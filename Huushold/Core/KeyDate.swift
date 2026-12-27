@@ -137,7 +137,7 @@ extension KeyDate.Kind {
     /// How it's written in calendars and memories, in English, Finnish and Swedish.
     fileprivate var pattern: String? {
         switch self {
-        case .birthday: #"\b(?:birthdays?|b-?day|born|synttär\w*|syntymäpäiv\w*|syntynyt|födelsedag\w*)\b"#
+        case .birthday: #"\b(?:birthdays?|b-?day|born|synttär\w*|syntymäpäiv\w*|syntynyt|täyttää\s+(?:vuosia|\d+)|födelsedag\w*)\b"#
         case .inspection: #"\b(?:(?:car|vehicle|mot) (?:inspection|test)|inspection|\w*katsastu\w*|besiktning\w*)\b"#
         case .insurance: #"\b(?:\w*insurance|\w*vakuutu\w*|\w*försäkring\w*)\b"#
         case .passport: #"\b(?:passports?|passi(?:n|t|en)?|id card|identity card|henkilökor\w*|driving licen[cs]e|driver’?s licen[cs]e|ajokor\w*|pass(?:et)?)\b"#
@@ -186,7 +186,8 @@ struct Coming: Equatable, Identifiable {
     /// The words that tell one from another, without "birthday" or "passport".
     var words: [String] { Self.words(title, kind) }
     static func words(_ text: String, _ kind: KeyDate.Kind) -> [String] {
-        text.lowercased().components(separatedBy: CharacterSet.letters.inverted).filter { $0.count > 2 && !kind.matches($0) && $0 != "the" }
+        text.lowercased().components(separatedBy: CharacterSet.letters.inverted)
+            .filter { $0.count > 2 && !kind.matches($0) && !["the", "täyttää", "vuosia", "vuotta"].contains($0) }
     }
     /// "Ella" and "Ellan" are the same person.
     static func share(_ one: [String], _ other: [String]) -> Bool {
@@ -315,8 +316,6 @@ struct AheadSuggestion: Codable, Equatable, Identifiable {
     var owner: String? = nil
     var steps: [String] = []
     var notes = ""
-    /// A request that Ask Huushold could help with.
-    var help = ""
     var personal = false
     /// Where it was found, when it isn't one of the saved dates.
     var origin = ""
@@ -363,16 +362,21 @@ extension AheadSuggestion {
     @MainActor init(_ item: Coming, store: NestStore, now: Date = .now) {
         let title = Horizon.trimVerb(item.title)
         let away = Self.distance(Day.between(now, item.date))
-        let person = title.replacingOccurrences(of: #"(?:’s|'s)?\s+(?:\d+\w*\s+)?birthday$"#, with: "", options: [.regularExpression, .caseInsensitive])
+        // A Finnish iPhone names a contact's birthday "Ella täyttää vuosia".
+        let finnish = item.kind == .birthday ? title.firstMatch(of: /^(.+?)\s+täyttää\s+(?:vuosia|(\d+))\b/.ignoresCase()) : nil
+        let turns = item.turns ?? finnish?.2.flatMap { Int($0) }
+        let person = finnish.map { String($0.1) } ?? title.replacingOccurrences(of: #"(?:’s|'s)?\s+(?:\d+\w*\s+)?birthday$"#, with: "", options: [.regularExpression, .caseInsensitive])
         let named = item.kind == .birthday && person != title && !person.isEmpty
         let (message, task): (String, String) =
             switch item.kind {
             case .birthday:
                 (
-                    named && item.turns != nil
-                        ? String(localized: "\(person) turns \(item.turns!) \(away). Nobody has the gift yet.")
-                        : String(localized: "\(title) is \(away). Nobody has the gift yet."),
-                    named ? String(localized: "Get a gift for \(person)") : String(localized: "Get a gift: \(title)")
+                    named && turns != nil
+                        ? String(localized: "\(person) turns \(turns!) \(away). There’s no task for a gift yet.")
+                        : finnish != nil
+                            ? String(localized: "\(person) has a birthday \(away). There’s no task for a gift yet.")
+                            : String(localized: "\(title) is \(away). There’s no task for a gift yet."),
+                    named ? String(localized: "Figure out a gift for \(person)") : String(localized: "Figure out a gift: \(title)")
                 )
             case .inspection: (String(localized: "\(title) is due \(away). Nobody has booked it yet."), String(localized: "Book: \(title)"))
             case .insurance: (String(localized: "\(title) renews \(away). There’s still time to compare prices."), String(localized: "Compare prices: \(title)"))

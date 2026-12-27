@@ -1,6 +1,32 @@
 import SwiftUI
 
-/// "Looking ahead" on Home: a few things a day, each one tap away from being someone's task or already done.
+/// Asks for new suggestions in the background when the app is opened, whichever page it opens on.
+struct SuggestionRunner: ViewModifier {
+    @Environment(NestStore.self) private var store
+    @Environment(OpenAIKey.self) private var apiKey
+    @Environment(ChatGPTAccount.self) private var account
+    @Environment(\.scenePhase) private var phase
+    @AppStorage("ask.source") private var source = "local"
+    @AppStorage("ahead.ai") private var tailored = false
+
+    private struct Opening: Hashable { var active: Bool, started: Bool, ai: String? }
+
+    func body(content: Content) -> some View {
+        let route = tailored ? OpenAIRoute.current(key: apiKey, account: account, source: source) : nil
+        content.task(id: Opening(active: phase == .active, started: store.started, ai: route?.via)) {
+            guard phase == .active, store.started else { return }
+            if store.syncEnabled {
+                // The partner's new tasks come first, so they don't need another round.
+                try? await Task.sleep(for: .seconds(1))
+                for _ in 0..<30 where store.syncing && !Task.isCancelled { try? await Task.sleep(for: .milliseconds(500)) }
+                guard !Task.isCancelled else { return }
+            }
+            await store.lookAhead(route: route, opened: true)
+        }
+    }
+}
+
+/// "Suggestions" at the end of Home: a few things a day, each one tap away from being someone's task or already done.
 struct AheadSection: View {
     @Environment(NestStore.self) private var store
     @Environment(OpenAIKey.self) private var apiKey
@@ -21,8 +47,7 @@ struct AheadSection: View {
         // A stack even when empty, so there's something for the work below to hang on.
         VStack(alignment: .leading, spacing: 0) {
             if !ahead.suggestions.isEmpty || ahead.writing || ahead.done != nil || showsIntro || offersAI {
-                LinkHeading(title: "Looking ahead", route: .dates, identifier: "dates.open", addLabel: "Add a date") { adding = true }
-                    .padding(.top, .sectionGap).padding(.bottom, 8)
+                NestHeading("Suggestions") { EmptyView() }.padding(.top, .sectionGap)
                 if ahead.writing && ahead.suggestions.isEmpty {
                     HStack(spacing: 10) {
                         ProgressView()
@@ -30,7 +55,7 @@ struct AheadSection: View {
                     }.frame(minHeight: 44)
                 }
                 if let done = ahead.done { AheadDone(text: done.text) { ahead.undo(in: store) } }
-                VStack(spacing: 12) { ForEach(ahead.suggestions) { AheadCard(suggestion: $0) } }
+                VStack(spacing: 4) { ForEach(ahead.suggestions) { AheadCard(suggestion: $0) } }
                 if showsIntro, !ahead.writing { intro }
                 if offersAI {
                     Button("Let AI suggest things for us", systemImage: "sparkles") { consent = true }
@@ -80,7 +105,7 @@ private struct AheadConsent: ViewModifier {
             Button("Not now", role: .cancel) { offered = true }
         } message: {
             Text(
-                "Once a day, when you open Home, Huushold sends your shared tasks, notes, archived notes, routines, memory and dates, how often tasks were put off and groceries bought, which suggestions you took or turned down, and the next four months of the calendars you chose, to \(service). Private items aren’t sent. Nothing changes until you tap a suggestion. You can turn this off under Dates."
+                "Once a day, and when you open the app with new tasks, Huushold sends your shared tasks, notes, archived notes, routines, memory and dates, how often tasks were put off and groceries bought, which suggestions you took or turned down, and the next four months of the calendars you chose, to \(service). Private items aren’t sent. Nothing changes until you tap a suggestion. You can turn this off under Dates to remember."
             )
         }
     }
@@ -97,7 +122,7 @@ private struct AheadCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .top, spacing: 12) {
+            HStack(alignment: .top, spacing: 14) {
                 Image(systemName: suggestion.options?.first?.first?.icon ?? suggestion.kind.icon).font(.system(size: 17)).foregroundStyle(Color.violet).frame(width: 22, height: 24)
                 VStack(alignment: .leading, spacing: 6) {
                     Text(suggestion.message).font(.nest(16, .regular)).foregroundStyle(Color.ink).fixedSize(horizontal: false, vertical: true)
@@ -123,39 +148,30 @@ private struct AheadCard: View {
                 }.accessibilityLabel("More about \(suggestion.title)").accessibilityIdentifier("ahead.more")
             }
             if !suggestion.personal, suggestion.options == nil {
-                Text("Who takes it?").font(.nest(14, .medium)).foregroundStyle(Color.ink).padding(.leading, 34).padding(.bottom, -4)
+                Text("Create a task for").font(.nest(14, .medium)).foregroundStyle(Color.ink).padding(.leading, 36).padding(.bottom, -4)
             }
             if let options = suggestion.options {
                 // Side by side when they fit.
                 ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 8) {
-                        choices(options)
-                        Spacer(minLength: 0)
-                        help
-                    }
-                    VStack(alignment: .leading, spacing: 8) {
-                        choices(options)
-                        help
-                    }
-                }.padding(.leading, 34)
+                    HStack(spacing: 8) { choices(options) }
+                    VStack(alignment: .leading, spacing: 8) { choices(options) }
+                }.padding(.leading, 36)
             } else {
                 HStack(spacing: 8) {
                     ForEach(people, id: \.self) { name in
                         Button { store.ahead.take(suggestion, owner: name, in: store) } label: {
                             HStack(spacing: 8) {
                                 NestAvatar(name: name, size: 22)
-                                Text(suggestion.personal ? String(localized: "I’ll take it") : name).font(.nest(14, .medium)).foregroundStyle(Color.ink).lineLimit(1)
+                                Text(suggestion.personal ? String(localized: "Create a task") : name).font(.nest(14, .medium)).foregroundStyle(Color.ink).lineLimit(1)
                             }
                             .padding(.leading, 8).padding(.trailing, 14).frame(minHeight: 38).background(Color.field, in: Capsule())
                         }
-                        .buttonStyle(.plain).accessibilityLabel(suggestion.personal ? "I’ll take it" : "\(name) takes it")
+                        .buttonStyle(.plain).accessibilityLabel(suggestion.personal ? "Create a task" : "Create a task for \(name)")
                     }
-                    Spacer(minLength: 0)
-                    help
-                }.padding(.leading, 34)
+                }.padding(.leading, 36)
             }
         }
-        .panel()
+        .padding(.vertical, 12)
         .accessibilityElement(children: .contain).accessibilityIdentifier("ahead.card")
     }
 
@@ -166,14 +182,6 @@ private struct AheadCard: View {
                     .lineLimit(1).padding(.horizontal, 16).frame(minHeight: 38).background(Color.field, in: Capsule())
             }
             .buttonStyle(.plain).accessibilityHint(option.map(\.summary).joined(separator: ", ")).accessibilityIdentifier("ahead.option.\(index)")
-        }
-    }
-
-    @ViewBuilder private var help: some View {
-        if !suggestion.help.isEmpty {
-            Button("Get help", systemImage: "sparkles") { store.ask(prompt: suggestion.help) }
-                .font(.nest(14, .medium)).foregroundStyle(Color.violet).lineLimit(1).frame(minHeight: 38)
-                .accessibilityHint(suggestion.help)
         }
     }
 

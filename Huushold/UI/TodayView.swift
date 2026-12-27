@@ -13,71 +13,63 @@ struct TodayView: View {
     private var pinned: [NestList] { Array(store.board.openLists.filter(\.pinned).prefix(3)) }
     private var open: [NestTask] { store.board.tasks.filter { $0.completed == nil } }
     private var routines: [Routine] { store.board.routines.filter(\.due) }
-    /// The same count the briefing shows, from dates and routines alone.
-    private var briefingHint: String {
-        let due = BriefingMaker.local(store).should.count
-        switch due {
-        case 0: return String(localized: "Nothing urgent. See what could be done")
-        case 1: return String(localized: "1 thing for today, and what could be done next")
-        default: return String(localized: "\(due) things for today, and what could be done next")
-        }
-    }
 
     var body: some View {
         // Read so the page is drawn again when the app is opened the next day.
         let _ = phase
         ScrollViewReader { reader in
             ScrollView {
-                VStack(alignment: .leading, spacing: .sectionGap) {
-                    PageHeader(
-                        Date.now.formatted(.dateTime.weekday(.wide)).sentenceCased, subtitle: Date.now.formatted(.dateTime.day().month(.wide)),
-                        sparkle: PageSparkle(label: "Plan my day. \(briefingHint)", identifier: "briefing") { store.showBriefing = true })
-                    SharedWaiting()
-                    TodayCalendarSection()
-                    VStack(spacing: 0) {
-                        LinkHeading(title: "Tasks", route: .tasks, identifier: "tasks.open", addLabel: "Add a task", addIdentifier: "capture") {
-                            line = UUID()
-                        }
-                        if open.isEmpty && routines.isEmpty && !adding {
-                            Text(store.board.tasks.isEmpty ? "Nothing to do yet. Tap + to add a task." : "Nothing left to do")
-                                .font(.nest(15, .regular)).foregroundStyle(Color.muted)
-                                .frame(maxWidth: .infinity, minHeight: 36, alignment: .leading)
-                        }
-                        let home = HomeThing.home(store.board, for: store.me, adding: adding)
-                        ForEach(home.shown, id: \.self) { row($0) }
-                        if showAll { ForEach(home.rest, id: \.self) { row($0) } }
-                        if !home.rest.isEmpty { more(home.rest.count) }
-                        if let line {
-                            NewTaskField(adding: Binding(get: { self.line == line }, set: { if !$0, self.line == line { self.line = nil } }))
-                                .id(line)
-                            // Kept in view with the line, so the keyboard's edge doesn't touch it.
-                            Color.clear.frame(height: 26).id("newtask.end")
-                        }
-                        let done = HomeThing.done(store.board)
-                        FoldedDone(title: "\(done.count) done today", empty: done.isEmpty, expanded: $showDone) {
-                            ForEach(done, id: \.self) { row($0) }
-                        }
-                        // In this stack, not its own section: with nothing to show it must take no space.
-                        AheadSection()
-                    }
-                    if !pinned.isEmpty {
+                VStack(alignment: .leading, spacing: 0) {
+                    VStack(alignment: .leading, spacing: .sectionGap) {
+                        PageHeader(
+                            Date.now.formatted(.dateTime.weekday(.wide)).sentenceCased, subtitle: Date.now.formatted(.dateTime.day().month(.wide)))
+                        SharedWaiting()
+                        TodayCalendarSection()
                         VStack(spacing: 0) {
-                            NestHeading("Pinned notes") {
-                                // Pinned, so it's here afterwards.
-                                Button { store.startNote(pinned: true) } label: {
-                                    Image(systemName: "plus").font(.system(size: 16)).frame(width: 44, height: 44, alignment: .trailing)
-                                        .contentShape(Rectangle())
-                                }.accessibilityLabel("New pinned note").accessibilityIdentifier("pinned.add")
+                            LinkHeading(title: "Tasks", route: .tasks, identifier: "tasks.open", addLabel: "Add a task", addIdentifier: "capture") {
+                                line = UUID()
                             }
-                            ForEach(pinned) { list in
-                                NavigationLink(value: Route.list(list.id)) {
-                                    LibraryRow(
-                                        title: list.title, subtitle: list.listSubtitle,
-                                        icon: list.personal ? "lock" : list.kindIcon)
-                                }.buttonStyle(.plain)
+                            if open.isEmpty && routines.isEmpty && !adding {
+                                Text(store.board.tasks.isEmpty ? "Nothing to do yet. Tap + to add a task." : "Nothing left to do")
+                                    .font(.nest(15, .regular)).foregroundStyle(Color.muted)
+                                    .frame(maxWidth: .infinity, minHeight: 36, alignment: .leading)
+                            }
+                            let home = HomeThing.home(store.board, for: store.me, adding: adding)
+                            ForEach(home.shown, id: \.self) { row($0) }
+                            if showAll { ForEach(home.rest, id: \.self) { row($0) } }
+                            if !home.rest.isEmpty { more(home.rest.count) }
+                            if let line {
+                                NewTaskField(adding: Binding(get: { self.line == line }, set: { if !$0, self.line == line { self.line = nil } }))
+                                    .id(line)
+                                // Kept in view with the line, so the keyboard's edge doesn't touch it.
+                                Color.clear.frame(height: 26).id("newtask.end")
+                            }
+                            let done = HomeThing.done(store.board)
+                            FoldedDone(title: "\(done.count) done today", empty: done.isEmpty, expanded: $showDone) {
+                                ForEach(done, id: \.self) { row($0) }
+                            }
+                        }
+                        if !pinned.isEmpty {
+                            VStack(spacing: 0) {
+                                NestHeading("Pinned notes") {
+                                    // Pinned, so it's here afterwards.
+                                    Button { store.startNote(pinned: true) } label: {
+                                        Image(systemName: "plus").font(.system(size: 16)).frame(width: 44, height: 44, alignment: .trailing)
+                                            .contentShape(Rectangle())
+                                    }.accessibilityLabel("New pinned note").accessibilityIdentifier("pinned.add")
+                                }
+                                ForEach(pinned) { list in
+                                    NavigationLink(value: Route.list(list.id)) {
+                                        LibraryRow(
+                                            title: list.title, subtitle: list.listSubtitle,
+                                            icon: list.personal ? "lock" : list.kindIcon)
+                                    }.buttonStyle(.plain)
+                                }
                             }
                         }
                     }
+                    // Outside the stack with gaps: with nothing to show it must take no space.
+                    AheadSection()
                 }.page()
             }
             .scrollDismissesKeyboard(.interactively)

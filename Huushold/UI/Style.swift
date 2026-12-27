@@ -49,38 +49,20 @@ struct ProfileButton: View {
     }
 }
 
-/// Huushold's own action for a page: a sparkle right after its title.
-struct PageSparkle {
-    let label: LocalizedStringKey
-    let identifier: String
-    let action: () -> Void
-}
-
 /// A tab's title: a large serif word, an optional line under it, and trailing controls.
 struct PageHeader<Trailing: View>: View {
     var title: String
     var subtitle: String?
-    var sparkle: PageSparkle?
     @ViewBuilder var trailing: Trailing
-    init(_ title: String, subtitle: String? = nil, sparkle: PageSparkle? = nil, @ViewBuilder trailing: () -> Trailing) {
+    init(_ title: String, subtitle: String? = nil, @ViewBuilder trailing: () -> Trailing) {
         self.title = title
         self.subtitle = subtitle
-        self.sparkle = sparkle
         self.trailing = trailing()
     }
     var body: some View {
         HStack(alignment: .top) {
             VStack(alignment: .leading, spacing: 4) {
-                HStack(spacing: 2) {
-                    Text(title).font(.page).tracking(-0.9).lineLimit(1).minimumScaleFactor(0.7)
-                    if let sparkle {
-                        Button(action: sparkle.action) {
-                            Image(systemName: "sparkles").font(.system(size: 21)).foregroundStyle(Color.violet)
-                                .frame(width: 44, height: 44).contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain).accessibilityLabel(sparkle.label).accessibilityIdentifier(sparkle.identifier)
-                    }
-                }
+                Text(title).font(.page).tracking(-0.9).lineLimit(1).minimumScaleFactor(0.7)
                 if let subtitle { Text(subtitle).font(.nest(14, .regular)).foregroundStyle(Color.muted) }
             }
             Spacer()
@@ -91,8 +73,8 @@ struct PageHeader<Trailing: View>: View {
 }
 
 extension PageHeader where Trailing == ProfileButton {
-    init(_ title: String, subtitle: String? = nil, sparkle: PageSparkle? = nil) {
-        self.init(title, subtitle: subtitle, sparkle: sparkle) { ProfileButton() }
+    init(_ title: String, subtitle: String? = nil) {
+        self.init(title, subtitle: subtitle) { ProfileButton() }
     }
 }
 

@@ -76,12 +76,12 @@ final class LookingAheadTests: XCTestCase {
         await one.ahead.update(one, events: [], now: now)
         await two.ahead.update(two, events: [], now: now)
         let suggestion = try XCTUnwrap(one.ahead.suggestions.first)
-        XCTAssertEqual(suggestion.message, "Ella’s birthday is in 3 weeks. Nobody has the gift yet.")
+        XCTAssertEqual(suggestion.message, "Ella’s birthday is in 3 weeks. There’s no task for a gift yet.")
         one.ahead.take(suggestion, owner: "Mikko", in: one, now: now)
         two.ahead.take(try XCTUnwrap(two.ahead.suggestions.first), owner: "Anna", in: two, now: now)
         let task = try XCTUnwrap(one.board.tasks.first)
         XCTAssertEqual(task.id, two.board.tasks.first?.id)
-        XCTAssertEqual([task.title, task.owner], ["Get a gift for Ella", "Mikko"])
+        XCTAssertEqual([task.title, task.owner], ["Figure out a gift for Ella", "Mikko"])
         XCTAssertEqual(task.due.map(Day.text), day(16))
         XCTAssertTrue(one.ahead.suggestions.isEmpty)
         // The partner's phone sees the task and stops asking.
@@ -89,6 +89,29 @@ final class LookingAheadTests: XCTestCase {
         other.board.tasks = one.board.tasks
         await other.ahead.update(other, events: [], now: now)
         XCTAssertTrue(other.ahead.suggestions.isEmpty)
+    }
+
+    /// A Finnish iPhone's Birthdays calendar writes it this way.
+    func testABirthdayInTheCalendarAsksForAGiftTask() async throws {
+        let store = store()
+        func event(_ title: String, _ days: Int) -> DayEvent { DayEvent(id: title, title: title, start: later(days), end: later(days), allDay: true) }
+        let events = [event("Liisa Virtanen täyttää vuosia", 15), event("Ella täyttää 8 vuotta", 15), event("Pekka’s 40th birthday", 60)]
+        await store.ahead.update(store, events: events, now: now)
+        XCTAssertEqual(Set(store.ahead.suggestions.map(\.message)), [
+            "Liisa Virtanen has a birthday in 2 weeks. There’s no task for a gift yet.", "Ella turns 8 in 2 weeks. There’s no task for a gift yet.",
+        ])
+        XCTAssertEqual(Set(store.ahead.suggestions.map(\.task)), ["Figure out a gift for Liisa Virtanen", "Figure out a gift for Ella"])
+        store.board.tasks = [NestTask(title: "Keksi lahja: Ella", owner: "Anna")]
+        await store.ahead.update(store, events: events, now: now)
+        XCTAssertEqual(titles(store), ["Liisa Virtanen täyttää vuosia"])
+    }
+
+    func testTheAICannotSwapTheGiftTaskForSomethingElse() async throws {
+        let store = store([item("Ella’s birthday", .birthday, in: 20)])
+        await ask(store) { _ in [Said(ref: "x1", options: [[self.change("new_note", title: "Gift ideas", items: ["Skates"])]])] }
+        let card = try XCTUnwrap(store.ahead.suggestions.first)
+        XCTAssertNil(card.options)
+        XCTAssertEqual(card.task, "Figure out a gift for Ella")
     }
 
     func testAnExistingTaskCountsAsTaken() async {
@@ -151,7 +174,7 @@ final class LookingAheadTests: XCTestCase {
         let prompt = AheadWriter.prompt(input, store: store, known: known, run: run)
         let ref = String(try XCTUnwrap(prompt.firstMatch(of: /(l\d+) “Lapland trip”/)).1)
         func entry(_ ref: String, _ date: String, _ task: String, by: String = "", owner: String = "") -> String {
-            #"{"ref":"\#(ref)","date":"\#(date)","message":"Soon.","task":"\#(task)","by":"\#(by)","owner":"\#(owner)","help":"Suggest gifts","steps":["One"," ","Two"]}"#
+            #"{"ref":"\#(ref)","date":"\#(date)","message":"Soon.","task":"\#(task)","by":"\#(by)","owner":"\#(owner)","steps":["One"," ","Two"]}"#
         }
         let json = """
             {"suggestions":[\(entry("x1", "2031-01-01", "Buy skates", by: day(10), owner: "mikko")),
@@ -196,6 +219,40 @@ final class LookingAheadTests: XCTestCase {
         XCTAssertNil(store.ahead.problem)
     }
 
+    /// Opening the app with new tasks asks again on the same day.
+    func testNewTasksAskAgainWhenTheAppIsOpened() async throws {
+        let store = store([item("Ella’s birthday", .birthday, in: 20), item("Car inspection", .inspection, in: 25)])
+        var asked = 0
+        func open(_ minutes: Double = 0, opened: Bool = true, fails: Bool = false) async {
+            await store.ahead.update(store, events: [], now: now.addingTimeInterval(minutes * 60), opened: opened) { input in
+                asked += 1
+                if fails { throw ChatFailure.offline }
+                var fitted = input.coming.map { AheadSuggestion($0, store: store, now: self.now) }
+                for index in fitted.indices { fitted[index].message = "Answer \(asked)" }
+                return AheadAnswer(suggestions: fitted, covered: [])
+            }
+        }
+        await open()
+        await open()
+        XCTAssertEqual(asked, 1, "nothing new")
+        store.ahead.take(try XCTUnwrap(store.ahead.suggestions.first), owner: store.me, in: store, now: now)
+        store.board.tasks.append(NestTask(title: "A surprise", owner: store.me, personal: true))
+        await open()
+        XCTAssertEqual(asked, 1, "one made from a suggestion isn't news, and a private one isn't sent")
+
+        store.board.tasks.append(NestTask(title: "Fix the tap", owner: store.partner))
+        await open(opened: false)
+        XCTAssertEqual(asked, 1, "not while the app is in use")
+        await open(1, fails: true)
+        XCTAssertEqual(asked, 2)
+        XCTAssertEqual(store.ahead.suggestions.map(\.message), ["Answer 1"], "a failure takes nothing away")
+        await open(90)
+        XCTAssertEqual(asked, 3)
+        XCTAssertEqual(store.ahead.suggestions.map(\.message), ["Answer 3"])
+        await open(91)
+        XCTAssertEqual(asked, 3)
+    }
+
     // MARK: One-tap changes
 
     private struct Said {
@@ -213,7 +270,7 @@ final class LookingAheadTests: XCTestCase {
             _ = AheadWriter.prompt(input, store: store, known: known, run: run)
             let suggestions = say(run).map { said -> [String: Any] in
                 [
-                    "ref": said.ref, "date": said.date, "message": said.message, "task": said.task, "by": said.by, "owner": "", "help": "",
+                    "ref": said.ref, "date": said.date, "message": said.message, "task": said.task, "by": said.by, "owner": "",
                     "steps": [String](), "options": said.options.map { ["changes": $0] },
                 ]
             }

@@ -170,7 +170,7 @@ private struct RemovedNoteBar: View {
 
     @ViewBuilder private var bar: some View {
         if let removed = store.removedNote {
-            UndoBar(text: "“\(removed.note.title)” \(removed.deleted ? "deleted" : "archived")", identifier: "notes.undo") {
+            UndoBar(text: removed.deleted ? String(localized: "“\(removed.note.title)” deleted") : String(localized: "“\(removed.note.title)” archived"), identifier: "notes.undo") {
                 store.undoRemovedNote()
             }
         }

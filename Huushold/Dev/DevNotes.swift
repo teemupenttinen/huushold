@@ -176,9 +176,7 @@ extension NestStore {
         if showSettings { parts.append("Settings") }
         if showConnection { parts.append("ChatGPT connection") }
         if showCapture { parts.append("Quick capture") }
-        if showBriefing { parts.append("What should we do?") }
         if showWeekly { parts.append("Weekly check-in") }
-        if let finished { parts.append("Completed “\(finished.title)”") }
         if let chat {
             var name = "Ask Huushold"
             if let id = chat.list, let list = board.lists[id: id] { name += " about note “\(list.title)”" }
