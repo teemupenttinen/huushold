@@ -102,7 +102,7 @@ final class SyncEngineTests: XCTestCase {
         XCTAssertEqual(row.payload, server.payload)
 
         let (entry, notice) = try XCTUnwrap(History.clash(clash, merged: row, me: "Anna", partner: "Mikko"))
-        XCTAssertTrue(entry.personal)
+        XCTAssertFalse(entry.personal)
         XCTAssertEqual(entry.summary, "and Mikko changed the task “Theirs” at the same time (title), Mikko’s version was kept")
         XCTAssertTrue(notice.contains("Yours is in History"))
         var restored = theirs
@@ -174,8 +174,8 @@ final class SyncEngineTests: XCTestCase {
         // Mikko owns the household; Anna joined and now leaves with a copy.
         var board = Board(household: Household(first: "Mikko", second: "Anna"))
         board.tasks = [NestTask(title: "Shared", owner: "Mikko"), NestTask(title: "Gone", owner: "Anna")]
-        board.memories = [Memory(text: "Anna's note", personal: true)]
-        let rows = try synced(board)
+        let legacy = try SyncRow.legacy(.memory(Memory(text: "Anna's note", personal: true)))
+        let rows = try synced(board) + [legacy]
         board.tasks.removeLast()
         let current = try BoardCodec.encode(board, previous: rows, now: time.addingTimeInterval(1)).map { row in
             RowSync.saved(row, cloud: tag, local: row)!
@@ -186,7 +186,8 @@ final class SyncEngineTests: XCTestCase {
         XCTAssertEqual(copy.household.first, "Anna")
         XCTAssertEqual(copy.household.second, "Mikko")
         XCTAssertEqual(copy.tasks.map(\.title), ["Shared"])
-        XCTAssertEqual(copy.memories.map(\.text), ["Anna's note"])
+        XCTAssertTrue(copy.memories.isEmpty)
+        XCTAssertEqual(copied.filter(\.personal), current.filter(\.personal))
         XCTAssertFalse(copied.contains { $0.payload == nil }, "markers aren't carried into the new zone")
         for row in copied {
             if row.personal {
@@ -199,14 +200,33 @@ final class SyncEngineTests: XCTestCase {
         }
     }
 
-    func testPrivateClashIsAboutOwnDevicesNotThePartner() {
-        let clash = BoardCodec.Clash(record: "private-task-x", fields: ["task._0.title"], keptMine: true, dropped: nil)
-        var board = Board()
-        board.tasks = [NestTask(title: "Gift for Mikko", owner: "Anna", personal: true)]
-        let row = try! BoardCodec.encode(board, previous: []).first { $0.id.hasPrefix("private-task-") }!
-        let result = History.clash(clash, merged: row, me: "Anna", partner: "Mikko")
-        XCTAssertEqual(result?.notice.contains("two devices"), true)
-        XCTAssertEqual(result?.notice.contains("Mikko both"), false)
+    func testConflictHistoryNamesTheWinnerForBothReaders() throws {
+        let board = sample()
+        let row = try task(board, synced(board))
+        let clash = BoardCodec.Clash(record: row.id, fields: ["task._0.title"], keptMine: true, dropped: row.payload)
+        let result = try XCTUnwrap(History.clash(clash, merged: row, me: "Anna", partner: "Mikko"))
+        XCTAssertTrue(result.entry.summary.contains("Anna’s version was kept"))
+        XCTAssertTrue(result.notice.contains("Your version was kept"))
+        XCTAssertFalse(result.entry.personal)
+    }
+
+    func testHouseholdHistoryRejectsAnEmbeddedLegacyVersion() throws {
+        var board = sample()
+        var hidden = board.tasks[0]
+        hidden.personal = true
+        hidden.title = "Old personal version"
+        let entry = HistoryEntry(
+            at: time, author: "Anna", record: "home-task-\(hidden.id)", kind: .edited, summary: "edited",
+            before: try SyncRow.legacy(.task(hidden)).payload, after: nil, personal: false)
+        XCTAssertFalse(History.canRestore(entry))
+        XCTAssertFalse(History.restore(entry, in: &board))
+        XCTAssertEqual(board.tasks[0].title, "Book the cabin")
+    }
+
+    func testLegacyClashCannotBeSharedInHistory() throws {
+        let row = try SyncRow.legacy(.task(NestTask(title: "Gift", owner: "Anna", personal: true)))
+        let clash = BoardCodec.Clash(record: row.id, fields: ["task._0.title"], keptMine: true, dropped: nil)
+        XCTAssertNil(History.clash(clash, merged: row, me: "Anna", partner: "Mikko"))
     }
 
     func testDifferentFieldsAreNoClash() throws {

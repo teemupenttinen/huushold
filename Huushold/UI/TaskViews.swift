@@ -11,92 +11,33 @@ struct TaskDetailView: View {
     @State private var step = ""
     @State private var addingLink = false
     @State private var address = ""
-    @FocusState private var commenting: Bool
+    @State private var addingStep = false
+    @FocusState private var stepFocused: Bool
     @State private var describing = false
+
     var body: some View {
         if let task = store.board.tasks[id: id] {
             ScrollViewReader { scroller in
-            ScrollView {
-                VStack(alignment: .leading, spacing: .sectionGap) {
-                    VStack(alignment: .leading, spacing: 12) {
-                        Text(task.title).font(.page).tracking(-0.9).fixedSize(horizontal: false, vertical: true)
-                        HStack(spacing: 8) {
-                            NestAvatar(name: task.owner, size: 22)
-                            Text(task.owner).foregroundStyle(Color.ink)
-                            if let due = task.due {
-                                Text("·")
-                                Text("\(TaskRow.day(due)) \(due.formatted(.dateTime.hour().minute()))")
-                            }
-                            if let rhythm = task.rhythm {
-                                Text("·")
-                                Text(rhythm)
-                            }
-                            if task.personal {
-                                Text("·")
-                                Text("Only you")
-                            }
-                        }.font(.nest(14, .regular)).foregroundStyle(Color.muted).lineLimit(1)
-                        if !task.personal && task.completedBy != nil { TaskCredit(task: task) }
-                        TaskDescription(task: task) { describing = $0 }
-                    }
-                    VStack(spacing: 0) {
-                        NestHeading("Steps") { EmptyView() }
-                        ForEach(task.steps) { item in
-                            HStack(spacing: 14) {
-                                TickButton(item.done, label: item.done ? "Uncheck \(item.title)" : "Check \(item.title)") {
-                                    store.board.tasks[id: id]?.steps[id: item.id]?.tick(!item.done, by: store.me)
-                                }
-                                RowText(title: item.title, done: item.done)
-                                Menu {
-                                    Button(store.me) { store.board.tasks[id: id]?.steps[id: item.id]?.owner = store.me }
-                                    if !task.personal {
-                                        Button(store.partner) {
-                                            store.board.tasks[id: id]?.steps[id: item.id]?.owner = store.partner
-                                        }
-                                    }
-                                    Button("Delete step", role: .destructive) {
-                                        store.board.tasks[id: id]?.steps[id: item.id] = nil
-                                    }
-                                } label: {
-                                    NestAvatar(name: item.owner)
-                                }
-                            }
-                        }
-                        HStack(spacing: 14) {
-                            Image(systemName: "plus").font(.system(size: 17)).foregroundStyle(Color.muted).frame(width: 22)
-                            TextField("Add a step", text: $step).font(.nest(17, .regular)).onSubmit { addStep() }
-                            if !step.trimmed.isEmpty {
-                                Button("Add step", systemImage: "arrow.up.circle.fill") { addStep() }
-                                    .labelStyle(.iconOnly).font(.system(size: 24)).foregroundStyle(Color.violet)
-                            }
-                        }.frame(minHeight: 52)
-                    }
-                    if let links = task.links, !links.isEmpty { saved(links) }
-                    comments(task)
-                    VStack(alignment: .leading, spacing: 0) {
-                        if let listID = task.listID, let list = store.board.lists[id: listID],
-                            !list.personal || task.personal
-                        {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 22) {
+                        header(task)
+                        details(task)
+                        if let links = task.links, !links.isEmpty { saved(links) }
+                        if let listID = task.listID, let list = store.board.lists[id: listID] {
                             NavigationLink(value: Route.list(listID)) {
                                 LibraryRow(title: list.title, subtitle: "", icon: list.kindIcon)
                             }.buttonStyle(.plain)
                         }
-                    }
-                    ChatView(context: ChatContext(task: id), style: .inline)
-                }.page()
-            }
-            .scrollDismissesKeyboard(.interactively)
-            // A tap beside a field ends typing, also with a hardware keyboard, which can't be pulled down.
-            .contentShape(Rectangle())
-            .onTapGesture {
-                UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
-            }
-            .onChange(of: task.thread.count) { _, _ in
-                withAnimation { scroller.scrollTo("comment.field", anchor: .bottom) }
-            }
-            .onChange(of: commenting) { _, now in
-                if now { withAnimation { scroller.scrollTo("comment.field", anchor: .bottom) } }
-            }
+                        ChatView(context: ChatContext(task: id), style: .inline) { typing in
+                            if typing { scroller.scrollTo("discussion.field", anchor: .bottom) }
+                        }
+                    }.page()
+                }
+                .scrollDismissesKeyboard(.interactively)
+                .contentShape(Rectangle())
+                .onTapGesture {
+                    UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+                }
             }
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) { doneButton(task) }
@@ -133,19 +74,91 @@ struct TaskDetailView: View {
         }
     }
 
-    /// A bare checkmark until the task is done, then a filled one that reopens it.
-    private func doneButton(_ task: NestTask) -> some View {
-        let done = task.completed != nil
-        let label: LocalizedStringKey = done ? "Reopen task" : "Mark as done"
-        return Button(label, systemImage: done ? "checkmark.circle.fill" : "checkmark") {
-            if done {
-                store.reopen(id)
+    private func header(_ task: NestTask) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(task.title).font(.page).tracking(-0.9).fixedSize(horizontal: false, vertical: true)
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 18) { owner(task); metadata(task) }
+                VStack(alignment: .leading, spacing: 6) { owner(task); metadata(task) }
+            }
+            .font(.nest(14, .regular)).foregroundStyle(Color.muted)
+            if task.completed != nil { TaskCredit(task: task) }
+        }
+    }
+
+    private func owner(_ task: NestTask) -> some View {
+        HStack(spacing: 7) {
+            NestAvatar(name: task.owner, size: 24).accessibilityHidden(true)
+            Text("Assigned to")
+            Text(task.owner).font(.nest(14, .medium)).foregroundStyle(Color.ink)
+        }.accessibilityElement(children: .combine)
+    }
+
+    private func metadata(_ task: NestTask) -> some View {
+        HStack(spacing: 8) {
+            if let due = task.due {
+                Label("\(TaskRow.day(due)) \(due.formatted(.dateTime.hour().minute()))", systemImage: "calendar")
+            }
+            if let rhythm = task.rhythm { Label(rhythm, systemImage: "repeat") }
+        }
+    }
+
+    private func details(_ task: NestTask) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Color.hairline.frame(height: 1)
+            TaskDescription(task: task) { describing = $0 }
+            Color.hairline.frame(height: 1)
+            if !task.steps.isEmpty {
+                NestHeading("Steps") {
+                    Text("\(task.steps.filter(\.done).count) of \(task.steps.count) done")
+                }.padding(.top, 10)
+                ForEach(task.steps) { item in
+                    HStack(spacing: 14) {
+                        TickButton(item.done, label: item.done ? "Uncheck \(item.title)" : "Check \(item.title)") {
+                            store.board.tasks[id: id]?.steps[id: item.id]?.tick(!item.done, by: store.me)
+                        }
+                        RowText(title: item.title, done: item.done)
+                        Menu {
+                            Button(store.me) { store.board.tasks[id: id]?.steps[id: item.id]?.owner = store.me }
+                            Button(store.partner) {
+                                store.board.tasks[id: id]?.steps[id: item.id]?.owner = store.partner
+                            }
+                            Button("Delete step", role: .destructive) { store.board.tasks[id: id]?.steps[id: item.id] = nil }
+                        } label: { NestAvatar(name: item.owner) }
+                    }
+                }
+            }
+            if addingStep {
+                HStack(spacing: 12) {
+                    Image(systemName: "plus").foregroundStyle(Color.muted).frame(width: 22)
+                    TextField("Add a step", text: $step)
+                        .font(.nest(16, .regular)).focused($stepFocused).onSubmit { addStep() }
+                        .onAppear { stepFocused = true }
+                        .onChange(of: stepFocused) { if !stepFocused && step.trimmed.isEmpty { addingStep = false } }
+                    if !step.trimmed.isEmpty {
+                        Button("Add step", systemImage: "arrow.up.circle.fill") { addStep() }
+                            .labelStyle(.iconOnly).font(.system(size: 24)).foregroundStyle(Color.violet)
+                    }
+                }.frame(minHeight: 50)
             } else {
-                store.complete(task)
+                TaskAddRow(title: "Add a step", icon: "checklist") { addingStep = true }
             }
         }
-        .labelStyle(.iconOnly).tint(Color.violet)
-        // A description is saved when typing ends, and a repeating task copies it to its next round.
+    }
+
+    private func doneButton(_ task: NestTask) -> some View {
+        let done = task.completed != nil
+        return Button {
+            if done { store.reopen(id) } else { store.complete(task) }
+        } label: {
+            Text(done ? "Reopen" : "Mark as done")
+                .font(.nest(14, .medium)).lineLimit(1).minimumScaleFactor(0.85)
+                .foregroundStyle(describing ? Color.faint : Color.violet)
+                .frame(minHeight: 44).contentShape(Rectangle())
+        }
+        .accessibilityLabel(done ? "Reopen task" : "Mark as done")
+        .tint(Color.violet)
+        // Repeating tasks copy the description, which saves when focus leaves the field.
         .disabled(describing)
     }
 
@@ -181,15 +194,6 @@ struct TaskDetailView: View {
         }
     }
 
-    private func comments(_ task: NestTask) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            CommentThread(
-                comments: task.thread, prompt: task.personal ? "Add a note to yourself" : "Add a comment", focus: $commenting,
-                post: { new in store.board.tasks[id: id]?.comments = (store.board.tasks[id: id]?.comments ?? []) + [new] },
-                delete: { store.board.tasks[id: id]?.comments?[id: $0] = nil })
-        }
-    }
-
     private func addStep() {
         guard !step.trimmed.isEmpty else { return }
         store.board.tasks[id: id]?.steps.append(WorkStep(title: step.trimmed, owner: store.me))
@@ -197,43 +201,21 @@ struct TaskDetailView: View {
     }
 }
 
-/// Comments and a field for the next one, on a task or a calendar event.
-struct CommentThread: View {
-    @Environment(NestStore.self) private var store
-    let comments: [TaskComment]
-    let prompt: LocalizedStringKey
-    var focus: FocusState<Bool>.Binding
-    let post: (TaskComment) -> Void
-    let delete: (UUID) -> Void
-    @State private var draft = ""
+private struct TaskAddRow: View {
+    let title: LocalizedStringKey
+    let icon: String
+    let action: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            NestHeading("Comments") { EmptyView() }
-            ForEach(comments) { item in
-                CommentRow(comment: item, mine: item.author == store.me) { delete(item.id) }
-            }
-            HStack(alignment: .bottom, spacing: 10) {
-                TextField(prompt, text: $draft, axis: .vertical)
-                    .lineLimit(1...5).font(.nest(16, .regular))
-                    .focused(focus)
-                    .padding(.vertical, 11)
-                    .accessibilityIdentifier("task.comment")
-                DictationButton(text: $draft)
-                if !draft.trimmed.isEmpty {
-                    Button("Post comment", systemImage: "arrow.up.circle.fill") {
-                        post(TaskComment(author: store.me, text: draft.trimmed))
-                        draft = ""
-                    }
-                    .labelStyle(.iconOnly).font(.system(size: 28)).foregroundStyle(Color.violet)
-                    .padding(.bottom, 6)
-                }
-            }
-            .padding(.leading, 18).padding(.trailing, 6)
-            .background(Color.field, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
-            .padding(.top, 12)
-            .id("comment.field")
+        Button(action: action) {
+            HStack(spacing: 12) {
+                Image(systemName: icon).foregroundStyle(Color.muted).frame(width: 22)
+                Text(title).font(.nest(16, .regular)).foregroundStyle(Color.ink)
+                Spacer()
+                Image(systemName: "plus").foregroundStyle(Color.violet)
+            }.frame(minHeight: 50).contentShape(Rectangle())
         }
+        .buttonStyle(.plain).accessibilityLabel(title)
     }
 }
 
@@ -247,6 +229,7 @@ private struct TaskDescription: View {
     /// What it said when typing began. Unchanged text isn't saved over what a partner wrote meanwhile.
     @State private var before: String
     @FocusState private var focused: Bool
+    @State private var adding = false
 
     init(task: NestTask, onTyping: @escaping (Bool) -> Void) {
         self.task = task
@@ -256,17 +239,24 @@ private struct TaskDescription: View {
     }
 
     var body: some View {
-        TextField("Add a description", text: $text, axis: .vertical)
-            .focused($focused).font(.nest(15, .regular)).foregroundStyle(focused ? Color.ink : .muted)
-            .frame(minHeight: 36, alignment: .topLeading).padding(.top, 2)
-            .accessibilityLabel("Description").accessibilityIdentifier("task.description")
-            .onChange(of: focused) {
-                onTyping(focused)
-                if !focused { save() }
+        Group {
+            if adding || focused || !task.notes.isEmpty {
+                TextField("Add a description", text: $text, axis: .vertical)
+                    .focused($focused).font(.nest(16, .regular)).foregroundStyle(Color.ink)
+                    .padding(.vertical, 12).frame(minHeight: 50, alignment: .leading)
+                    .accessibilityLabel("Description").accessibilityIdentifier("task.description")
+                    .onAppear { if adding { focused = true } }
+            } else {
+                TaskAddRow(title: "Add a description", icon: "text.alignleft") { adding = true }
             }
-            .onChange(of: task.notes) { if !focused { (text, before) = (task.notes, task.notes) } }
-            .onChange(of: phase) { if phase != .active { save() } }
-            .onDisappear { save() }
+        }
+        .onChange(of: focused) {
+            onTyping(focused)
+            if !focused { save(); adding = false }
+        }
+        .onChange(of: task.notes) { if !focused { (text, before) = (task.notes, task.notes) } }
+        .onChange(of: phase) { if phase != .active { save() } }
+        .onDisappear { save() }
     }
 
     private func save() {
@@ -278,30 +268,49 @@ private struct TaskDescription: View {
     }
 }
 
-private struct CommentRow: View {
+struct CommentRow: View {
     let comment: TaskComment
     let mine: Bool
     let delete: () -> Void
+
+    var body: some View {
+        MessageText(author: comment.author, created: comment.created, text: comment.text, question: false)
+            .contextMenu {
+                Button("Copy", systemImage: "doc.on.doc") { UIPasteboard.general.string = comment.text }
+                if mine { Button("Delete comment", systemImage: "trash", role: .destructive, action: delete) }
+            }
+    }
+}
+
+struct MessageText: View {
+    @Environment(NestStore.self) private var store
+    let author: String
+    let created: Date
+    let text: String
+    let question: Bool
+
+    private var message: AttributedString {
+        var prefix = AttributedString(question ? "@Huushold " : "")
+        prefix.foregroundColor = Color.violet
+        prefix.append(AttributedString(text))
+        return prefix
+    }
+
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
-            NestAvatar(name: comment.author, size: 24).padding(.top, 1)
+            NestAvatar(name: author, size: 26).padding(.top, 1).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 6) {
-                    Text(comment.author).font(.nest(14, .medium)).foregroundStyle(Color.ink)
-                    Text(comment.created, format: .relative(presentation: .named))
+                    Text(author == store.me ? String(localized: "You") : author).font(.nest(14, .medium)).foregroundStyle(Color.ink)
+                    Text(created, format: .relative(presentation: .named))
                         .font(.nest(13, .regular)).foregroundStyle(Color.muted)
                 }
-                Text(comment.text).font(.nest(15, .regular)).foregroundStyle(Color.ink)
+                Text(message).font(.nest(15, .regular)).foregroundStyle(Color.ink)
                     .fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
             }
             Spacer(minLength: 0)
         }
-        .padding(.vertical, 12)
         .contentShape(Rectangle())
-        .contextMenu {
-            Button("Copy", systemImage: "doc.on.doc") { UIPasteboard.general.string = comment.text }
-            if mine { Button("Delete comment", systemImage: "trash", role: .destructive, action: delete) }
-        }
         .accessibilityElement(children: .combine)
     }
 }
@@ -325,15 +334,13 @@ struct TaskEditor: View {
             Form {
                 TextField("Title", text: $task.title)
                 TextField("Description", text: $task.notes, axis: .vertical).lineLimit(3...8)
-                if !task.personal {
-                    Picker("Owner", selection: $task.owner) {
-                        Text(store.me).tag(store.me)
-                        Text(store.partner).tag(store.partner)
-                    }
+                Picker("Owner", selection: $task.owner) {
+                    Text(store.me).tag(store.me)
+                    Text(store.partner).tag(store.partner)
                 }
                 Picker("Note", selection: $task.listID) {
                     Text("None").tag(UUID?.none)
-                    ForEach(store.board.lists.filter { (!$0.personal || task.personal) && ($0.archived == nil || $0.id == task.listID) }) {
+                    ForEach(store.board.lists.filter { $0.archived == nil || $0.id == task.listID }) {
                         Text($0.title).tag(Optional($0.id))
                     }
                 }

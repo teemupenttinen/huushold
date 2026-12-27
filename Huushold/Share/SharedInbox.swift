@@ -21,7 +21,7 @@ struct SharedItem: Codable, Equatable, Identifiable, Sendable {
     var cut: Bool? = nil
     /// To be saved as a note when the app opens, without suggestions.
     var note: Bool? = nil
-    /// Only for the person who shared it.
+    /// Legacy marker. Never import these captures into the household.
     var personal: Bool? = nil
 
     var isEmpty: Bool { text.isEmpty && link == nil && photos == 0 }
@@ -65,13 +65,13 @@ struct SharedInbox: Sendable {
         }
     }
 
-    /// Oldest first.
+    /// Oldest first. Leave older private captures on disk, outside the household inbox.
     func items() -> [SharedItem] {
         let names = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
         return names.compactMap(UUID.init(uuidString:)).compactMap { id in
             (try? Data(contentsOf: place(id).appending(path: "item.json")))
                 .flatMap { try? JSONDecoder().decode(SharedItem.self, from: $0) }
-        }.sorted { $0.created < $1.created }
+        }.filter { $0.personal != true }.sorted { $0.created < $1.created }
     }
 
     func photos(of item: SharedItem) -> [Data] {

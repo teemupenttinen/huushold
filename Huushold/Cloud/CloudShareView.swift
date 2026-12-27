@@ -2,7 +2,7 @@ import CloudKit
 import SwiftUI
 import UIKit
 
-/// Shares only the owner's household zone. The private zone has no share.
+/// Shares the owner's household zone.
 struct CloudShareView: UIViewControllerRepresentable {
     let share: CKShare
     let container: CKContainer

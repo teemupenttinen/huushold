@@ -181,8 +181,8 @@ struct ReplyText: View {
     @ViewBuilder private func web(_ link: WebLink) -> some View {
         if line?.hidden?.contains(where: { $0.id == link.id }) != true {
             WebCard(link: link) {
-                if let line {
-                    SaveLinkButton(link: link, chat: store.board.thread(of: line))
+                if let line, let chat = store.board.thread(of: line) {
+                    SaveLinkButton(link: link, chat: chat)
                     Menu {
                         LinkMenuItems(link: link)
                         Button("Not this one", systemImage: "hand.thumbsdown", role: .destructive) {
@@ -247,13 +247,15 @@ private struct ReplyCard: View {
                         Text(event.start.formatted(.dateTime.weekday(.wide).day().month(.wide)).sentenceCased)
                             .font(.nest(13, .medium)).foregroundStyle(Color.muted).padding(.top, 4)
                     }
-                    EventRow(event: event)
+                    // A shared card can reach a partner who doesn't have the event on their calendar.
+                    let local = store.board.eventComments.isEmpty ? nil : store.current(event)
+                    EventRow(event: event, comments: local.map { store.board.comments(on: $0).count } ?? 0)
                 }
             }.buttonStyle(.plain).accessibilityIdentifier("reply.event")
         case .record(let record):
             switch record.kind {
             case .task:
-                if let task = store.board.tasks[id: record.id] {
+                if let task = store.board.tasks[id: record.id], !task.personal {
                     let done = task.completed != nil
                     HStack(spacing: 14) {
                         TickButton(done, label: done ? "Reopen \(task.title)" : "Complete \(task.title)") {
@@ -265,9 +267,9 @@ private struct ReplyCard: View {
                     }
                 } else { gone }
             case .list:
-                if let list = store.board.lists[id: record.id] {
+                if let list = store.board.lists[id: record.id], !list.personal {
                     open {
-                        LibraryRow(title: list.title, subtitle: list.listSubtitle, icon: list.personal ? "lock" : list.kindIcon)
+                        LibraryRow(title: list.title, subtitle: list.listSubtitle, icon: list.kindIcon)
                     }
                 } else { gone }
             case .routine:
@@ -278,11 +280,11 @@ private struct ReplyCard: View {
                 } else { gone }
             case .area: gone
             case .memory:
-                if let memory = store.board.memories[id: record.id] {
+                if let memory = store.board.memories[id: record.id], !memory.personal {
                     row("brain.head.profile", memory.text, memory.topic ?? "", nil)
                 } else { gone }
             case .date:
-                if let item = store.board.dates[id: record.id] {
+                if let item = store.board.dates[id: record.id], !item.personal {
                     row(item.kind.icon, item.title, (item.next() ?? item.date).formatted(date: .abbreviated, time: .omitted), nil)
                 } else { gone }
             }
@@ -300,7 +302,7 @@ private struct ReplyCard: View {
             due = TaskRow.day(date)
             if date != Calendar.current.startOfDay(for: date) { due += " " + date.formatted(.dateTime.hour().minute()) }
         }
-        return [task.personal ? String(localized: "Only you") : "", due].filter { !$0.isEmpty }.joined(separator: " · ")
+        return due
     }
 
     private func row(_ icon: String, _ title: String, _ detail: String, _ owner: String?) -> some View {
@@ -324,13 +326,12 @@ private struct SaveLinkButton: View {
     let link: WebLink
     let chat: ChatThread
 
-    /// Where one tap saves. Not from a private chat to something the partner sees.
     private var home: (saved: Bool, toggle: () -> Void)? {
-        if let id = chat.task, let task = store.board.tasks[id: id], task.personal == chat.personal {
+        if let id = chat.task, let task = store.board.tasks[id: id], !task.personal {
             let saved = task.links?.contains { $0.id == link.id } == true
             return (saved, { saved ? store.board.removeLink(link.id, task: id) : store.board.save(link, task: id) })
         }
-        if let id = chat.list, let list = store.board.lists[id: id], list.personal == chat.personal {
+        if let id = chat.list, let list = store.board.lists[id: id], !list.personal {
             let saved = list.items.contains { $0.link?.id == link.id }
             return (saved, {
                 if saved {
@@ -352,8 +353,16 @@ private struct SaveLinkButton: View {
                 .sensoryFeedback(.selection, trigger: home.saved)
         } else {
             Menu {
-                places("Shared with \(store.partner)", personal: false)
-                if chat.personal { places("Only you", personal: true) }
+                Menu("Save to a task", systemImage: "checkmark.circle") {
+                    ForEach(store.board.tasks.filter { $0.completed == nil && !$0.personal }) { task in
+                        Button(task.title) { store.board.save(link, task: task.id) }
+                    }
+                }
+                Menu("Save to a note", systemImage: "note.text") {
+                    ForEach(store.board.openLists.filter { !$0.personal }) { list in
+                        Button(list.title, systemImage: list.kindIcon) { store.board.save(link, list: list.id) }
+                    }
+                }
             } label: { CardIcon(savedAnywhere ? "bookmark.fill" : "bookmark") }
                 .foregroundStyle(savedAnywhere ? Color.violet : Color.muted)
                 .accessibilityLabel("Save \(link.title)").accessibilityIdentifier("web.save")
@@ -361,36 +370,22 @@ private struct SaveLinkButton: View {
     }
 
     private var savedAnywhere: Bool {
-        store.board.tasks.contains { (chat.personal || !$0.personal) && $0.links?.contains { $0.id == link.id } == true }
-            || store.board.lists.contains { (chat.personal || !$0.personal) && $0.items.contains { $0.link?.id == link.id } }
-    }
-
-    private func places(_ title: LocalizedStringKey, personal: Bool) -> some View {
-        Section(title) {
-            Menu("Save to a task", systemImage: "checkmark.circle") {
-                ForEach(store.board.tasks.filter { $0.completed == nil && $0.personal == personal }) { task in
-                    Button(task.title) { store.board.save(link, task: task.id) }
-                }
-            }
-            Menu("Save to a note", systemImage: "note.text") {
-                ForEach(store.board.openLists.filter { $0.personal == personal }) { list in
-                    Button(list.title, systemImage: list.kindIcon) { store.board.save(link, list: list.id) }
-                }
-            }
-        }
+        store.board.tasks.contains { !$0.personal && $0.links?.contains { $0.id == link.id } == true }
+            || store.board.lists.contains { !$0.personal && $0.items.contains { $0.link?.id == link.id } }
     }
 }
 
 extension Board {
     /// Saves a page once. Saving it again brings its price and details up to date.
     mutating func save(_ link: WebLink, task id: UUID) {
+        guard tasks[id: id]?.personal == false else { return }
         var links = tasks[id: id]?.links ?? []
         if let index = links.firstIndex(where: { $0.id == link.id }) { links[index] = link } else { links.append(link) }
         tasks[id: id]?.links = links
     }
 
     mutating func save(_ link: WebLink, list id: UUID) {
-        guard var list = lists[id: id] else { return }
+        guard var list = lists[id: id], !list.personal else { return }
         if let index = list.items.firstIndex(where: { $0.link?.id == link.id }) {
             list.items[index].title = link.title
             list.items[index].link = link
@@ -401,6 +396,7 @@ extension Board {
     }
 
     mutating func removeLink(_ link: String, task id: UUID) {
+        guard tasks[id: id]?.personal == false else { return }
         tasks[id: id]?.links?.removeAll { $0.id == link }
         if tasks[id: id]?.links?.isEmpty == true { tasks[id: id]?.links = nil }
     }

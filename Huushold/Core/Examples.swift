@@ -88,10 +88,7 @@ extension Board {
                 ListItem(title: String(localized: "Car charger"), section: String(localized: "Car"), source: String(localized: "Household memory")),
                 ListItem(title: String(localized: "Road snacks"), section: String(localized: "Car")),
             ] + packed.map { ListItem(title: $0, section: String(localized: "Essentials"), checked: true) })
-        b.lists = [
-            groceries, lapland, christmas, schedule, past,
-            NestList(title: String(localized: "Gift ideas"), personal: true, useForSuggestions: false),
-        ]
+        b.lists = [groceries, lapland, christmas, schedule, past]
         b.memories = [Memory(text: String(localized: "Pack the car charger for road trips."), source: String(localized: "Summer cabin · Mikko"))]
         let calendar = Day.calendar
         func ahead(_ days: Int) -> String { Day.text(calendar.date(byAdding: .day, value: days, to: .now)!) }

@@ -36,7 +36,7 @@ final class FinnishTests: XCTestCase {
     /// A placeholder that's missing or of another kind would show the wrong thing or crash.
     func testFinnishTextsShowTheSameValues() throws {
         // Named by an identifier rather than the English text.
-        let named = ["scope.household", "ask.add", "spoken.date"]
+        let named = ["ask.add", "spoken.date"]
         for (key, entry) in try catalog("Localizable") where !named.contains(key) {
             guard let text = finnish(entry) else { continue }
             XCTAssertEqual(placeholders(text), placeholders(key), key)
@@ -111,7 +111,7 @@ final class FinnishTests: XCTestCase {
 
     func testTheOnDeviceAssistantUnderstandsFinnish() {
         let board = Board.example()
-        let scope = AskScope(board: board, personal: false, context: ChatContext())
+        let scope = AskScope(board: board, context: ChatContext())
         XCTAssertEqual(
             LocalAssistant.answer("Lisää varaa hammaslääkäri", scope: scope).suggestion?.lines, ["varaa hammaslääkäri"])
         XCTAssertEqual(

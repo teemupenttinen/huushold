@@ -1,9 +1,7 @@
 import SwiftUI
 
 /// One conversation with Huushold: a general one, or one about a list or a task.
-/// Household chats sync to both people; personal ones stay with their owner.
 struct ChatThread: Hashable, Identifiable {
-    var personal: Bool
     var list: UUID? = nil
     var task: UUID? = nil
     /// Tells the general chats apart. The first one has none, as in older messages.
@@ -16,8 +14,13 @@ struct ChatThread: Hashable, Identifiable {
     /// The first chat stays, empty.
     var deleteLabel: String { isFirst ? String(localized: "Clear chat") : String(localized: "Delete chat") }
 
-    /// It's listed once it has a message.
-    static func new(personal: Bool) -> ChatThread { ChatThread(personal: personal, topic: UUID()) }
+    static func new() -> ChatThread { ChatThread(topic: UUID()) }
+
+    func isAvailable(in board: Board) -> Bool {
+        if let list, board.lists[id: list]?.personal != false { return false }
+        if let task, board.tasks[id: task]?.personal != false { return false }
+        return true
+    }
 }
 
 struct ChatSummary: Identifiable {
@@ -26,26 +29,143 @@ struct ChatSummary: Identifiable {
     let icon: String
     let last: ChatLine?
     var id: ChatThread { thread }
+    var hasDraft = false
+}
+
+/// Drafts live on this device for the current household session. A picker, scanner or
+/// dictation callback keeps its original draft even when another chat is on screen.
+@MainActor @Observable
+final class ChatDraft {
+    let thread: ChatThread
+    let started = Date()
+    var text = ""
+    var images: [Data] = []
+    var invited = false
+
+    init(thread: ChatThread) { self.thread = thread }
+
+    var isEmpty: Bool { text.trimmed.isEmpty && images.isEmpty }
+
+    func clear() {
+        text = ""
+        images = []
+        invited = false
+    }
+
+    func retry(_ question: String, photos: [Data] = [], discussion: Bool) {
+        if text.trimmed.isEmpty {
+            text = question
+            invited = discussion
+        }
+        if images.isEmpty { images = photos }
+    }
+}
+
+@MainActor
+final class ChatDrafts {
+    private var entries: [ChatThread: ChatDraft] = [:]
+    private var discussions: [UUID: ChatDraft] = [:]
+
+    /// An ordinary task comment must never become an AI question on the Ask tab.
+    func discussion(for task: UUID) -> ChatDraft {
+        if let existing = discussions[task] { return existing }
+        let draft = ChatDraft(thread: ChatThread(task: task))
+        discussions[task] = draft
+        return draft
+    }
+
+    subscript(thread: ChatThread) -> ChatDraft {
+        if let existing = entries[thread] { return existing }
+        let draft = ChatDraft(thread: thread)
+        entries[thread] = draft
+        return draft
+    }
+
+    /// An unsent chat can be reopened in history without creating a shared message.
+    func chats(in board: Board) -> [ChatSummary] {
+        var chats = board.chats()
+        let known = Set(chats.map(\.thread))
+        for index in chats.indices {
+            chats[index].hasDraft = entries[chats[index].thread]?.isEmpty == false
+        }
+        for draft in entries.values.sorted(by: { $0.started > $1.started }) {
+            let thread = draft.thread
+            guard !known.contains(thread), !draft.isEmpty, thread.isAvailable(in: board) else { continue }
+            let icon = thread.list != nil ? "note.text" : thread.task != nil ? "checkmark.circle" : "bubble.left"
+            chats.append(ChatSummary(thread: thread, title: board.title(of: thread), icon: icon, last: nil, hasDraft: true))
+        }
+        return chats
+    }
+}
+
+/// Comments stay on the task. Questions and replies keep their own chat history.
+enum TaskDiscussionItem: Identifiable {
+    case comment(TaskComment)
+    case chat(ChatLine)
+
+    enum ID: Hashable {
+        case comment(UUID)
+        case chat(UUID)
+    }
+
+    var id: ID {
+        switch self {
+        case .comment(let comment): .comment(comment.id)
+        case .chat(let line): .chat(line.id)
+        }
+    }
+
+    var created: Date {
+        switch self {
+        case .comment(let comment): comment.created
+        case .chat(let line): line.created
+        }
+    }
+}
+
+struct TaskDiscussionDraft {
+    let asksHuushold: Bool
+    let body: String
+
+    init(_ text: String, invited: Bool) {
+        let post = text.trimmed
+        // Require a separate word, so email addresses and longer handles stay ordinary text.
+        let question = post.replacingOccurrences(
+            of: #"(?<!\S)(?:@Huushold|\(@Huushold\))[,:;.!?…]*(?=\s|$)\h*"#, with: "",
+            options: [.regularExpression, .caseInsensitive])
+        asksHuushold = invited || question != post
+        body = question.trimmed
+    }
 }
 
 extension Board {
-    /// The chat a message belongs to. When its list or task is gone, or has become
-    /// private while the message is shared, it falls back to the general chat.
-    func thread(of line: ChatLine) -> ChatThread {
-        if let id = line.listID, let list = lists[id: id], line.personal || !list.personal {
-            return ChatThread(personal: line.personal, list: id)
+    func discussion(for task: NestTask) -> [TaskDiscussionItem] {
+        guard !task.personal else { return [] }
+        let thread = ChatThread(task: task.id)
+        let comments = task.thread.map(TaskDiscussionItem.comment)
+        let lines = messages(in: thread).map(TaskDiscussionItem.chat)
+        // Stable sorting preserves question/reply order even when their timestamps match.
+        return (comments + lines).sorted { $0.created < $1.created }
+    }
+
+    /// Deleted attachments fall back to General. Legacy personal messages never enter a household chat.
+    func thread(of line: ChatLine) -> ChatThread? {
+        guard !line.personal else { return nil }
+        if let id = line.listID, let list = lists[id: id] {
+            return list.personal ? nil : ChatThread(list: id)
         }
-        if let id = line.taskID, let task = tasks[id: id], line.personal || !task.personal {
-            return ChatThread(personal: line.personal, task: id)
+        if let id = line.taskID, let task = tasks[id: id] {
+            return task.personal ? nil : ChatThread(task: id)
         }
-        return ChatThread(personal: line.personal, topic: line.topic)
+        return ChatThread(topic: line.topic)
     }
 
     func messages(in thread: ChatThread) -> [ChatLine] { messages.filter { self.thread(of: $0) == thread } }
 
     /// A chat goes by its note or task, by the name it was given, or by the first thing asked in it.
     func title(of thread: ChatThread) -> String {
-        if let title = thread.list.flatMap({ lists[id: $0]?.title }) ?? thread.task.flatMap({ tasks[id: $0]?.title }) { return title }
+        if let id = thread.list, let list = lists[id: id], !list.personal { return list.title }
+        if let id = thread.task, let task = tasks[id: id], !task.personal { return task.title }
         let lines = messages(in: thread)
         if let name = lines.lazy.compactMap(\.chatName).first { return name }
         if thread.isFirst { return String(localized: "General") }
@@ -65,7 +185,10 @@ extension Board {
     /// Delete messages. A chat that still has others keeps its name.
     mutating func remove(_ lines: [ChatLine]) {
         let ids = Set(lines.map(\.id))
-        let named = lines.filter { $0.chatName != nil }.map { (thread: thread(of: $0), name: $0.chatName ?? "") }
+        let named = lines.compactMap { line -> (thread: ChatThread, name: String)? in
+            guard let name = line.chatName, let thread = thread(of: line) else { return nil }
+            return (thread, name)
+        }
         messages.removeAll { ids.contains($0.id) }
         for chat in named { rename(chat.thread, to: chat.name) }
     }
@@ -73,7 +196,8 @@ extension Board {
     /// The question and the reply that belong with this message, itself included. Both people
     /// can ask at once, so a reply names its question; an older one follows it directly.
     func exchange(of line: ChatLine) -> [ChatLine] {
-        let all = messages(in: thread(of: line))
+        guard let thread = thread(of: line) else { return [] }
+        let all = messages(in: thread)
         guard let index = all.firstIndex(where: { $0.id == line.id }) else { return [] }
         func question(at place: Int) -> UUID? {
             guard all[place].assistant else { return nil }
@@ -92,14 +216,14 @@ extension Board {
     }
 
     /// The first general chat on top, even while empty, then the others by their latest message.
-    func chats(personal: Bool) -> [ChatSummary] {
+    func chats() -> [ChatSummary] {
         var latest = [ChatThread: ChatLine]()
-        for line in messages where line.personal == personal {
-            let thread = thread(of: line)
+        for line in messages {
+            guard let thread = thread(of: line) else { continue }
             if let known = latest[thread], known.created > line.created { continue }
             latest[thread] = line
         }
-        let general = ChatThread(personal: personal)
+        let general = ChatThread()
         let others = latest.filter { !$0.key.isFirst }.sorted { $0.value.created > $1.value.created }
         return [ChatSummary(thread: general, title: title(of: general), icon: "bubble.left", last: latest[general])]
             + others.map { thread, line in
@@ -111,7 +235,6 @@ extension Board {
     }
 }
 
-/// Every conversation: those shared with the partner, then the private ones.
 struct ChatsList: View {
     @Environment(NestStore.self) private var store
     let open: (ChatThread) -> Void
@@ -133,55 +256,46 @@ struct ChatsList: View {
             } else {
                 SheetTop(title: "Chats")
             }
+            Menu {
+                Button("New chat", systemImage: "plus.bubble") { open(.new()) }
+                Section("About a note") {
+                    ForEach(store.board.openLists.filter { !$0.personal }) { list in
+                        Button(list.title, systemImage: list.kindIcon) {
+                            open(ChatThread(list: list.id))
+                        }
+                    }
+                }
+                Section("About a task") {
+                    ForEach(store.board.tasks.filter { $0.completed == nil && !$0.personal }) { task in
+                        Button(task.title, systemImage: "checkmark.circle") {
+                            open(ChatThread(task: task.id))
+                        }
+                    }
+                }
+            } label: {
+                Label("New chat", systemImage: "plus.bubble").font(.nest(16, .medium))
+                    .foregroundStyle(Color.violet).frame(minHeight: 44).contentShape(Rectangle())
+            }
+            .accessibilityIdentifier("ask.history.new")
             ScrollView {
-                VStack(alignment: .leading, spacing: .sectionGap) {
-                    section("Shared with \(store.partner)", personal: false)
-                    section("Only you", personal: true)
+                VStack(spacing: 0) {
+                    ForEach(store.chatDrafts.chats(in: store.board)) { chat in
+                        Button {
+                            open(chat.thread)
+                        } label: {
+                            row(chat)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("chat.\(chat.title)")
+                        .contextMenu {
+                            if chat.last != nil {
+                                if chat.thread.canRename { Button("Rename chat", systemImage: "pencil") { rename(chat.thread) } }
+                                Button(chat.thread.deleteLabel, systemImage: "trash", role: .destructive) { delete(chat.thread) }
+                            }
+                        }
+                    }
                 }
             }.scrollIndicators(.hidden)
-        }
-    }
-
-    private func section(_ title: LocalizedStringKey, personal: Bool) -> some View {
-        VStack(spacing: 0) {
-            NestHeading(title) {
-                Menu {
-                    Button("New chat", systemImage: "plus.bubble") { open(.new(personal: personal)) }
-                    Section("About a note") {
-                        ForEach(store.board.openLists.filter { personal || !$0.personal }) { list in
-                            Button(list.title, systemImage: list.kindIcon) {
-                                open(ChatThread(personal: personal, list: list.id))
-                            }
-                        }
-                    }
-                    Section("About a task") {
-                        ForEach(store.board.tasks.filter { $0.completed == nil && (personal || !$0.personal) }) { task in
-                            Button(task.title, systemImage: "checkmark.circle") {
-                                open(ChatThread(personal: personal, task: task.id))
-                            }
-                        }
-                    }
-                } label: {
-                    Image(systemName: "plus").font(.system(size: 16))
-                        .frame(width: 44, height: 44, alignment: .trailing).contentShape(Rectangle())
-                }
-                .accessibilityLabel(personal ? "New private chat" : "New shared chat")
-            }
-            ForEach(store.board.chats(personal: personal)) { chat in
-                Button {
-                    open(chat.thread)
-                } label: {
-                    row(chat)
-                }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("chat.\(personal ? "private" : "shared").\(chat.title)")
-                .contextMenu {
-                    if chat.last != nil {
-                        if chat.thread.canRename { Button("Rename chat", systemImage: "pencil") { rename(chat.thread) } }
-                        Button(chat.thread.deleteLabel, systemImage: "trash", role: .destructive) { delete(chat.thread) }
-                    }
-                }
-            }
         }
     }
 
@@ -204,6 +318,7 @@ struct ChatsList: View {
     }
 
     private func preview(_ chat: ChatSummary) -> String {
+        if chat.hasDraft { return String(localized: "Unsent draft") }
         guard let last = chat.last else { return String(localized: "Ask about anything at home") }
         let text = last.text.withoutReplyLinks.replacingOccurrences(of: "\n", with: " ")
         return last.author == store.me ? String(localized: "You: \(text)") : "\(last.author): \(text)"

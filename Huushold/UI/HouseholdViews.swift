@@ -11,7 +11,6 @@ struct HouseholdView: View {
     private var active: [Routine] { routines.filter { !$0.paused } }
     private var due: [Routine] { routines.filter(\.due) }
     private var pausedTogether: Bool { routines.contains { $0.pausedTogether == true } }
-    private var rooms: [String] { Array(Set(routines.map(\.room))).sorted() }
 
     var body: some View {
         ScrollView {
@@ -39,12 +38,19 @@ struct HouseholdView: View {
                         edited = Routine(title: "", room: "", owner: store.me, started: .now)
                     }
                 }
-                if !rooms.isEmpty {
+                if !routines.isEmpty {
+                    let rooms = Dictionary(grouping: routines, by: \.room)
+                    let names = rooms.keys.sorted()
                     VStack(alignment: .leading, spacing: 0) {
                         NestHeading("Rooms") {
-                            if !active.isEmpty { Text("\(freshness(active))% fresh").foregroundStyle(Color.muted) }
+                            Text(RoutineStatus(routines).summary)
+                                .monospacedDigit().multilineTextAlignment(.trailing)
+                                .accessibilityIdentifier("household.rooms.summary")
                         }
-                        ForEach(rooms, id: \.self) { name in room(name) }
+                        ForEach(names, id: \.self) { name in
+                            if name != names.first { Color.hairline.frame(height: 1) }
+                            room(name, members: rooms[name, default: []])
+                        }
                     }
                 }
                 VStack(spacing: 0) {
@@ -75,49 +81,58 @@ struct HouseholdView: View {
         .sheet(isPresented: $planning) { CleaningSession() }
     }
 
-    private func freshness(_ entries: [Routine]) -> Int {
-        Int((100 * (entries.freshness ?? 0)).rounded())
-    }
-
-    private func icon(for room: String) -> String {
-        switch room.lowercased() {
-        case "kitchen", "keittiö": "frying.pan"
-        case "living room", "olohuone": "sofa"
-        case "bedroom", "makuuhuone": "bed.double"
-        case "bathroom", "kylpyhuone", "vessa", "wc": "shower"
-        case "garden", "puutarha", "piha": "leaf"
-        default: "house"
-        }
-    }
-
-    @ViewBuilder private func room(_ name: String) -> some View {
-        let members = routines.filter { $0.room == name }
-        let included = members.filter { !$0.paused }
-        let score = freshness(included)
+    @ViewBuilder private func room(_ name: String, members: [Routine]) -> some View {
+        let status = RoutineStatus(members)
+        let title = Text(name).font(.nest(17, .medium)).foregroundStyle(Color.ink)
+        let detail = Text(status.roomLabel).font(.nest(14, .medium)).monospacedDigit()
+            .foregroundStyle(status.needsAttention ? Color.violet : Color.muted)
         let expanded = expandedRoom == name
         Button {
             withAnimation { expandedRoom = expanded ? nil : name }
         } label: {
-            HStack(spacing: 14) {
-                Image(systemName: icon(for: name)).font(.system(size: 17, weight: .regular))
-                    .foregroundStyle(Color.muted).frame(width: 22)
-                Text(name).font(.nest(17, .regular)).frame(maxWidth: .infinity, alignment: .leading)
-                Text(included.isEmpty ? "Paused" : "\(score)% fresh").font(.nest(14, .regular))
-                    .monospacedDigit().foregroundStyle(Color.muted)
-            }.frame(minHeight: 52).contentShape(Rectangle())
-        }.buttonStyle(.plain)
+            HStack(spacing: 12) {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 0) {
+                        title
+                        Spacer(minLength: 12)
+                        detail
+                    }
+                    VStack(alignment: .leading, spacing: 4) {
+                        title
+                        detail
+                    }.frame(maxWidth: .infinity, alignment: .leading)
+                }
+                Image(systemName: "chevron.down").font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(Color.muted).rotationEffect(.degrees(expanded ? 180 : 0))
+                    .accessibilityHidden(true)
+            }
+            .multilineTextAlignment(.leading).padding(.vertical, 8)
+            .frame(minHeight: 48).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(name).accessibilityValue(Text(status.roomLabel))
+        .accessibilityHint(expanded ? "Hide routines" : "Show routines")
+        .accessibilityIdentifier("household.room.\(name)")
         if expanded {
             VStack(spacing: 0) {
-                ForEach(members) { routineRow($0) }
-                AddRow("Add to \(name)") { edited = Routine(title: "", room: name, owner: store.me, started: .now) }
-            }.padding(.leading, 36)
+                ForEach(members) { routineRow($0, inRoom: true) }
+                AddRow("Add a routine to this room") { edited = Routine(title: "", room: name, owner: store.me, started: .now) }
+            }.padding(.leading, 16)
         }
     }
 
-    private func routineRow(_ routine: Routine) -> some View {
-        let done = routine.lastDone.map { Calendar.current.isDateInToday($0) } ?? false
-        let frequency = routine.interval == 1 ? String(localized: "Daily") : String(localized: "Every \(routine.interval) days")
-        let subtitle = routine.paused ? String(localized: "Paused") : done ? String(localized: "Done today") : routine.due ? routine.room : frequency
+    private func routineRow(_ routine: Routine, inRoom: Bool = false) -> some View {
+        let done = routine.doneToday
+        let subtitle: String
+        if routine.paused {
+            subtitle = String(localized: "Paused")
+        } else if done {
+            subtitle = String(localized: "Done today")
+        } else if routine.due {
+            subtitle = inRoom ? String(localized: "To do") : routine.room
+        } else {
+            subtitle = routine.interval == 1 ? String(localized: "Daily") : String(localized: "Every \(routine.interval) days")
+        }
         return HStack(spacing: 14) {
             TickButton(done, label: "Complete \(routine.title)") { store.finishRoutine(routine) }
                 .disabled(done || routine.paused)
@@ -129,6 +144,28 @@ struct HouseholdView: View {
                     done: done || routine.paused)
             }.buttonStyle(.plain)
         }
+    }
+}
+
+private extension RoutineStatus {
+    var summary: LocalizedStringKey {
+        switch self {
+        case .due(1, let minutes): "1 routine today · \(minutes) min"
+        case .due(let count, let minutes): "\(count) routines today · \(minutes) min"
+        case .doneToday: "All done today"
+        case .nothingDue: "Nothing to do"
+        case .paused: "Paused"
+        }
+    }
+
+    var roomLabel: LocalizedStringKey {
+        if case .due(let count, let minutes) = self { return "\(count) left · \(minutes) min" }
+        return summary
+    }
+
+    var needsAttention: Bool {
+        if case .due = self { return true }
+        return false
     }
 }
 
@@ -156,8 +193,41 @@ struct LinkRow: View {
 struct WeeklyView: View {
     @Environment(NestStore.self) private var store
     @Environment(\.dismiss) private var dismiss
+    @State private var rotation = Rotation.offered
 
-    private var tasks: [NestTask] { store.board.tasks.filter { !$0.personal } }
+    /// One offer per check-in. Keep the accepted routine on screen until the review ends.
+    @MainActor
+    enum Rotation {
+        case offered, skipped, enabled(Routine)
+
+        func routine(in store: NestStore) -> Routine? {
+            switch self {
+            case .offered:
+                store.board.routines.first { !$0.paused && !$0.alternating && $0.owner == store.me }
+            case .skipped:
+                nil
+            case .enabled(let saved):
+                // A completion or another edit on either phone invalidates the confirmation and its undo.
+                store.board.routines[id: saved.id] == saved ? saved : nil
+            }
+        }
+
+        mutating func accept(_ offer: Routine, in store: NestStore) {
+            guard case .offered = self, routine(in: store) == offer else { return }
+            var saved = offer
+            saved.alternating = true
+            store.board.routines[id: saved.id] = saved
+            self = .enabled(saved)
+        }
+
+        mutating func undo(in store: NestStore) {
+            guard case .enabled = self, let saved = routine(in: store) else { return }
+            store.board.routines[id: saved.id]?.alternating = false
+            self = .offered
+        }
+    }
+
+    private var tasks: [NestTask] { store.board.tasks }
     private var pastWeek: Date { Calendar.current.date(byAdding: .day, value: -7, to: .now) ?? .now }
     private var nextWeek: Date { Calendar.current.date(byAdding: .day, value: 7, to: .now) ?? .now }
     private var finished: [NestTask] { tasks.filter { ($0.completed ?? .distantPast) >= pastWeek } }
@@ -195,25 +265,16 @@ struct WeeklyView: View {
                             owner: task.owner)
                     }
                     let pending = store.board.openLists.filter {
-                        !$0.personal && $0.kind == .packing && $0.pinned && $0.remaining > 0
+                        $0.kind == .packing && $0.pinned && $0.remaining > 0
                     }
                     ForEach(pending) { list in
                         weeklyRow(list.title, note: String(localized: "\(list.remaining) left to pack"), owner: nil)
                     }
                     if next.isEmpty && pending.isEmpty {
-                        Text("No shared deadlines in the next seven days.").font(.nest(15)).foregroundStyle(Color.muted)
+                        Text("No deadlines in the next seven days.").font(.nest(15)).foregroundStyle(Color.muted)
                     }
                 }
-                if let routine = routines.first(where: { $0.owner == store.me && !$0.alternating }) {
-                    VStack(alignment: .leading, spacing: 10) {
-                        Label("A question for both of you", systemImage: "sparkles").foregroundStyle(Color.violet)
-                            .font(.nest(15, .semibold))
-                        Text("Would you like to take turns with “\(routine.title)”? You’ll go first.").font(.nest(15))
-                        LittleButton("Alternate turns", dark: true) {
-                            store.board.routines[id: routine.id]?.alternating = true
-                        }
-                    }.panel()
-                }
+                if let routine = rotation.routine(in: store) { rotationCard(routine) }
                 if let previous = store.board.household.checkIn {
                     Text("Last check-in · \(previous.formatted(date: .abbreviated, time: .omitted))")
                         .font(.nest(14)).foregroundStyle(Color.muted)
@@ -224,6 +285,44 @@ struct WeeklyView: View {
                 }
             }.page().padding(.top, 18)
         }.background(Color.snow)
+    }
+
+    private func rotationCard(_ routine: Routine) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(routine.title).font(.heading)
+            if routine.alternating {
+                Label("Alternating turns enabled", systemImage: "checkmark").foregroundStyle(Color.violet)
+                    .accessibilityIdentifier("weekly.rotation.confirmation")
+            } else {
+                Text("Take turns from now on?")
+            }
+            let first = turn(routine.owner, "\(routine.owner) starts")
+            let next = turn(store.partner, "Next up, \(store.partner)")
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 20) { first; next }
+                VStack(alignment: .leading, spacing: 8) { first; next }
+            }
+            if routine.alternating {
+                LittleButton("Undo") { rotation.undo(in: store) }
+                    .accessibilityIdentifier("weekly.rotation.undo")
+            } else {
+                let accept = LittleButton("Enable alternating turns", dark: true) { rotation.accept(routine, in: store) }
+                    .accessibilityIdentifier("weekly.rotation.accept")
+                let skip = LittleButton("Not now") { rotation = .skipped }
+                    .accessibilityIdentifier("weekly.rotation.skip")
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 10) { accept; skip }
+                    VStack(alignment: .leading, spacing: 8) { accept; skip }
+                }
+            }
+        }.font(.nest(15)).panel()
+    }
+
+    private func turn(_ name: String, _ label: LocalizedStringKey) -> some View {
+        HStack(spacing: 7) {
+            NestAvatar(name: name).accessibilityHidden(true)
+            Text(label).font(.nest(14)).foregroundStyle(Color.muted)
+        }
     }
 
     private func weeklyRow(_ title: String, note: String, owner: String?) -> some View {

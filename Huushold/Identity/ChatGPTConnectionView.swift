@@ -42,7 +42,7 @@ struct ChatGPTConnectionView: View {
                     )
                     if account.supportsPlan {
                         Text(
-                            "When you choose to use your plan, Huushold sends your question and relevant context to OpenAI. Your partner can see replies in your shared chat."
+                            "When you choose to use your plan, Huushold sends your question and relevant context to OpenAI. Everyone in your household can see the questions and replies in Huushold."
                         )
                     }
                 }

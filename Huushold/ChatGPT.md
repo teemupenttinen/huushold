@@ -1,26 +1,26 @@
 # Linking ChatGPT on iOS
 
-The default build works without an OpenAI client. It shows setup information instead of starting an invalid login. ChatGPT is an optional account for Ask Huushold on one device. Your iCloud identity controls your household.
+The default build works without an OpenAI client. It shows setup information instead of starting an invalid login. Each person can connect a ChatGPT account on their own iPhone. The account connection stays on that device. Both household members can see the questions and replies you send in Huushold. Your iCloud identity controls your household.
 
 ## Use your own OpenAI API key
 
 This needs no OpenAI approval and no domain. In **Household settings → Use my own API key**, paste a key from [platform.openai.com/api-keys](https://platform.openai.com/api-keys). Huushold checks it with OpenAI and keeps it in this iPhone's Keychain only. It is never synced or shared with the household, and nothing is built into the app. Then pick a model; `gpt-6.1-terra` is suggested, and the app asks it for low reasoning effort so it answers quickly. A key restricted to the Responses API can't list models, so you type the model name instead.
 
-In Ask Huushold, choose **Use my OpenAI key** from the menu above the message field. Requests go directly from the phone to OpenAI and are billed to the key's API account. Each person adds their own key on their own phone. Set a monthly budget on the key's project.
+In Ask Huushold, choose **⋯ → Answers from → My OpenAI key**. Requests go directly from the phone to OpenAI and are billed to the key's API account. Each person adds their own key on their own phone. Set a monthly budget on the key's project.
 
 ## What OpenAI can do
 
-With an API key or the ChatGPT plan, Ask Huushold acts instead of drafting. It uses function calling (`Ask/Agent.swift`, `Ask/AgentClient.swift`) to create, change, complete and delete tasks and their steps, create, rename, pin and delete lists, add, check, edit and remove list items, create, change, pause, finish and delete cleaning routines, and save or remove memories. It does this right away, without asking first.
+With an API key or the ChatGPT plan, Ask Huushold uses function calling (`Ask/Agent.swift`, `Ask/AgentClient.swift`) to manage household tasks, steps, notes, list items, routines, dates and memories. Direct commands can change the board immediately. The first request asks for permission to send household context to OpenAI and manage the board.
 
-- **What is sent:** each question sends the chat's open and recently completed tasks, all lists with their items, the routines, the household memory and the last few messages. Records are named with short refs such as `t3` and `l2.5`, not their IDs. A household chat never sees or changes private items. A private chat sees both, and what it creates is private.
-- **What the user sees:** every change is listed under the reply. **Undo** puts back everything that reply changed, except records someone has edited again since. History lists the changes as made by "Huushold AI for <name>".
-- **First use:** asks once whether OpenAI may manage the household.
-- **Photos:** in Ask Huushold and Quick capture, **+ → Scan a document** or **Choose photos** attaches up to 4 images. They are resized to 1600 px, sent as JPEG with the question, and never stored in the chat or iCloud. The chat only notes how many photos were sent. Each round of tool calls resends them, so photo requests cost more.
-- **Brain dump:** with OpenAI set up, Quick capture's **Sort it out** files everything (tasks, list items, routines, memories) with extra capture instructions, and shows the change list with Undo. It is also recorded in the household or private chat. Without OpenAI, lines become tasks to review, or **Save to memory** keeps each line as a memory.
-- **Speaking:** what is said while holding the middle button is written down on the iPhone, and only the text is sent, with the same notes as a question in the chat. The assistant has all its tools, web search included (`ChatGPTClient.Intake.spoken`), and it is recorded in the household or private chat.
-- **Suggestions on Home:** with daily suggestions on (`ahead.ai`), one structured request looks over the shared household notes, without private items, once a day and when the app is opened with new shared tasks (`SuggestionRunner`, `LookingAhead`, `AheadWriter`). The answer is kept in `LookingAhead.json` on this iPhone. If a request fails, what was there stays, and it's tried again after an hour. Nothing is posted to the chat.
-- **Memory topics:** memories have an optional topic and date added. The AI files each memory under a topic, reusing existing spellings, and can correct memories with `update_memory`. Household memory can be searched, filtered by who can see it, and browsed by topic.
-- **Limits:** at most 10 rounds of tool calls per question. Household settings and member names can't be changed. The on-device assistant still makes drafts to approve.
+- **Context** includes open and recently completed tasks, recent task comments, active notes and their contents, routines, household memory, saved dates, available calendar information, summaries of eligible archived notes and recent messages from the current chat. The app uses short references such as `t3` and `l2.5` for records. Legacy personal records stay out of chat history, requests and tool actions.
+- **Task discussions** mix comments, questions and replies in one thread. A regular comment never starts an AI request. Tap **Ask Huushold** or type `@Huushold` to invite the assistant for one message. In a task chat, the assistant can propose steps or a due date for either partner to review and accept.
+- **Changes** appear under the reply. **Undo** restores the records changed by that reply unless someone edited them again. Household History records the changes as made by “Huushold AI for <name>”.
+- **Drafts and photos** stay on this iPhone until you send them. In Ask Huushold and Quick capture, use **+ → Scan a document** or **Choose photos** to attach up to four images. The app resizes them to at most 1,600 pixels on the long side and sends them as JPEGs with your question. Chat history records only the photo count. Each round of tool calls resends the images, which can increase the cost.
+- **Quick capture** uses **Sort it out** to file tasks, list items, routines and memories. The changes appear with **Undo** in the general household chat. Without OpenAI, you can review tasks or use **Save to household memory** to keep each line as a memory.
+- **Speaking** while holding the middle button transcribes your words on the iPhone. The app sends the transcript with the same household context as a typed question. The assistant can use its tools, including web search (`ChatGPTClient.Intake.spoken`). The question and reply appear in the general household chat.
+- **Suggestions on Home** use a separate request when daily suggestions are enabled (`ahead.ai`). The app checks household information once a day and when opened with new tasks (`SuggestionRunner`, `LookingAhead`, `AheadWriter`). It saves suggestions in `LookingAhead.json` on this iPhone. After a failed request, it keeps the previous suggestions and retries after an hour. This request adds no chat messages.
+- **Household memory** supports search and browsing by topic. The assistant can file memories under an existing topic or correct them with `update_memory`.
+- **Limits** include up to ten rounds of tool calls per question. The assistant cannot change household settings or member names. The on-device assistant still offers drafts for approval.
 
 ## Enable the system sign-in sheet
 

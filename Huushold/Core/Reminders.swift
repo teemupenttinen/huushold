@@ -16,7 +16,7 @@ struct TaskAlert: Equatable {
     /// 64 waiting alerts per app; later ones are added as the earlier ones pass.
     static func plan(_ tasks: [NestTask], for me: String, now: Date = .now, limit: Int = 60) -> [TaskAlert] {
         tasks.compactMap { task -> TaskAlert? in
-            guard task.owner == me, task.completed == nil, let due = task.due else { return nil }
+            guard !task.personal, task.owner == me, task.completed == nil, let due = task.due else { return nil }
             let at = moment(due)
             return at > now ? TaskAlert(task: task.id, title: task.title, at: at) : nil
         }

@@ -16,7 +16,7 @@ final class AgentTests: XCTestCase {
         let original = store.board
         let list = try XCTUnwrap(store.board.lists.first { !$0.personal })
         let task = try XCTUnwrap(store.board.tasks.first { !$0.personal && $0.completed == nil })
-        let run = AgentRun(store: store, personal: false)
+        let run = AgentRun(store: store)
         let context = run.context(question: "", attachedList: nil, attachedTask: nil)
         let listRef = ref(list.title, in: context)
         let taskRef = ref(task.title, in: context)
@@ -38,7 +38,7 @@ final class AgentTests: XCTestCase {
 
         let log = try XCTUnwrap(run.log())
         XCTAssertEqual(log.changes.count, 4)
-        var line = ChatLine(author: "Huushold", text: "Done.", personal: false, assistant: true)
+        var line = ChatLine(author: "Huushold", text: "Done.", assistant: true)
         line.actions = log
         store.board.messages.append(line)
         store.undoActions(of: line.id)
@@ -50,14 +50,41 @@ final class AgentTests: XCTestCase {
         XCTAssertNil(store.message)
     }
 
+    func testTaskContextKeepsRecentCommentsBetweenTheRightChatMessages() throws {
+        let store = NestStore(ephemeral: true)
+        var task = NestTask(title: "Plan the party", owner: store.me)
+        let time = Date()
+        task.comments = (1...6).map { index in
+            TaskComment(author: store.partner, text: "Party comment \(index)", created: time.addingTimeInterval(Double(index)))
+        }
+        store.board.tasks.append(task)
+        store.board.messages = [
+            ChatLine(author: store.me, text: "Who can come?", created: time, taskID: task.id),
+            ChatLine(author: "Huushold", text: "Check with the guests.", assistant: true,
+                created: time.addingTimeInterval(4.5), taskID: task.id),
+            ChatLine(author: store.me, text: "Secret present", personal: true, taskID: task.id),
+        ]
+        let context = AgentRun(store: store).context(question: "What next?", attachedList: nil, attachedTask: task.id)
+        XCTAssertFalse(context.contains("Secret present"))
+        XCTAssertFalse(context.contains("Party comment 1"))
+        XCTAssertEqual(context.components(separatedBy: "Party comment ").count - 1, 5)
+        let question = try XCTUnwrap(context.range(of: "Who can come?"))
+        let comment = try XCTUnwrap(context.range(of: "Party comment 4"))
+        let answer = try XCTUnwrap(context.range(of: "Check with the guests."))
+        let followUp = try XCTUnwrap(context.range(of: "Party comment 5"))
+        XCTAssertLessThan(question.upperBound, comment.lowerBound)
+        XCTAssertLessThan(comment.upperBound, answer.lowerBound)
+        XCTAssertLessThan(answer.upperBound, followUp.lowerBound)
+    }
+
     func testTheLatestMessagesAreSentWhole() {
         let store = NestStore(ephemeral: true)
         store.board.messages = []
         let long = (1...300).map { "Thing \($0)" }.joined(separator: "\n")
-        store.board.messages.append(ChatLine(author: store.me, text: "OLD " + long + " OLDEND", personal: false))
-        for index in 1...3 { store.board.messages.append(ChatLine(author: store.me, text: "Message \(index)", personal: false)) }
-        store.board.messages.append(ChatLine(author: store.me, text: long + " END", personal: false))
-        let context = AgentRun(store: store, personal: false).context(question: "Add the rest", attachedList: nil, attachedTask: nil)
+        store.board.messages.append(ChatLine(author: store.me, text: "OLD " + long + " OLDEND"))
+        for index in 1...3 { store.board.messages.append(ChatLine(author: store.me, text: "Message \(index)")) }
+        store.board.messages.append(ChatLine(author: store.me, text: long + " END"))
+        let context = AgentRun(store: store).context(question: "Add the rest", attachedList: nil, attachedTask: nil)
         XCTAssertTrue(context.contains("Thing 300 END"))
         XCTAssertFalse(context.contains("OLDEND"))
         XCTAssertTrue(context.contains("(shortened)"))
@@ -67,7 +94,7 @@ final class AgentTests: XCTestCase {
 
     func testUndoKeepsWhatWasChangedAgainSince() throws {
         let store = NestStore(ephemeral: true)
-        let run = AgentRun(store: store, personal: false)
+        let run = AgentRun(store: store)
         _ = run.context(question: "", attachedList: nil, attachedTask: nil)
         _ = run.perform("create_task", arguments: #"{"title":"Water plants"}"#)
         _ = run.perform("remember", arguments: #"{"text":"Ficus needs little water"}"#)
@@ -75,7 +102,7 @@ final class AgentTests: XCTestCase {
         let id = try XCTUnwrap(store.board.tasks.first { $0.title == "Water plants" }?.id)
         store.board.tasks[id: id]?.notes = "Mikko added this"
 
-        var line = ChatLine(author: "Huushold", text: "Done.", personal: false, assistant: true)
+        var line = ChatLine(author: "Huushold", text: "Done.", assistant: true)
         line.actions = log
         store.board.messages.append(line)
         store.undoActions(of: line.id)
@@ -85,25 +112,40 @@ final class AgentTests: XCTestCase {
         XCTAssertNotNil(store.message)
     }
 
-    func testTheHouseholdChatCannotSeeOrChangePrivateItems() throws {
+    func testAgentExcludesLegacyRecordsAndCreatesOnlyHouseholdItems() throws {
         let store = NestStore(ephemeral: true)
         let secret = NestList(title: "Surprise for Mikko", personal: true, items: [ListItem(title: "Tickets")])
         store.board.lists.append(secret)
-        let shared = AgentRun(store: store, personal: false)
+        let shared = AgentRun(store: store)
         XCTAssertFalse(shared.context(question: "", attachedList: secret.id, attachedTask: nil).contains("Surprise"))
         _ = shared.perform("create_task", arguments: #"{"title":"Shared"}"#)
         XCTAssertEqual(store.board.tasks.first { $0.title == "Shared" }?.personal, false)
 
-        let mine = AgentRun(store: store, personal: true)
-        XCTAssertTrue(mine.context(question: "", attachedList: nil, attachedTask: nil).contains("Surprise"))
-        _ = mine.perform("create_list", arguments: #"{"title":"Gift ideas","items":[{"title":"Book"}]}"#)
-        XCTAssertEqual(store.board.lists.first { $0.title == "Gift ideas" }?.personal, true)
+        XCTAssertNil(shared.ref(for: AgentLog.Link(kind: .list, id: secret.id)))
+        XCTAssertNil(shared.title(of: AgentLog.Link(kind: .list, id: secret.id)))
+        _ = shared.perform("create_list", arguments: #"{"title":"Gift ideas","items":[{"title":"Book"}]}"#)
+        XCTAssertEqual(store.board.lists.first { $0.title == "Gift ideas" }?.personal, false)
+        _ = shared.perform("remember", arguments: #"{"text":"Milk"}"#)
+        XCTAssertEqual(store.board.memories.first { $0.text == "Milk" }?.personal, false)
+    }
+
+    func testAnEarlierRequestCannotChangeANewHousehold() {
+        let store = NestStore(ephemeral: true)
+        let run = AgentRun(store: store)
+        let draft = store.chatDrafts[ChatThread()]
+        draft.text = "A question"
+        store.board.household.second += " II"
+        draft.images = [Data([1])]
+        XCTAssertTrue(store.chatDrafts[ChatThread()].isEmpty)
+        let before = store.board.tasks
+        XCTAssertTrue(run.perform("create_task", arguments: #"{"title":"Unexpected"}"#).hasPrefix("Error"))
+        XCTAssertEqual(store.board.tasks, before)
     }
 
     func testBadCallsExplainThemselvesAndChangeNothing() {
         let store = NestStore(ephemeral: true)
         let before = store.board.tasks
-        let run = AgentRun(store: store, personal: false)
+        let run = AgentRun(store: store)
         _ = run.context(question: "", attachedList: nil, attachedTask: nil)
         XCTAssertTrue(run.perform("create_task", arguments: #"{"title":"X","owner":"Bob"}"#).contains("isn’t in this household"))
         XCTAssertTrue(run.perform("delete_task", arguments: #"{"task":"t999"}"#).hasPrefix("Error"))
@@ -115,7 +157,7 @@ final class AgentTests: XCTestCase {
 
     func testStepsCanBeTickedAndRemovedByReference() throws {
         let store = NestStore(ephemeral: true)
-        let run = AgentRun(store: store, personal: false)
+        let run = AgentRun(store: store)
         _ = run.context(question: "", attachedList: nil, attachedTask: nil)
         let created = run.perform("create_task", arguments: #"{"title":"Plan trip","steps":["Book train","Pack"]}"#)
         XCTAssertTrue(created.contains(".1 Book train"), created)
@@ -126,10 +168,74 @@ final class AgentTests: XCTestCase {
         XCTAssertEqual(task.steps.map(\.done), [true, false])
     }
 
+    func testTaskProposalToolIsScopedToOneTaskAndOneReview() throws {
+        let store = NestStore(ephemeral: true)
+        let task = NestTask(title: "Trip", owner: store.me, steps: [WorkStep(title: "Pack", owner: store.me)])
+        let other = NestTask(title: "Errands", owner: store.partner)
+        store.board.tasks = [task, other]
+        let run = AgentRun(store: store)
+        let context = run.context(question: "What steps would help?", attachedList: nil, attachedTask: task.id)
+        let key = ref(task.title, in: context), wrong = ref(other.title, in: context)
+        let tool = "propose_task_change"
+        let chat = ChatGPTClient.Intake.chat
+        XCTAssertTrue(chat.tools(for: run).contains { $0["name"] as? String == tool })
+        XCTAssertFalse(ChatGPTClient.Intake.capture.tools(for: run).contains { $0["name"] as? String == tool })
+        XCTAssertFalse(ChatGPTClient.Intake.spoken.tools(for: run).contains { $0["name"] as? String == tool })
+        XCTAssertTrue(run.perform(tool, arguments: #"{"task":"\#(wrong)","steps":["Check in"]}"#).hasPrefix("Error"))
+        XCTAssertTrue(run.perform(tool, arguments: #"{"task":"\#(key)","steps":["Pack"]}"#).hasPrefix("Error"))
+        XCTAssertTrue(run.perform(tool, arguments: #"{"task":"\#(key)","steps":["Check in"],"due":"2099-12-01"}"#).hasPrefix("Error"))
+        _ = run.perform(tool, arguments: #"{"task":"\#(key)","steps":["Pack","Check in","check in"]}"#)
+        let card = try XCTUnwrap(run.proposal)
+        XCTAssertEqual(card.kind, .steps)
+        XCTAssertEqual(card.lines, ["Check in"])
+        XCTAssertFalse(chat.tools(for: run).contains { $0["name"] as? String == tool })
+        XCTAssertTrue(run.perform(tool, arguments: #"{"task":"\#(key)","due":"2099-12-01"}"#).hasPrefix("Error"))
+        XCTAssertEqual(run.proposal, card)
+        XCTAssertNil(run.log())
+        XCTAssertEqual(store.board.tasks, [task, other])
+        let line = ChatLine(author: "Huushold", text: "", assistant: true, suggestion: card, taskID: task.id)
+        store.board.messages.append(line)
+        try store.board.review(message: line.id, draft: card, me: store.partner)
+        XCTAssertEqual(store.board.tasks[id: task.id]?.steps.map(\.title), ["Pack", "Check in"])
+        try store.board.review(message: line.id, draft: card, me: store.me, undo: true)
+        XCTAssertEqual(store.board.tasks, [task, other])
+    }
+
+    func testProposedDateNeedsAttachedTaskAndDirectChangesStillWork() throws {
+        let store = NestStore(ephemeral: true)
+        let task = NestTask(title: "Pick up keys", owner: store.me)
+        store.board.tasks = [task]
+        let tool = "propose_task_change"
+        for context in [ChatThread(), ChatThread(list: UUID()), ChatThread(task: UUID())] {
+            let run = AgentRun(store: store)
+            let text = run.context(question: "", attachedList: context.list, attachedTask: context.task)
+            let key = ref(task.title, in: text)
+            XCTAssertFalse(ChatGPTClient.Intake.chat.tools(for: run).contains { $0["name"] as? String == tool })
+            XCTAssertTrue(run.perform(tool, arguments: #"{"task":"\#(key)","due":"2099-12-01"}"#).hasPrefix("Error"))
+            XCTAssertNil(run.proposal)
+        }
+        let run = AgentRun(store: store)
+        let key = ref(task.title, in: run.context(question: "", attachedList: nil, attachedTask: task.id))
+        XCTAssertTrue(run.perform(tool, arguments: #"{"task":"\#(key)","due":"2001-12-01"}"#).hasPrefix("Error"))
+        _ = run.perform(tool, arguments: #"{"task":"\#(key)","due":"2099-12-01 10:30"}"#)
+        let card = try XCTUnwrap(run.proposal)
+        XCTAssertEqual(card.kind, .due)
+        XCTAssertNotNil(card.due)
+        XCTAssertNil(store.board.tasks[id: task.id]?.due)
+        XCTAssertNil(run.log())
+
+        let direct = AgentRun(store: store)
+        let id = ref(task.title, in: direct.context(question: "", attachedList: nil, attachedTask: task.id))
+        XCTAssertEqual(direct.perform("update_task", arguments: #"{"task":"\#(id)","due":"2099-12-02"}"#), "Updated.")
+        XCTAssertNotNil(store.board.tasks[id: task.id]?.due)
+        XCTAssertNotNil(direct.log())
+        XCTAssertNil(direct.proposal)
+    }
+
     func testRoutinesCanBeCreatedChangedFinishedAndUndone() throws {
         let store = NestStore(ephemeral: true)
         let original = store.board.routines
-        let run = AgentRun(store: store, personal: false)
+        let run = AgentRun(store: store)
         _ = run.context(question: "", attachedList: nil, attachedTask: nil)
         let created = run.perform("create_routine", arguments: #"{"title":"Descale kettle","room":"Kitchen","interval_days":30,"minutes":2,"alternating":true}"#)
         let ref = String(created.dropFirst("Created ".count).dropLast())
@@ -143,7 +249,7 @@ final class AgentTests: XCTestCase {
         XCTAssertEqual(run.perform("update_routine", arguments: #"{"routine":"\#(ref)","paused":true}"#), "Updated.")
         XCTAssertTrue(store.board.routines[id: routine.id]!.paused)
 
-        var line = ChatLine(author: "Huushold", text: "Done.", personal: false, assistant: true)
+        var line = ChatLine(author: "Huushold", text: "Done.", assistant: true)
         line.actions = try XCTUnwrap(run.log())
         store.board.messages.append(line)
         store.undoActions(of: line.id)
@@ -153,7 +259,7 @@ final class AgentTests: XCTestCase {
     func testMemoriesGetTopicsThatReuseExistingSpelling() throws {
         let store = NestStore(ephemeral: true)
         store.board.memories.append(Memory(text: "Lumi naps at 12", topic: "Kids"))
-        let run = AgentRun(store: store, personal: false)
+        let run = AgentRun(store: store)
         let context = run.context(question: "", attachedList: nil, attachedTask: nil)
         XCTAssertTrue(context.contains("[Kids] Lumi naps at 12"))
         let saved = run.perform("remember", arguments: #"{"text":"Lumi's shoe size is 28","topic":"kids"}"#)
@@ -187,7 +293,7 @@ final class AgentTests: XCTestCase {
         let store = NestStore(ephemeral: true)
         let task = NestTask(title: "Walk the dog", owner: store.me)
         store.board.tasks.append(task)
-        let run = AgentRun(store: store, personal: false)
+        let run = AgentRun(store: store)
         let context = run.context(question: "", attachedList: nil, attachedTask: nil)
         _ = run.perform("update_task", arguments: #"{"task":"\#(ref("Walk the dog", in: context))","title":"Walk Rex"}"#)
         _ = run.perform("remember", arguments: #"{"text":"The vet is open on Saturdays"}"#)
@@ -211,7 +317,7 @@ final class AgentTests: XCTestCase {
     func testAWeeklyClassBecomesARepeatingEventAndUndoRemovesIt() throws {
         let store = NestStore(ephemeral: true)
         let original = store.board.tasks
-        let run = AgentRun(store: store, personal: false)
+        let run = AgentRun(store: store)
         var drafts: [EventDraft] = []
         run.addEvent = { drafts.append($0); return ("event-1", "Family") }
         let result = run.perform(
@@ -234,7 +340,7 @@ final class AgentTests: XCTestCase {
         XCTAssertEqual(log.events, ["event-1"])
         XCTAssertTrue(run.lines[0].contains("every week"), run.lines[0])
         XCTAssertEqual(try JSONDecoder().decode(AgentLog.self, from: JSONEncoder().encode(log)), log)
-        var line = ChatLine(author: "Huushold", text: "Done.", personal: false, assistant: true)
+        var line = ChatLine(author: "Huushold", text: "Done.", assistant: true)
         line.actions = log
         store.board.messages.append(line)
         var removed: [String] = []
@@ -247,7 +353,7 @@ final class AgentTests: XCTestCase {
     }
 
     func testAnEventNeedsATimeAndAFailureIsNotReportedAsAChange() {
-        let run = AgentRun(store: NestStore(ephemeral: true), personal: false)
+        let run = AgentRun(store: NestStore(ephemeral: true))
         var saves = 0
         run.addEvent = { _ in saves += 1; throw CalendarFeed.Problem(text: "No access.") }
         XCTAssertTrue(run.perform("create_event", arguments: #"{"title":"Muskari","start":"2027-01-01","repeat":"weekly"}"#).contains("needs a time"))
@@ -261,7 +367,7 @@ final class AgentTests: XCTestCase {
 
     func testUndoSaysWhenTheEventIsNotOnThisPhone() {
         let store = NestStore(ephemeral: true)
-        var line = ChatLine(author: "Huushold", text: "Done.", personal: false, assistant: true)
+        var line = ChatLine(author: "Huushold", text: "Done.", assistant: true)
         line.actions = AgentLog(lines: ["Added"], changes: [], events: ["elsewhere"])
         store.board.messages.append(line)
         store.removeEvent = { _ in false }

@@ -292,15 +292,19 @@ struct TextAttachmentButton: View {
             }
             .ignoresSafeArea()
         }
-        .task(id: picked) {
-            guard !picked.isEmpty else { return }
-            let items = picked
+        // Keep the original bindings for the entire import. A view-bound .task
+        // would be cancelled on switching chats or clearing the selection.
+        .onChange(of: picked) { _, items in
+            guard !items.isEmpty else { return }
             picked = []
-            var loaded: [Data] = []
-            for item in items {
-                if let data = try? await item.loadTransferable(type: Data.self) { loaded.append(data) }
+            preparing = true
+            Task {
+                var loaded: [Data] = []
+                for item in items {
+                    if let data = try? await item.loadTransferable(type: Data.self) { loaded.append(data) }
+                }
+                add(loaded)
             }
-            add(loaded)
         }
         .fileImporter(isPresented: $pickFile, allowedContentTypes: [.plainText]) { result in
             switch result {
@@ -308,30 +312,33 @@ struct TextAttachmentButton: View {
             case .failure: problem = String(localized: "The file couldn’t be opened.")
             }
         }
-        .task(id: photo) {
+        .onChange(of: photo) { _, photo in
             guard let photo else { return }
-            defer { self.photo = nil }
-            do {
-                guard let data = try await photo.loadTransferable(type: Data.self) else {
-                    throw CocoaError(.fileReadUnknown)
+            Task {
+                defer { self.photo = nil }
+                do {
+                    guard let data = try await photo.loadTransferable(type: Data.self) else {
+                        throw CocoaError(.fileReadUnknown)
+                    }
+                    var request = RecognizeTextRequest()
+                    request.recognitionLevel = .accurate
+                    request.automaticallyDetectsLanguage = true
+                    let lines = try await request.perform(on: data)
+                    insert(lines.compactMap { $0.topCandidates(1).first?.string }.joined(separator: "\n"))
+                } catch {
+                    if !Task.isCancelled { problem = String(localized: "Couldn’t read this photo. Try a clear photo of the text.") }
                 }
-                try Task.checkCancellation()
-                var request = RecognizeTextRequest()
-                request.recognitionLevel = .accurate
-                request.automaticallyDetectsLanguage = true
-                let lines = try await request.perform(on: data)
-                insert(lines.compactMap { $0.topCandidates(1).first?.string }.joined(separator: "\n"))
-            } catch {
-                if !Task.isCancelled { problem = String(localized: "Couldn’t read this photo. Try a clear photo of the text.") }
             }
         }
-        .task(id: file) {
+        .onChange(of: file) { _, file in
             guard let file else { return }
-            defer { self.file = nil }
-            do {
-                insert(try await Self.readFile(file))
-            } catch {
-                if !Task.isCancelled { problem = String(localized: "Choose a UTF-8 text file smaller than 64 KB.") }
+            Task {
+                defer { self.file = nil }
+                do {
+                    insert(try await Self.readFile(file))
+                } catch {
+                    if !Task.isCancelled { problem = String(localized: "Choose a UTF-8 text file smaller than 64 KB.") }
+                }
             }
         }
         .alert(
@@ -349,7 +356,7 @@ struct TextAttachmentButton: View {
     nonisolated static let maxImages = 4
 
     private func add(_ raw: [Data]) {
-        guard let images, !raw.isEmpty else { return }
+        guard let images, !raw.isEmpty else { preparing = false; return }
         preparing = true
         Task {
             let prepared = await Task.detached { raw.compactMap(AskRunner.prepare) }.value

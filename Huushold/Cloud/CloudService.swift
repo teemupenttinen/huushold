@@ -16,15 +16,12 @@ protocol CloudReplica: AnyObject {
 
 /// Syncs the local rows with iCloud through `CKSyncEngine`.
 ///
-/// One engine per database: the private database holds the owner's `Household`
-/// zone and everyone's own `Personal` zone; a participant reaches the owner's
-/// `Household` through the shared database. Each engine keeps its change tokens
-/// on disk, so a launch downloads only what changed, and it sends local changes
-/// as they happen. One HuusholdRow record per row, with an encrypted body.
+/// Only the household zone participates. The owner accesses it through the
+/// private CloudKit database and a participant through the shared database.
+/// Older Personal zones are left untouched.
 @MainActor @Observable
 final class CloudService: CKSyncEngineDelegate {
     private static let household = "Household"
-    private static let personal = "Personal"
     private static let recordType = "HuusholdRow"
     private static let field = "body"
     private let identifier = Bundle.main.object(forInfoDictionaryKey: "HuusholdCloudContainer") as? String ?? ""
@@ -35,7 +32,7 @@ final class CloudService: CKSyncEngineDelegate {
     var isConfigured: Bool { identifier.hasPrefix("iCloud.") && !identifier.contains("$(") }
     var isParticipant: Bool { binding?.owner != nil }
     var isJoining: Bool { binding?.importPending == true }
-    var isRunning: Bool { !engines.isEmpty }
+    var isRunning: Bool { engine != nil }
     /// The owner stopped sharing, removed the household or removed this person.
     private(set) var householdGone = false
 
@@ -57,7 +54,7 @@ final class CloudService: CKSyncEngineDelegate {
     private var invalidBinding = false
     private var working = false
     @ObservationIgnored private weak var replica: CloudReplica?
-    @ObservationIgnored private var engines = [CKDatabase.Scope: CKSyncEngine]()
+    @ObservationIgnored private var engine: CKSyncEngine?
     @ObservationIgnored private var recordNames = [String: String]()
 
     init() {
@@ -112,14 +109,10 @@ final class CloudService: CKSyncEngineDelegate {
     private static func isHousehold(_ name: String) -> Bool {
         name == household || name.hasPrefix("\(household)-")
     }
-    private var personalZone: CKRecordZone.ID { CKRecordZone.ID(zoneName: Self.personal) }
+    private var householdScope: CKDatabase.Scope { isParticipant ? .shared : .private }
 
-    /// The engine and zone a row belongs to. Personal rows always stay in the
-    /// user's own private database, even after joining someone's household.
-    private func route(_ row: SyncRow) -> (CKDatabase.Scope, CKRecord.ID) {
-        let zone = row.personal ? personalZone : householdZone
-        let scope: CKDatabase.Scope = row.personal || !isParticipant ? .private : .shared
-        return (scope, CKRecord.ID(recordName: recordName(row.id), zoneID: zone))
+    private func route(_ row: SyncRow) -> CKRecord.ID {
+        CKRecord.ID(recordName: recordName(row.id), zoneID: householdZone)
     }
 
     /// Record IDs from iCloud can spell the owner of a private zone differently
@@ -140,18 +133,18 @@ final class CloudService: CKSyncEngineDelegate {
         switch scope {
         case .private:
             // A participant's own old Household zone is not imported.
-            zone.zoneName == Self.personal || (zone.zoneName == householdName && !isParticipant)
+            zone.zoneName == householdName && !isParticipant
         case .shared:
             isParticipant && zone.zoneName == householdName && zone.ownerName == binding?.owner
         default: false
         }
     }
 
-    private static func decode(_ record: CKRecord, personal: Bool) -> SyncRow? {
+    private static func decode(_ record: CKRecord) -> SyncRow? {
         // The body and the name's hash say it's one of ours, whatever the record type was called when it was made.
         guard let data: Data = record.encryptedValues[field],
             let row = try? PropertyListDecoder().decode(SyncRow.self, from: data),
-            row.personal == personal, row.id.hasPrefix(personal ? "private-" : "home-"),
+            row.isHousehold,
             SHA256.hash(data: Data(row.id.utf8)).map({ String(format: "%02x", $0) }).joined()
                 == record.recordID.recordName
         else { return nil }
@@ -179,45 +172,50 @@ final class CloudService: CKSyncEngineDelegate {
         URL.applicationSupportDirectory.appending(path: "HuusholdSync-\(scope == .shared ? "shared" : "private").plist")
     }
 
-    /// Start the engines once per launch. Later calls return at once.
+    /// Start the household engine once per launch. Later calls return at once.
     func start(_ replica: CloudReplica) async throws {
         self.replica = replica
-        guard engines.isEmpty else { return }
-        let known = FileManager.default.fileExists(atPath: stateURL(.private).path())
-            && (!isParticipant || FileManager.default.fileExists(atPath: stateURL(.shared).path()))
+        guard engine == nil else { return }
+        let known = FileManager.default.fileExists(atPath: stateURL(householdScope).path())
         if known, binding != nil, !invalidBinding, isConfigured {
             // Synced here before: the zones exist. Start without the network so
             // offline edits are queued and go out once the phone is back online.
             // The engine reports an account switch itself.
-            engines[.private] = makeEngine(container.privateCloudDatabase, scope: .private)
-            if isParticipant { engines[.shared] = makeEngine(container.sharedCloudDatabase, scope: .shared) }
-            queue(replica.cloudRows)
-            return
-        }
-        try await operation(String(localized: "Connecting to iCloud…")) { selection in
-            let own = container.privateCloudDatabase
-            let privateZone = try await ensurePrivateZone(personalZone)
-            guard privateZone.share == nil else { throw CloudIssue.unexpectedShare }
-            if !isParticipant { try await ensurePrivateZone(householdZone) }
-            guard engines.isEmpty else { return }
-            engines[.private] = makeEngine(own, scope: .private)
-            if isParticipant { engines[.shared] = makeEngine(container.sharedCloudDatabase, scope: .shared) }
-            status = String(localized: "Syncing with iCloud…")
+            startHouseholdEngine()
+        } else {
+            try await operation(String(localized: "Connecting to iCloud…")) { _ in
+                if !isParticipant { try await ensurePrivateZone(householdZone) }
+                guard engine == nil else { return }
+                startHouseholdEngine()
+                status = String(localized: "Syncing with iCloud…")
+            }
         }
         // Rows changed before sync was on, or while it was off.
         queue(replica.cloudRows)
     }
 
-    private func makeEngine(_ database: CKDatabase, scope: CKDatabase.Scope) -> CKSyncEngine {
+    private func startHouseholdEngine() {
+        let database = isParticipant ? container.sharedCloudDatabase : container.privateCloudDatabase
+        let scope = householdScope
         let saved = (try? Data(contentsOf: stateURL(scope))).flatMap {
             try? PropertyListDecoder().decode(CKSyncEngine.State.Serialization.self, from: $0)
         }
-        return CKSyncEngine(CKSyncEngine.Configuration(database: database, stateSerialization: saved, delegate: self))
+        let engine = CKSyncEngine(CKSyncEngine.Configuration(database: database, stateSerialization: saved, delegate: self))
+        // Older serialized state may still contain pending operations for another zone.
+        let stale = engine.state.pendingDatabaseChanges.filter { change in
+            switch change {
+            case .saveZone(let zone): !accepts(zone.zoneID, scope: scope)
+            case .deleteZone(let id): !accepts(id, scope: scope)
+            @unknown default: false
+            }
+        }
+        if !stale.isEmpty { engine.state.remove(pendingDatabaseChanges: stale) }
+        self.engine = engine
     }
 
     /// Stop syncing. With `forget`, the next start downloads everything again.
     func stop(forget: Bool = false) {
-        engines.removeAll()
+        engine = nil
         if forget {
             for scope in [CKDatabase.Scope.private, .shared] { try? FileManager.default.removeItem(at: stateURL(scope)) }
         }
@@ -226,9 +224,11 @@ final class CloudService: CKSyncEngineDelegate {
     /// Download what changed, then upload what's waiting.
     func refresh() async throws {
         do {
-            for engine in engines.values { try await engine.fetchChanges() }
-            for engine in engines.values { try await engine.sendChanges() }
-            if engines.isEmpty { return }
+            guard let engine else { return }
+            try await engine.fetchChanges(.init(scope: .zoneIDs([householdZone])))
+            guard self.engine === engine else { return }
+            try await engine.sendChanges()
+            guard self.engine === engine else { return }
             status = tooLarge.isEmpty ? String(localized: "Synced with iCloud") : CloudIssue.tooLarge.localizedDescription
         } catch {
             status = error.localizedDescription
@@ -238,25 +238,33 @@ final class CloudService: CKSyncEngineDelegate {
 
     /// Upload these rows if they have unsent changes.
     func queue(_ rows: [SyncRow]) {
-        for row in rows where row.dirty {
-            if isJoining && !row.personal { continue }
-            let (scope, id) = route(row)
-            engines[scope]?.state.add(pendingRecordZoneChanges: [.saveRecord(id)])
+        guard !isJoining else { return }
+        for row in rows where row.isHousehold && row.dirty {
+            engine?.state.add(pendingRecordZoneChanges: [.saveRecord(route(row))])
         }
     }
 
     /// Delete these rows' records from iCloud.
     func delete(_ rows: [SyncRow]) {
-        for row in rows {
-            let (scope, id) = route(row)
-            engines[scope]?.state.add(pendingRecordZoneChanges: [.deleteRecord(id)])
+        guard !isJoining else { return }
+        for row in rows where row.isHousehold {
+            engine?.state.add(pendingRecordZoneChanges: [.deleteRecord(route(row))])
         }
     }
 
     // MARK: CKSyncEngineDelegate
 
+    func nextFetchChangesOptions(
+        _ context: CKSyncEngine.FetchChangesContext, syncEngine: CKSyncEngine
+    ) async -> CKSyncEngine.FetchChangesOptions {
+        var options = context.options
+        options.scope = .zoneIDs([householdZone])
+        return options
+    }
+
     func handleEvent(_ event: CKSyncEngine.Event, syncEngine: CKSyncEngine) async {
-        guard let scope = engines.first(where: { $0.value === syncEngine })?.key else { return }
+        guard syncEngine === engine else { return }
+        let scope = householdScope
         switch event {
         case .stateUpdate(let update):
             if let data = try? PropertyListEncoder().encode(update.stateSerialization) {
@@ -291,7 +299,8 @@ final class CloudService: CKSyncEngineDelegate {
     func nextRecordZoneChangeBatch(
         _ context: CKSyncEngine.SendChangesContext, syncEngine: CKSyncEngine
     ) async -> CKSyncEngine.RecordZoneChangeBatch? {
-        guard let scope = engines.first(where: { $0.value === syncEngine })?.key, let replica else { return nil }
+        guard syncEngine === engine, let replica else { return nil }
+        let scope = householdScope
         let pending = syncEngine.state.pendingRecordZoneChanges.filter { context.options.scope.contains($0) }
         guard !pending.isEmpty else { return nil }
         var rows = [String: SyncRow]()
@@ -307,7 +316,7 @@ final class CloudService: CKSyncEngineDelegate {
                 // Drop changes that no longer apply: the row is gone, already sent,
                 // belongs elsewhere, or is part of an old household while joining.
                 guard accepts(id.zoneID, scope: scope), let row = rows[id.recordName], row.dirty,
-                    Self.same(route(row).1, id), !(isJoining && !row.personal),
+                    row.isHousehold, Self.same(route(row), id), !isJoining,
                     let body = try? PropertyListEncoder().encode(row)
                 else {
                     syncEngine.state.remove(pendingRecordZoneChanges: [change])
@@ -326,6 +335,10 @@ final class CloudService: CKSyncEngineDelegate {
                 saves.append(record)
                 bytes += body.count
             case .deleteRecord(let id):
+                guard accepts(id.zoneID, scope: scope), !isJoining else {
+                    syncEngine.state.remove(pendingRecordZoneChanges: [change])
+                    continue
+                }
                 deletes.append(id)
             @unknown default:
                 syncEngine.state.remove(pendingRecordZoneChanges: [change])
@@ -363,12 +376,12 @@ final class CloudService: CKSyncEngineDelegate {
 
     private func receive(_ record: CKRecord, into changes: inout Changes, scope: CKDatabase.Scope) {
         guard accepts(record.recordID.zoneID, scope: scope),
-            let server = Self.decode(record, personal: record.recordID.zoneID.zoneName == Self.personal)
+            let server = Self.decode(record)
         else { return }  // Unreadable records are skipped, never imported or deleted.
         let (row, clash) = RowSync.receive(server, cloud: Self.archive(record), local: changes.row(server.id))
         changes.updated[row.id] = row
         if let clash { changes.clashes.append(clash) }
-        if row.dirty { changes.resend.append(route(row).1) }
+        if row.dirty { changes.resend.append(route(row)) }
     }
 
     private func fetched(_ fetched: CKSyncEngine.Event.FetchedRecordZoneChanges, scope: CKDatabase.Scope, engine: CKSyncEngine) {
@@ -387,15 +400,15 @@ final class CloudService: CKSyncEngineDelegate {
 
     private func sent(_ sent: CKSyncEngine.Event.SentRecordZoneChanges, scope: CKDatabase.Scope, engine: CKSyncEngine) {
         var changes = changes()
-        for record in sent.savedRecords {
-            guard let row = Self.decode(record, personal: record.recordID.zoneID.zoneName == Self.personal),
+        for record in sent.savedRecords where accepts(record.recordID.zoneID, scope: scope) {
+            guard let row = Self.decode(record),
                 let saved = RowSync.saved(row, cloud: Self.archive(record), local: changes.row(row.id))
             else { continue }
             changes.updated[row.id] = saved
             // Edited again while this save was in flight: send the newer version too.
-            if saved.dirty { changes.resend.append(route(saved).1) }
+            if saved.dirty { changes.resend.append(route(saved)) }
         }
-        for failure in sent.failedRecordSaves {
+        for failure in sent.failedRecordSaves where accepts(failure.record.recordID.zoneID, scope: scope) {
             let id = failure.record.recordID
             switch failure.error.code {
             case .serverRecordChanged:
@@ -442,7 +455,7 @@ final class CloudService: CKSyncEngineDelegate {
                 status = String(localized: "Some changes couldn’t be saved to iCloud (\(failure.error.code.rawValue)).")
             }
         }
-        for (id, error) in sent.failedRecordDeletes where error.code != .unknownItem {
+        for (id, error) in sent.failedRecordDeletes where error.code != .unknownItem && accepts(id.zoneID, scope: scope) {
             engine.state.add(pendingRecordZoneChanges: [.deleteRecord(id)])
         }
         commit(changes, engine: engine)
@@ -489,14 +502,14 @@ final class CloudService: CKSyncEngineDelegate {
         // The encryption keys were reset (the account was recovered): upload again.
         var updated = [String: SyncRow?]()
         var rows = [SyncRow]()
-        for var row in replica.cloudRows where accepts(zone, scope: scope) && route(row).1.zoneID.zoneName == zone.zoneName {
+        for var row in replica.cloudRows where accepts(zone, scope: scope) && route(row).zoneID.zoneName == zone.zoneName {
             row.cloud = nil
             row.itemBase = nil
             updated[row.id] = row
             rows.append(row)
         }
         replica.cloudChanged(updated, clashes: [])
-        engines[.private]?.state.add(pendingDatabaseChanges: [.saveZone(CKRecordZone(zoneID: zone))])
+        engine?.state.add(pendingDatabaseChanges: [.saveZone(CKRecordZone(zoneID: zone))])
         queue(rows)
     }
 
@@ -554,7 +567,7 @@ final class CloudService: CKSyncEngineDelegate {
                 householdGone = false
                 try persist(next)
                 // The shared database is new to this device: download it from the start.
-                engines.removeAll()
+                engine = nil
                 try? FileManager.default.removeItem(at: stateURL(.shared))
             }
             status = isJoining ? String(localized: "Downloading household…") : String(localized: "Household connected")
@@ -573,7 +586,7 @@ final class CloudService: CKSyncEngineDelegate {
     func leave() async throws {
         guard var current = binding, current.owner != nil else { return }
         let shared = householdZone
-        engines.removeAll()
+        engine = nil
         _ = try? await container.sharedCloudDatabase.deleteRecordZone(withID: shared)
         current.owner = nil
         current.importPending = false
@@ -586,14 +599,10 @@ final class CloudService: CKSyncEngineDelegate {
     }
 
     /// Called only after the new household has been committed to the local store.
-    func finishJoining() {
+    func finishJoining() throws {
         guard var current = binding, current.importPending else { return }
         current.importPending = false
-        do {
-            try persist(current)
-        } catch {
-            status = CloudIssue.bindingUnavailable.localizedDescription
-        }
+        try persist(current)
     }
 
     @discardableResult
@@ -609,7 +618,7 @@ final class CloudService: CKSyncEngineDelegate {
 
 enum CloudIssue: LocalizedError {
     case unconfigured, unavailable, accountChanged, bindingUnavailable, busy
-    case ownerOnly, invalidInvitation, unexpectedShare, invalidRow, tooLarge, householdGone, quota
+    case ownerOnly, invalidInvitation, invalidRow, tooLarge, householdGone, quota
 
     var errorDescription: String? {
         switch self {
@@ -620,7 +629,6 @@ enum CloudIssue: LocalizedError {
         case .busy: String(localized: "Another iCloud update is in progress. Try again shortly.")
         case .ownerOnly: String(localized: "Only the household owner can invite someone.")
         case .invalidInvitation: String(localized: "Open an invitation to edit a household in Huushold.")
-        case .unexpectedShare: String(localized: "Your personal zone is shared. Sync is paused to protect private data.")
         case .invalidRow: String(localized: "Huushold couldn’t verify a record. Sync is paused.")
         case .tooLarge: String(localized: "Synced · An item is too large for iCloud and stays on this iPhone. Shorten it to sync it.")
         case .householdGone:

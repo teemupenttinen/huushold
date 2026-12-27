@@ -14,30 +14,36 @@ enum AskRunner {
     }
 
     static func run(
-        _ text: String, images: [Data] = [], intake: ChatGPTClient.Intake = .chat, personal: Bool, list: UUID? = nil,
+        _ text: String, images: [Data] = [], intake: ChatGPTClient.Intake = .chat, list: UUID? = nil,
         task: UUID? = nil, topic: UUID? = nil, store: NestStore, route: OpenAIRoute, progress: @escaping ([String]) -> Void
     ) async -> Outcome {
-        let run = AgentRun(store: store, personal: personal)
+        let thread = ChatThread(list: list, task: task, topic: topic)
+        guard thread.isAvailable(in: store.board) else { return .failed(nil) }
+        let session = store.chatDrafts
+        let run = AgentRun(store: store)
         let notes = run.context(question: text, attachedList: list, attachedTask: task, topic: topic)
         var shown = text.trimmed
         if intake == .capture { shown = String(localized: "Quick capture: ") + shown }
         if !images.isEmpty {
             shown += (shown.isEmpty ? "" : "\n") + (images.count == 1 ? String(localized: "📷 1 photo") : String(localized: "📷 \(images.count) photos"))
         }
-        let question = ChatLine(author: store.me, text: shown, personal: personal, listID: list, taskID: task, topic: topic)
+        let question = ChatLine(author: store.me, text: shown, listID: list, taskID: task, topic: topic)
         store.board.messages.append(question)
         var reply: String?
+        var suggestion: Suggestion?
         var failure: Error?
         do {
             let request = text.trimmed.isEmpty ? "Handle what the photos ask for." : text.trimmed
-            reply = try await ChatGPTClient.act(
+            let result = try await ChatGPTClient.act(
                 request, images: images, intake: intake, run: run, context: notes, route: route
-            ) { _ in progress(run.lines + (run.searching.map { [String(localized: "Searching the web: \($0)")] } ?? [])) }.text
-            reply = reply.map(run.linked)
+            ) { _ in progress(run.lines + (run.searching.map { [String(localized: "Searching the web: \($0)")] } ?? [])) }
+            reply = run.linked(result.text)
+            suggestion = result.suggestion
             if reply?.isEmpty == true { reply = String(localized: "Done.") }
         } catch {
             failure = error
         }
+        guard session === store.chatDrafts else { return .failed(nil) }
         let log = run.log()
         if log == nil && reply == nil {
             store.board.messages[id: question.id] = nil
@@ -46,7 +52,7 @@ enum AskRunner {
         var answer = reply ?? (Task.isCancelled ? String(localized: "Stopped.") : String(localized: "I couldn’t finish."))
         if reply == nil, !Task.isCancelled, let failure { answer += " " + failure.localizedDescription }
         let line = ChatLine(
-            author: "Huushold", text: answer, personal: personal, assistant: true, via: route.via, actions: log,
+            author: "Huushold", text: answer, assistant: true, via: route.via, suggestion: suggestion, actions: log,
             listID: list, taskID: task, topic: topic, replyTo: question.id)
         store.board.messages.append(line)
         return .answered(line.id)

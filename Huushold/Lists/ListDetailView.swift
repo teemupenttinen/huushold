@@ -73,7 +73,7 @@ struct ListDetailView: View {
     }
     private var linked: NestList? {
         guard let list, let peer = list.linkedID else { return nil }
-        return store.board.lists.first { $0.id == peer && $0.id != list.id && $0.personal == list.personal }
+        return store.board.lists.first { $0.id == peer && $0.id != list.id }
     }
 
     var body: some View {
@@ -255,40 +255,18 @@ struct ListDetailView: View {
     }
 
     private func summary(_ list: NestList) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            CommitField(
-                String(localized: "Title"), text: list.title, id: .title, focus: $focus,
-                save: { value in
-                    guard !value.listTrimmed.isEmpty else { return }
-                    change { $0.title = value.listTrimmed }
-                },
-                onReturn: { if list.items.isEmpty, list.kind == .checklist { startText(list) } else { focus = nil } }
-            )
-            .font(.page).tracking(-0.9).accessibilityIdentifier("note.title")
-            .onAppear {
-                guard store.newNote?.id == id else { return }
-                // The field can take the keyboard once the page has slid in.
-                Task {
-                    try? await Task.sleep(for: .milliseconds(500))
-                    focus = .title
-                }
-            }
-            HStack {
-                let (checked, count) = (list.checkedCount, list.checks.count)
-                let progress =
-                    switch list.kind {
-                    case .packing: String(localized: "\(checked) of \(count) packed")
-                    case .groceries: String(localized: "\(checked) of \(count) in the basket")
-                    default: String(localized: "\(checked) of \(count) done")
-                    }
-                let status = [
-                    list.kind == .schedule || list.checks.isEmpty ? "" : progress,
-                    list.personal ? String(localized: "Only you") : "",
-                ].filter { !$0.isEmpty }.joined(separator: " · ")
-                if !status.isEmpty {
-                    Text(status).font(.nest(14, .regular)).foregroundStyle(Color.muted)
-                    Spacer()
-                }
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                CommitField(
+                    String(localized: "Title"), text: list.title, id: .title, focus: $focus,
+                    save: { value in
+                        guard !value.listTrimmed.isEmpty else { return }
+                        change { $0.title = value.listTrimmed }
+                    },
+                    onReturn: { if list.items.isEmpty, list.kind == .checklist { startText(list) } else { focus = nil } }
+                )
+                .font(.page).tracking(-0.9).accessibilityIdentifier("note.title")
+                .frame(maxWidth: .infinity, alignment: .leading)
                 if let linked {
                     Button {
                         go(.list(linked.id))
@@ -298,9 +276,20 @@ struct ListDetailView: View {
                                 .foregroundStyle(Color.muted)
                             Text(linked.kind == .schedule ? String(localized: "Schedule") : linked.title)
                         }
-                        .font(.nest(14, .medium)).foregroundStyle(Color.ink).lineLimit(1)
-                    }.buttonStyle(.plain)
+                        .font(.nest(14, .medium)).foregroundStyle(Color.ink).lineLimit(2)
+                    }.buttonStyle(.plain).frame(minHeight: 44)
                 }
+            }
+            if list.kind != .schedule && !list.checks.isEmpty {
+                let (checked, count) = (list.checkedCount, list.checks.count)
+                Group {
+                    switch list.kind {
+                    case .packing: Text("\(checked) of \(count) packed")
+                    case .groceries: Text("\(checked) of \(count) in the basket")
+                    default: Text("\(checked) of \(count) done")
+                    }
+                }
+                .font(.nest(14, .medium)).foregroundStyle(Color.muted)
             }
         }.padding(.top, 4).padding(.bottom, 8).listRowSeparator(.hidden)
     }
@@ -474,8 +463,7 @@ struct ListDetailView: View {
                 Button("Add to schedule", systemImage: "calendar.badge.plus") { editor = .schedule(item) }
             }
             Button("Turn into a task", systemImage: "checklist") {
-                store.board.tasks.append(
-                    NestTask(title: item.title, owner: store.me, listID: id, personal: list.personal))
+                store.board.tasks.append(NestTask(title: item.title, owner: store.me, listID: id))
                 promoted = true
             }
             Button("Delete", systemImage: "trash", role: .destructive) { remove(item) }
@@ -529,25 +517,15 @@ struct ListDetailView: View {
     }
 
     @ViewBuilder private func options(_ list: NestList) -> some View {
-        if openPage == nil { Button("Ask Huushold", systemImage: "sparkles") { store.ask(list: id) } }
-        if !list.personal {
-            Button("Household settings", systemImage: "person.badge.plus") { store.showSettings = true }
+        if openPage == nil, store.newNote?.id != id {
+            Button("Ask Huushold", systemImage: "sparkles") { store.ask(list: id) }
         }
+        Button("Household settings", systemImage: "gearshape") { store.showSettings = true }
         Button("Rename", systemImage: "pencil") { editor = .rename }
         if list.linkedID == nil {
             Picker("Type", systemImage: list.kindIcon, selection: Binding(get: { list.kind }, set: { kind in change { $0.kind = kind } })) {
                 ForEach(ListKind.allCases, id: \.self) { Label($0.nestName, systemImage: $0.nestIcon).tag($0) }
             }.pickerStyle(.menu)
-            Toggle(
-                "Only me", systemImage: "lock",
-                isOn: Binding(
-                    get: { list.personal },
-                    set: { on in
-                        change {
-                            $0.personal = on
-                            $0.useForSuggestions = !on
-                        }
-                    }))
         }
         if list.archived == nil {
             Button(list.pinned ? "Unpin" : "Pin note", systemImage: "pin") { change { $0.pinned.toggle() } }
@@ -573,13 +551,11 @@ struct ListDetailView: View {
         Button(list.kind == .template ? "Use template" : "Make a copy", systemImage: "square.on.square") {
             editor = .copy
         }
-        if !list.personal {
-            Button(
-                list.useForSuggestions ? "Exclude from suggestions" : "Use for suggestions",
-                systemImage: "sparkle.magnifyingglass"
-            ) {
-                change { $0.useForSuggestions.toggle() }
-            }
+        Button(
+            list.useForSuggestions ? "Exclude from suggestions" : "Use for suggestions",
+            systemImage: "sparkle.magnifyingglass"
+        ) {
+            change { $0.useForSuggestions.toggle() }
         }
         Button("History", systemImage: "clock.arrow.circlepath") { showHistory = true }
         Divider()

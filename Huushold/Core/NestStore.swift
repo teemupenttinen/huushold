@@ -64,6 +64,8 @@ final class NestStore: CloudReplica {
     var tab = Tab.home
     var path: [Route] = []
     var chat: ChatContext?
+    /// Unsent text and attachments stay in memory for this household only.
+    private(set) var chatDrafts = ChatDrafts()
     var showSettings = false
     /// A note just started. It joins the board once something is written in it.
     var newNote: NestList?
@@ -96,6 +98,7 @@ final class NestStore: CloudReplica {
     private(set) var started = false {
         didSet {
             guard started != oldValue else { return }
+            if !started { chatDrafts = ChatDrafts() }
             Reminders.shared.update(self)
             WidgetFeed.update(self)
         }
@@ -109,6 +112,9 @@ final class NestStore: CloudReplica {
     var actor: String?
     var board = Board() {
         didSet {
+            if board.household.first != oldValue.household.first || board.household.second != oldValue.household.second {
+                chatDrafts = ChatDrafts()
+            }
             if !restoring && board != oldValue { save() }
             // Also for changes from iCloud, so a task the partner adds or finishes counts.
             if board.tasks != oldValue.tasks || board.household != oldValue.household { Reminders.shared.update(self) }
@@ -133,11 +139,13 @@ final class NestStore: CloudReplica {
             let storage = try LocalStore(memoryOnly: ephemeral)
             disk = storage
             rows = try storage.read()
-            if !ephemeral && cloud.isJoining { syncEnabled = true }
-            if !rows.isEmpty && !hasHousehold {
-                // Only private items: relaunched while a joined household was
-                // downloading, or after leaving one. Keep them and wait.
-                syncEnabled = !ephemeral && (UserDefaults.standard.bool(forKey: "syncEnabled") || cloud.isJoining)
+            if !ephemeral && cloud.isJoining {
+                // A restart may fall between accepting the invitation and replacing the
+                // previous household, or midway through downloading the new one.
+                beginImport()
+                syncEnabled = true
+            } else if !rows.isEmpty && !hasHousehold {
+                syncEnabled = !ephemeral && UserDefaults.standard.bool(forKey: "syncEnabled")
             } else if !rows.isEmpty {
                 restoring = true
                 board = try BoardCodec.decode(rows)
@@ -145,7 +153,7 @@ final class NestStore: CloudReplica {
                 demo = !ephemeral && UserDefaults.standard.bool(forKey: "exampleBoard")
                 started = true
                 syncEnabled =
-                    !demo && !ephemeral && (UserDefaults.standard.bool(forKey: "syncEnabled") || cloud.isJoining)
+                    !demo && !ephemeral && UserDefaults.standard.bool(forKey: "syncEnabled")
             } else if ephemeral {
                 start(.example(), demo: true)
                 #if DEBUG
@@ -181,18 +189,11 @@ final class NestStore: CloudReplica {
     func start(_ newBoard: Board, demo: Bool) {
         guard !started, !syncing, let disk else { return }
         do {
-            var board = newBoard
-            var initial = try BoardCodec.encode(newBoard, previous: [])
-            // Private items already here (kept after leaving a household) join the new one.
-            let kept = demo ? [] : rows.filter { row in row.personal && !initial.contains { $0.id == row.id } }
-            if !kept.isEmpty {
-                initial += kept
-                board = try BoardCodec.decode(initial)
-            }
+            let initial = try BoardCodec.encode(newBoard, previous: rows.filter { !$0.isHousehold })
             try disk.commit(initial)
             self.demo = demo
             if !ephemeral { UserDefaults.standard.set(demo, forKey: "exampleBoard") }
-            replace(with: board, rows: initial)
+            replace(with: newBoard, rows: initial)
             started = true
             showConnection = !demo
         } catch { message = error.localizedDescription }
@@ -224,8 +225,9 @@ final class NestStore: CloudReplica {
     func leaveDemo() {
         guard demo, !syncing, let disk else { return }
         do {
-            try disk.commit([])
-            rows = []
+            let kept = rows.filter { !$0.isHousehold }
+            try disk.commit(kept)
+            rows = kept
             started = false
             demo = false
             path = []
@@ -395,12 +397,9 @@ final class NestStore: CloudReplica {
         }
     }
 
-    /// The calendar's own copy of an event a reply linked to has more, such as its notes and Edit.
-    func current(_ event: DayEvent) -> DayEvent {
-        CalendarFeed.shared.events(
-            from: event.start.addingTimeInterval(-1), to: event.end.addingTimeInterval(1), members: [me, partner],
-            sample: demo
-        ).first { $0.title == event.title && abs($0.start.timeIntervalSince(event.start)) < 60 } ?? event
+    /// A reply can describe an event even when it isn't on this phone's selected calendars.
+    func current(_ event: DayEvent) -> DayEvent? {
+        CalendarFeed.shared.occurrence(matching: event, members: [me, partner], sample: demo)
     }
 
     /// Close what's on top, then show the item.
@@ -410,7 +409,7 @@ final class NestStore: CloudReplica {
     }
 
     func open(_ event: DayEvent) {
-        show { self.path = [.event(self.current(event))] }
+        show { self.path = [.event(event)] }
     }
 
     /// Work out what's worth bringing up today. With a route, the AI fits it to the household once a day,
@@ -433,7 +432,7 @@ final class NestStore: CloudReplica {
         guard started, let inbox else { return }
         shared = inbox.items()
         // Saved as notes in the share sheet, so there's nothing to review.
-        let notes = shared.filter { $0.note == true }.map { saveNote($0, personal: $0.personal == true) }
+        let notes = shared.filter { $0.note == true }.compactMap { saveNote($0) }
         guard reviewing == nil, chat == nil,
             !showCapture, !showSettings, !showWeekly, !showConnection
         else { return }
@@ -441,8 +440,9 @@ final class NestStore: CloudReplica {
     }
 
     /// Keep something shared as a note. The note has the shared item's ID, so it can't be saved twice.
-    @discardableResult func saveNote(_ item: SharedItem, personal: Bool) -> AgentLog.Link {
-        if board.lists[id: item.id] == nil { board.lists.insert(ListPlanning.note(from: item, personal: personal), at: 0) }
+    @discardableResult func saveNote(_ item: SharedItem) -> AgentLog.Link? {
+        guard item.personal != true else { return nil }
+        if board.lists[id: item.id] == nil { board.lists.insert(ListPlanning.note(from: item), at: 0) }
         finishShared(item)
         return AgentLog.Link(kind: .list, id: item.id)
     }
@@ -524,13 +524,6 @@ final class NestStore: CloudReplica {
     func undoActions(of messageID: UUID) {
         guard let log = board.messages[id: messageID]?.actions, log.undone != true else { return }
         revert(log) { $0.messages[id: messageID]?.actions?.undone = true }
-    }
-
-    /// Undo a reply and take it and its question out of the chat, to ask again in another way.
-    func takeBack(_ messageID: UUID) {
-        undoActions(of: messageID)
-        let question = board.messages[id: messageID]?.replyTo
-        board.messages.removeAll { $0.id == messageID || $0.id == question }
     }
 
     /// Puts back what a reply or a suggestion changed. What someone changed since stays. False when nothing was put back.
@@ -622,8 +615,8 @@ final class NestStore: CloudReplica {
                 path = []
                 chat = nil
                 finished = nil
+                try cloud.finishJoining()
                 started = true
-                cloud.finishJoining()
             }
             return true
         } catch {
@@ -654,12 +647,12 @@ final class NestStore: CloudReplica {
         message = reason
     }
 
-    var cloudRows: [SyncRow] { rows }
+    var cloudRows: [SyncRow] { rows.filter(\.isHousehold) }
 
     func cloudChanged(_ changes: [String: SyncRow?], clashes: [BoardCodec.Clash]) {
         guard let disk else { return }
         var byID = Dictionary(rows.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
-        for (id, row) in changes { byID[id] = row }
+        for (id, row) in changes where id.hasPrefix("home-") && row?.isHousehold != false { byID[id] = row }
         let next = Array(byID.values)
         do {
             try disk.commit(next)
@@ -696,16 +689,16 @@ final class NestStore: CloudReplica {
     /// UI tests: the partner renames the first task while this device renames it too.
     /// An AI reply as if OpenAI had made changes, for UI tests without a network.
     private func simulateActions() {
-        let run = AgentRun(store: self, personal: false)
+        let run = AgentRun(store: self)
         _ = run.context(question: "", attachedList: nil, attachedTask: nil)
         _ = run.perform("create_task", arguments: #"{"title":"Book winter tyres"}"#)
         _ = run.perform("remember", arguments: #"{"text":"Tyres are stored at the shop","topic":"Car"}"#)
         _ = run.perform("create_routine", arguments: #"{"title":"Descale kettle","room":"Kitchen"}"#)
         board.messages.append(
-            ChatLine(author: me, text: "Sort out the tyres", personal: false))
+            ChatLine(author: me, text: "Sort out the tyres"))
         board.messages.append(
             ChatLine(
-                author: "Huushold", text: "Done.", personal: false, assistant: true, via: "Via your OpenAI key",
+                author: "Huushold", text: "Done.", assistant: true, via: "Via your OpenAI key",
                 actions: run.log()))
     }
 
@@ -713,7 +706,7 @@ final class NestStore: CloudReplica {
     private func simulateFinds() {
         let task = NestTask(title: "Buy winter shoes", owner: me, notes: "Size 27")
         board.tasks.insert(task, at: 0)
-        let question = ChatLine(author: me, text: "Find some, new or used", personal: false, taskID: task.id)
+        let question = ChatLine(author: me, text: "Find some, new or used", taskID: task.id)
         let pages = [
             WebLink("https://www.prisma.fi/tuotteet/110880322", title: "Kuoma Lumi winter boots", price: "64,95 €", detail: "size 27 · new · Prisma", note: "Warm lining from size 27 up."),
             WebLink("https://ninyes.fi/en/products/reima-vikkela", title: "Reima Vikkelä winter shoes, amber", price: "12,50 €", detail: "size 27 · used · price not checked"),
@@ -723,13 +716,13 @@ final class NestStore: CloudReplica {
         board.messages.append(
             ChatLine(
                 author: "Huushold", text: "I’d start with the used pair: it’s the cheapest.\n" + pages.joined(separator: "\n"),
-                personal: false, assistant: true, via: "Via your OpenAI key", created: question.created.addingTimeInterval(1),
+                assistant: true, via: "Via your OpenAI key", created: question.created.addingTimeInterval(1),
                 taskID: task.id, replyTo: question.id))
     }
 
     /// An AI's answer for the sample household, read like a real one.
     private func sampleIdeas(_ input: AheadInput) throws -> AheadAnswer {
-        let run = AgentRun(store: self, personal: false)
+        let run = AgentRun(store: self)
         let known = AheadWriter.known(input)
         _ = AheadWriter.prompt(input, store: self, known: known, run: run)
         func ref(_ kind: AgentLog.Change.Kind, _ id: UUID?) -> String { id.flatMap { run.ref(for: AgentLog.Link(kind: kind, id: $0)) } ?? "" }
@@ -786,7 +779,7 @@ final class NestStore: CloudReplica {
     /// stop taking space and downloading.
     private func removeExpiredMarkers() {
         guard let disk else { return }
-        let (delete, drop) = RowSync.expired(rows)
+        let (delete, drop) = RowSync.expired(cloudRows)
         guard !drop.isEmpty else { return }
         let gone = Set(drop)
         let kept = rows.filter { !gone.contains($0.id) }
@@ -798,7 +791,7 @@ final class NestStore: CloudReplica {
     }
 
     /// Leave the household someone else shares, for example after they stopped
-    /// sharing it. Private items always stay. With `keepCopy`, the household as it
+    /// sharing it. Legacy records stay isolated. With `keepCopy`, the household as it
     /// is on this iPhone becomes this person's own and syncs to their own iCloud;
     /// without it, it's removed from this iPhone.
     func leaveHousehold(keepCopy: Bool) async {
@@ -810,11 +803,12 @@ final class NestStore: CloudReplica {
         do {
             try await cloud.leave()
             if keepCopy {
+                chatDrafts = ChatDrafts()
                 let (household, copy) = try BoardCodec.ownCopy(of: rows, me: me, partner: partner)
                 try disk.commit(copy)
                 replace(with: household, rows: copy)
             } else {
-                let personal = rows.filter(\.personal)
+                let personal = rows.filter { !$0.isHousehold }
                 try disk.commit(personal)
                 rows = personal
                 started = false
@@ -827,6 +821,22 @@ final class NestStore: CloudReplica {
         } catch {
             message = String(localized: "Couldn’t leave the household. \(error.localizedDescription)")
         }
+    }
+
+    /// Restart an incomplete import from the beginning. No household rows from
+    /// before the switch can be offered to the new household's sync engine.
+    private func beginImport() {
+        cloud.stop(forget: true)
+        started = false
+        replace(with: Board(), rows: rows.filter { !$0.isHousehold })
+        path = []
+        chat = nil
+        finished = nil
+        removedTask = nil
+        removedNote = nil
+        newNote = nil
+        demo = false
+        UserDefaults.standard.set(false, forKey: "exampleBoard")
     }
 
     func join(_ metadata: CKShare.Metadata) async {
@@ -845,24 +855,9 @@ final class NestStore: CloudReplica {
                 try url.setResourceValues(values)
             }
             try await cloud.accept(metadata)
-            // The previous household stays in the recovery copy, never in the new one.
-            // Only personal rows are kept; the new household downloads in full.
-            let personal = rows.filter(\.personal)
-            try disk.commit(demo ? [] : personal)
-            rows = demo ? [] : personal
-            started = false
-            cloud.stop(forget: true)
-            if demo {
-                // Clear the sample from the screen too. Otherwise an edit before the
-                // first sync saves the sample board, and its private "Gift ideas"
-                // list would be uploaded to the real Personal zone.
-                try disk.commit([])
-                replace(with: Board(), rows: [])
-                started = false
-                demo = false
-                path = []
-                chat = nil
-                UserDefaults.standard.set(false, forKey: "exampleBoard")
+            if cloud.isJoining {
+                beginImport()
+                try disk.commit(rows)
             }
             showSettings = false
             incoming = nil

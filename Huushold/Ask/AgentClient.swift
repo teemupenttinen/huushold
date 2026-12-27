@@ -101,6 +101,10 @@ extension ChatGPTClient {
         @MainActor var tools: [[String: Any]] {
             self == .capture ? AgentRun.tools.filter { $0["name"] as? String != "search_web" } : AgentRun.tools
         }
+
+        @MainActor func tools(for run: AgentRun) -> [[String: Any]] {
+            self == .chat && run.canProposeTaskChange ? tools + [AgentRun.proposalTool] : tools
+        }
     }
     static let maxRounds = 10
 
@@ -109,9 +113,11 @@ extension ChatGPTClient {
         route: OpenAIRoute, progress: @escaping (String) -> Void
     ) async throws -> Reply {
         do {
-            return try await perform(
+            var reply = try await perform(
                 question, images: images, intake: intake, run: run, context: context, route: route,
                 progress: progress)
+            reply.suggestion = run.proposal
+            return reply
         } catch {
             throw route.explain(error)
         }
@@ -135,7 +141,12 @@ extension ChatGPTClient {
         progress: (String) -> Void
     ) async throws -> Reply {
         var input = [firstMessage(question, context: context, images: images)]
-        let instructions = [agentInstructions, intake.instructions, AppLanguage.reply].filter { !$0.isEmpty }.joined(separator: "\n\n")
+        let proposals = intake == .chat && run.canProposeTaskChange ? """
+            When asked to suggest a due date or break the attached task into steps, use propose_task_change once. \
+            The app shows the proposal for review. Do not apply it or claim it was applied. \
+            For explicit instructions to add specific steps or set a given date, keep using edit_steps or update_task directly.
+            """ : ""
+        let instructions = [agentInstructions, intake.instructions, proposals, AppLanguage.reply].filter { !$0.isEmpty }.joined(separator: "\n\n")
         // Reasoning models need their encrypted reasoning back between rounds.
         // Models without reasoning refuse the option, so drop it once if refused.
         var withReasoning = true
@@ -144,7 +155,7 @@ extension ChatGPTClient {
             try Task.checkCancellation()
             var body: [String: Any] = [
                 "store": false, "instructions": instructions, "input": input,
-                "tools": intake.tools,
+                "tools": intake.tools(for: run),
                 "parallel_tool_calls": true,
             ]
             if withReasoning { body["include"] = ["reasoning.encrypted_content"] }
@@ -194,6 +205,7 @@ extension ChatGPTClient {
             if calls == 0 {
                 let answer = text.trimmed
                 if answer.isEmpty {
+                    if run.proposal != nil { return Reply(text: String(localized: "Review this draft."), via: route.via) }
                     if run.lines.isEmpty { throw ChatFailure.incomplete }
                     return Reply(text: String(localized: "Done."), via: route.via)
                 }

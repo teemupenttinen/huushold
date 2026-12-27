@@ -62,28 +62,28 @@ final class ShareTests: XCTestCase {
 
     func testASharedListBecomesANoteWithEveryLine() {
         let things = (1...200).map { "Thing \($0)" }
-        let long = ListPlanning.note(from: SharedItem(text: things.joined(separator: "\n")), personal: false)
+        let long = ListPlanning.note(from: SharedItem(text: things.joined(separator: "\n")))
         XCTAssertEqual(long.items.map(\.title), things, "the first line may be an entry, so it stays")
         XCTAssertEqual(long.title, "Thing 1")
 
-        let ticked = ListPlanning.note(from: SharedItem(text: "Trip\n- [x] Passport\n- [ ] Socks\nAnna:\nMikko:\n- [ ] Skis"), personal: true)
+        let ticked = ListPlanning.note(from: SharedItem(text: "Trip\n- [x] Passport\n- [ ] Socks\nAnna:\nMikko:\n- [ ] Skis"))
         XCTAssertEqual(ticked.title, "Trip")
         XCTAssertEqual(ticked.items.map(\.title), ["Passport", "Socks", "Skis"])
         XCTAssertEqual(ticked.items.map(\.checked), [true, false, false])
         XCTAssertEqual(ticked.items.last?.section, "Mikko")
         XCTAssertEqual(ticked.sections, ["Anna", "Mikko"], "a heading with nothing under it stays")
-        XCTAssertTrue(ticked.personal)
+        XCTAssertFalse(ticked.personal)
 
         // A title set apart by an empty line isn't repeated, but a list with a gap after every line loses nothing.
-        XCTAssertEqual(ListPlanning.note(from: SharedItem(text: "Shop\n\nMilk\nEggs\nBread"), personal: false).items.map(\.title), ["Milk", "Eggs", "Bread"])
-        XCTAssertEqual(ListPlanning.note(from: SharedItem(text: "Milk\n\nEggs\n\nBread"), personal: false).items.map(\.title), ["Milk", "Eggs", "Bread"])
-        XCTAssertEqual(ListPlanning.note(from: SharedItem(title: "Shop", text: "Shop\nMilk\nEggs\nBread"), personal: false).items.count, 3)
-        XCTAssertEqual(ListPlanning.note(from: SharedItem(text: "Anna:\nBook\nPuzzle\nMikko:\nSkis"), personal: false).items.map(\.section), ["Anna", "Anna", "Mikko"])
+        XCTAssertEqual(ListPlanning.note(from: SharedItem(text: "Shop\n\nMilk\nEggs\nBread")).items.map(\.title), ["Milk", "Eggs", "Bread"])
+        XCTAssertEqual(ListPlanning.note(from: SharedItem(text: "Milk\n\nEggs\n\nBread")).items.map(\.title), ["Milk", "Eggs", "Bread"])
+        XCTAssertEqual(ListPlanning.note(from: SharedItem(title: "Shop", text: "Shop\nMilk\nEggs\nBread")).items.count, 3)
+        XCTAssertEqual(ListPlanning.note(from: SharedItem(text: "Anna:\nBook\nPuzzle\nMikko:\nSkis")).items.map(\.section), ["Anna", "Anna", "Mikko"])
     }
 
     func testOtherSharedTextStaysAsText() {
         let text = "Dear parents,\nThe concert is in the gym.\n\nPlease return the form."
-        let note = ListPlanning.note(from: SharedItem(title: "News", text: text, link: "https://school.example/news"), personal: false)
+        let note = ListPlanning.note(from: SharedItem(title: "News", text: text, link: "https://school.example/news"))
         XCTAssertEqual(note.items.count, 2)
         XCTAssertEqual(note.items[0].style, .text)
         XCTAssertEqual(note.items[0].title, text)
@@ -93,17 +93,47 @@ final class ShareTests: XCTestCase {
     func testANoteFromTheShareSheetIsSavedOnceWithoutReview() throws {
         let store = NestStore(ephemeral: true)
         let inbox = try XCTUnwrap(store.inbox)
-        let item = SharedItem(text: "Milk\nEggs\nBread", note: true, personal: true)
+        let item = SharedItem(text: "Milk\nEggs\nBread", note: true)
         try inbox.add(item)
         store.checkShared()
         XCTAssertNil(store.reviewing)
         XCTAssertTrue(inbox.items().isEmpty)
         XCTAssertTrue(store.shared.isEmpty)
         XCTAssertEqual(store.board.lists[id: item.id]?.items.count, 3)
-        XCTAssertEqual(store.board.lists[id: item.id]?.personal, true)
+        XCTAssertEqual(store.board.lists[id: item.id]?.personal, false)
         let count = store.board.lists.count
-        store.saveNote(item, personal: true)
+        store.saveNote(item)
         XCTAssertEqual(store.board.lists.count, count)
+    }
+
+    func testLegacyPrivateCapturesStayUntouchedOutsideTheHouseholdInbox() throws {
+        let store = NestStore(ephemeral: true)
+        let inbox = try XCTUnwrap(store.inbox)
+        defer { try? FileManager.default.removeItem(at: inbox.folder) }
+        let note = SharedItem(text: "Gift ideas", note: true, personal: true)
+        let pending = SharedItem(text: "Receipt", photos: 1, personal: true)
+        let household = SharedItem(text: "School trip", seen: true)
+        let photo = Data([1, 2, 3])
+        try inbox.add(note)
+        try inbox.add(pending, photos: [photo])
+        try inbox.add(household)
+        func contents(_ item: SharedItem) throws -> Data {
+            try Data(contentsOf: inbox.folder.appending(path: item.id.uuidString).appending(path: "item.json"))
+        }
+        let originals = try [note, pending].map(contents)
+        XCTAssertEqual(inbox.items().map(\.id), [household.id])
+        store.checkShared()
+        XCTAssertEqual(store.shared.map(\.id), [household.id])
+        XCTAssertNil(store.reviewing)
+        XCTAssertNil(store.board.lists[id: note.id])
+
+        // Even a stale notification or save request must leave earlier captures alone.
+        store.openShared(pending.id)
+        XCTAssertNil(store.saveNote(note))
+        XCTAssertNil(store.reviewing)
+        XCTAssertNil(store.board.lists[id: note.id])
+        XCTAssertEqual(try [note, pending].map(contents), originals)
+        XCTAssertEqual(inbox.photos(of: pending), [photo])
     }
 
     func testThingsSharedBeforeTheUpdateStillOpen() throws {
@@ -138,10 +168,11 @@ final class ShareTests: XCTestCase {
             SharedDraft(title: "Left out", owner: "Anna", chosen: false),
             SharedDraft(kind: .event, title: "Concert", date: at(2027, 1, 15, 17), timed: true, owner: "Anna"),
         ]
-        let result = store.approve(drafts, from: item, personal: false) { events.append($0) }
+        let result = store.approve(drafts, from: item) { events.append($0) }
         XCTAssertTrue(result.left.isEmpty)
         XCTAssertEqual(store.board.tasks.count, before + 1)
         let task = try XCTUnwrap(store.board.tasks.last)
+        XCTAssertFalse(task.personal)
         XCTAssertEqual(task.owner, "Mikko")
         XCTAssertEqual(task.due, at(2027, 1, 8, 9))
         XCTAssertEqual(task.links?.count, 1)
@@ -156,12 +187,12 @@ final class ShareTests: XCTestCase {
             SharedDraft(title: "Buy flowers", owner: "Mikko"),
             SharedDraft(kind: .event, title: "Concert", date: at(2027, 1, 15, 17), timed: true, owner: "Anna"),
         ]
-        let result = store.approve(drafts, from: SharedItem(text: "x"), personal: true) { _ in throw CocoaError(.fileNoSuchFile) }
+        let result = store.approve(drafts, from: SharedItem(text: "x")) { _ in throw CocoaError(.fileNoSuchFile) }
         XCTAssertEqual(result.left.map(\.title), ["Concert"])
         XCTAssertNotNil(result.problem)
         XCTAssertEqual(store.board.tasks.count, before + 1)
-        XCTAssertEqual(store.board.tasks.last?.personal, true)
-        XCTAssertEqual(store.board.tasks.last?.owner, store.me)
+        XCTAssertEqual(store.board.tasks.last?.personal, false)
+        XCTAssertEqual(store.board.tasks.last?.owner, "Mikko")
     }
 
     func testWhatWasSaidIsTakenApartOnTheIPhone() throws {
@@ -176,21 +207,38 @@ final class ShareTests: XCTestCase {
         XCTAssertEqual(found[3].date, at(2027, 1, 8))
 
         let count = store.board.tasks.count
-        XCTAssertNil(store.approve(found, from: SharedItem(text: "x", spoken: true), personal: false).problem)
+        XCTAssertNil(store.approve(found, from: SharedItem(text: "x", spoken: true)).problem)
         XCTAssertEqual(store.board.tasks.count, count + 2)
         XCTAssertTrue(store.board.memories.contains { $0.text == "The gate code is 4512" && !$0.personal })
         XCTAssertTrue(try XCTUnwrap(store.board.lists[id: groceries.id]).items.contains { $0.title == "Milk" && !$0.checked })
     }
 
-    func testAPrivateRecordingStaysOutOfSharedNotes() throws {
+    func testLegacyPrivateRecordingCannotBeApprovedForTheHousehold() throws {
         let store = NestStore(ephemeral: true)
-        let before = store.board.lists
-        let found = SharedFinder.spoken("Buy chocolate. Remember that Mikko wants skis", me: "Anna", lists: SpokenActions.lists(store), now: now)
-        _ = store.approve(found, from: SharedItem(text: "x", spoken: true), personal: true)
-        XCTAssertEqual(store.board.lists, before)
-        XCTAssertEqual(store.board.tasks.last?.title, "Chocolate")
-        XCTAssertEqual(store.board.tasks.last?.personal, true)
-        XCTAssertEqual(store.board.memories.last?.personal, true)
+        let before = store.board
+        let groceries = try XCTUnwrap(SpokenActions.lists(store).first)
+        let item = SharedItem(text: "Buy chocolate", spoken: true, personal: true)
+        let drafts = [
+            SharedDraft(kind: .item(groceries.id), title: "Chocolate", owner: store.me),
+            SharedDraft(kind: .memory, title: "Gift ideas", owner: store.me),
+            SharedDraft(title: "Buy skis", owner: store.me),
+            SharedDraft(kind: .event, title: "Surprise dinner", date: now, owner: store.me),
+        ]
+        let result = store.approve(drafts, from: item) { _ in XCTFail("No calendar write") }
+        XCTAssertTrue(result.left.isEmpty)
+        XCTAssertEqual(store.board, before)
+    }
+
+    func testStalePrivateListDestinationDoesNotBecomeAHouseholdTask() {
+        let store = NestStore(ephemeral: true)
+        let legacy = NestList(title: "Gift ideas", personal: true)
+        store.board.lists.append(legacy)
+        let before = store.board
+        let draft = SharedDraft(kind: .item(legacy.id), title: "Skis", owner: store.me)
+        let result = store.approve([draft], from: SharedItem(text: "Skis"))
+        XCTAssertEqual(result.left, [draft])
+        XCTAssertNotNil(result.problem)
+        XCTAssertEqual(store.board, before)
     }
 
     func testARecordingCanAskForAnything() {
@@ -201,19 +249,22 @@ final class ShareTests: XCTestCase {
         XCTAssertTrue(ChatGPTClient.Intake.spoken.instructions.contains("said this out loud"))
     }
 
-    func testTakingBackAReplyLeavesNothingInTheHousehold() throws {
+    func testUndoingAReplyRevertsItsChangesAndKeepsBothMessages() throws {
         let store = NestStore(ephemeral: true)
         let original = store.board
-        let run = AgentRun(store: store, personal: false)
+        let run = AgentRun(store: store)
         _ = run.context(question: "", attachedList: nil, attachedTask: nil)
         _ = run.perform("create_task", arguments: #"{"title":"Buy skis for Mikko"}"#)
-        let question = ChatLine(author: store.me, text: "Buy skis for Mikko", personal: false)
-        var answer = ChatLine(author: "Huushold", text: "Done.", personal: false, assistant: true, replyTo: question.id)
+        XCTAssertEqual(store.board.tasks.count, original.tasks.count + 1)
+        let question = ChatLine(author: store.me, text: "Buy skis for Mikko")
+        var answer = ChatLine(author: "Huushold", text: "Done.", assistant: true, replyTo: question.id)
         answer.actions = try XCTUnwrap(run.log())
         store.board.messages += [question, answer]
-        store.takeBack(answer.id)
+        store.undoActions(of: answer.id)
         XCTAssertEqual(store.board.tasks, original.tasks)
-        XCTAssertEqual(store.board.messages, original.messages)
+        answer.actions?.undone = true
+        XCTAssertEqual(store.board.messages, original.messages + [question, answer])
+        XCTAssertEqual(store.board.exchange(of: answer), [question, answer])
     }
 
     func testAIAnswersAreCheckedAgainstTheHousehold() throws {

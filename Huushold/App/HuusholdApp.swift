@@ -216,7 +216,7 @@ struct AppRoot: View {
             Button("Cancel", role: .cancel) {}
         } message: { _ in
             Text(
-                "This replaces the current household on this iPhone. A local recovery copy of your own board is kept. Personal entries stay private. Sample data is discarded."
+                "This replaces the current household on this iPhone. A local recovery copy of your own board is kept. Sample data is discarded."
             )
         }
         .alert("Huushold", isPresented: Binding(get: { store.message != nil }, set: { if !$0 { store.message = nil } })) {

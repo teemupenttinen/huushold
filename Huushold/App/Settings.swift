@@ -110,7 +110,7 @@ struct SettingsView: View {
                         Text(
                             store.cloud.householdGone
                                 ? "\(store.partner) no longer shares this household with you. Keep a copy as your own, or remove it from this iPhone."
-                                : "You stop seeing \(store.partner)’s changes and they stop seeing yours. Your private items stay."
+                                : "You stop seeing \(store.partner)’s changes and they stop seeing yours."
                         )
                     }
                 }
@@ -153,10 +153,18 @@ struct SettingsView: View {
                         Label("Dust on the screen", systemImage: "wind")
                     }
                     .accessibilityIdentifier("settings.dust")
+                    if dust, let freshness = store.board.routines.freshness {
+                        LabeledContent {
+                            Text("\(Int((freshness * 100).rounded()))% fresh")
+                        } label: {
+                            Label("Whole home", systemImage: "house")
+                        }
+                        .accessibilityIdentifier("settings.freshness")
+                    }
                 } header: {
                     Text("Appearance")
                 } footer: {
-                    Text("Dust gathers when routines wait, and goes as they get done. This choice stays on this iPhone.")
+                    Text("As routines come due, freshness drops and dust gathers. This setting only affects this iPhone.")
                 }
                 Section("Activity") {
                     NavigationLink {
@@ -227,7 +235,7 @@ struct SettingsView: View {
                 }
             } message: {
                 Text(
-                    "A copy becomes your own household in your iCloud, and you can invite someone to it. Your private items stay either way."
+                    "A copy becomes your own household in your iCloud, and you can invite someone to it."
                 )
             }
             .sheet(isPresented: $sharing) {

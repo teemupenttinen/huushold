@@ -355,11 +355,12 @@ enum SharedReader {
 }
 
 extension NestStore {
-    /// Add the approved suggestions. Returns the events the calendar refused, with why.
+    /// Keep a suggestion in review if its calendar or note is unavailable.
     func approve(
-        _ drafts: [SharedDraft], from item: SharedItem, personal: Bool,
+        _ drafts: [SharedDraft], from item: SharedItem,
         addEvent: (EventDraft) throws -> Void = { _ = try CalendarFeed.shared.add($0) }
     ) -> (left: [SharedDraft], problem: String?) {
+        guard item.personal != true else { return ([], nil) }
         var left: [SharedDraft] = []
         var problem: String?
         let link = item.link.flatMap { WebLink($0, title: item.title) }
@@ -375,11 +376,15 @@ extension NestStore {
             }
             if draft.kind == .memory {
                 let text = [draft.title.trimmed, draft.notes].filter { !$0.isEmpty }.joined(separator: ". ")
-                board.memories.append(Memory(text: text, source: me, personal: personal, added: .now))
+                board.memories.append(Memory(text: text, source: me, added: .now))
                 continue
             }
-            // These notes are shared, so for "Only me" an item becomes a private task instead.
-            if case .item(let id) = draft.kind, !personal, var list = board.lists[id: id] {
+            if case .item(let id) = draft.kind {
+                guard var list = board.lists[id: id], !list.personal, list.archived == nil else {
+                    left.append(draft)
+                    problem = String(localized: "Note unavailable")
+                    continue
+                }
                 ListPlanning.append(ListItem(title: draft.title.trimmed, detail: draft.notes), to: &list.items, kind: list.kind)
                 board.lists[id: id] = list
                 continue
@@ -388,7 +393,7 @@ extension NestStore {
             if !draft.location.isEmpty { notes = [draft.location, notes].filter { !$0.isEmpty }.joined(separator: "\n") }
             tasks.append(
                 NestTask(
-                    title: draft.title.trimmed, owner: personal ? me : draft.owner, personal: personal, notes: notes,
+                    title: draft.title.trimmed, owner: draft.owner, notes: notes,
                     due: draft.due, links: link.map { [$0] }))
         }
         if !tasks.isEmpty { board.tasks.append(contentsOf: tasks) }

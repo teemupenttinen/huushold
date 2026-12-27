@@ -25,8 +25,13 @@ struct CalendarMonthView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     header
-                    Segments(options: [(.month, "Month"), (.week, "Week")], selected: mode) { mode = $0 }
-                    weekdays.padding(.top, 10).padding(.bottom, 6)
+                    HStack(spacing: 4) {
+                        ChoiceButton(title: String(localized: "Month"), selected: mode == .month) { mode = .month }
+                        ChoiceButton(title: String(localized: "Week"), selected: mode == .week) { mode = .week }
+                    }
+                    .padding(4).background(Color.field, in: RoundedRectangle(cornerRadius: 14))
+                    .frame(maxWidth: 236).padding(.top, 10)
+                    weekdays.padding(.top, 16).padding(.bottom, 6)
                     grid(days, events: events, reader: reader)
                         .contentShape(Rectangle())
                         .gesture(
@@ -117,16 +122,20 @@ struct CalendarMonthView: View {
         }.buttonStyle(.plain)
     }
 
-    /// A day's heading with its events. In the week, a day without events is one quiet line.
+    /// Keep the full count visible even on narrow screens and with long date names.
     private func agenda(for date: Date, _ events: [DayEvent]) -> some View {
         let name = date.formatted(.dateTime.weekday(.wide).day().month(.wide)).sentenceCased
-        let quiet = mode == .week && events.isEmpty
+        let selected = cal.isDate(date, inSameDayAs: day)
+        let heading = Text(name).font(.nest(15, .medium))
+            .foregroundStyle(cal.isDateInToday(date) ? Color.violet : (selected || !events.isEmpty ? .ink : .muted))
+            .accessibilityAddTraits(.isHeader)
+        let count = Text(eventCount(events.count)).font(.nest(14, .regular)).foregroundStyle(Color.muted)
         return VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 10) {
-                Text(name).font(.nest(15, .medium))
-                    .foregroundStyle(cal.isDateInToday(date) ? Color.violet : quiet ? .muted : .ink)
-                if quiet { Text("No events").font(.nest(15, .regular)).foregroundStyle(Color.faint) }
-                Spacer()
+            HStack(spacing: 0) {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 0) { heading; Spacer(minLength: 10); count }
+                    VStack(alignment: .leading, spacing: 3) { heading; count }
+                }.frame(maxWidth: .infinity, alignment: .leading)
                 Button {
                     day = date
                     adding = true
@@ -137,10 +146,9 @@ struct CalendarMonthView: View {
                 .buttonStyle(.plain).accessibilityLabel("Add event on \(name)")
             }
             ForEach(events) { event in
-                NavigationLink(value: Route.event(event)) { EventRow(event: event) }.buttonStyle(.plain)
-            }
-            if events.isEmpty && !quiet {
-                Text("No events").font(.nest(15, .regular)).foregroundStyle(Color.muted).frame(minHeight: 36)
+                NavigationLink(value: Route.event(event)) {
+                    EventRow(event: event, comments: store.board.comments(on: event).count)
+                }.buttonStyle(.plain)
             }
         }
     }
@@ -187,6 +195,12 @@ struct CalendarMonthView: View {
     }
 }
 
+/// The three dots are a preview. Both the agenda and VoiceOver include every event on the day.
+private func eventCount(_ count: Int) -> String {
+    if count == 0 { return String(localized: "No events") }
+    return count == 1 ? String(localized: "1 event") : String(localized: "\(count) events")
+}
+
 /// One day in the grid: its number, ringed for today and filled when picked,
 /// with a dot per event in the calendar's colour (up to three).
 private struct DayCell: View {
@@ -205,6 +219,7 @@ private struct DayCell: View {
                     .foregroundStyle(selected ? Color.snow : today ? Color.violet : inMonth ? Color.ink : Color.ring)
                     .frame(width: 36, height: 36)
                     .background(Circle().fill(selected ? (today ? Color.violet : Color.ink) : .clear))
+                    .overlay { if today && !selected { Circle().strokeBorder(Color.violet, lineWidth: 1.5) } }
                 HStack(spacing: 3) {
                     ForEach(events.prefix(3)) { event in
                         Circle().fill(event.color).frame(width: 5, height: 5)
@@ -223,7 +238,7 @@ private struct DayCell: View {
 
     private var label: String {
         let name = date.formatted(.dateTime.weekday(.wide).day().month(.wide)).sentenceCased
-        let count = events.isEmpty ? String(localized: "no events") : events.count == 1 ? String(localized: "1 event") : String(localized: "\(events.count) events")
+        let count = events.isEmpty ? String(localized: "no events") : eventCount(events.count)
         return "\(name), \(count)"
     }
 }

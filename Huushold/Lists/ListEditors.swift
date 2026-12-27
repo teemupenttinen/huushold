@@ -85,7 +85,7 @@ struct ListLinkSheet: View {
     @State private var title = ""
 
     private var choices: [NestList] {
-        store.board.openLists.filter { $0.kind == .schedule && $0.linkedID == nil && $0.personal == source.personal }
+        store.board.openLists.filter { $0.kind == .schedule && $0.linkedID == nil }
     }
 
     var body: some View {
@@ -96,18 +96,14 @@ struct ListLinkSheet: View {
             var lists = store.board.lists
             guard let index = lists.firstIndex(where: { $0.id == source.id && $0.linkedID == nil }) else { return }
             if let selection {
-                guard
-                    let target = lists.firstIndex(where: {
-                        $0.id == selection && $0.linkedID == nil && $0.personal == source.personal
-                    })
-                else { return }
+                guard let target = lists.firstIndex(where: { $0.id == selection && $0.linkedID == nil }) else { return }
                 lists[target].linkedID = source.id
                 lists[index].linkedID = selection
                 store.board.lists = lists
                 open(selection)
             } else {
                 let schedule = NestList(
-                    title: title.listTrimmed, kind: .schedule, personal: source.personal,
+                    title: title.listTrimmed, kind: .schedule,
                     useForSuggestions: source.useForSuggestions, linkedID: source.id)
                 lists[index].linkedID = schedule.id
                 lists.insert(schedule, at: 0)

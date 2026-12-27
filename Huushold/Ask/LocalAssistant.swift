@@ -10,27 +10,39 @@ struct Reply {
     var via = String(localized: "On this iPhone")
 }
 
+/// Local replies and connected models offer the same cards. Applying one goes through Board.review.
+extension NestTask {
+    func stepSuggestion(_ candidates: [String]) -> Suggestion? {
+        var known = Set(steps.map { $0.title.listKey })
+        let fresh = candidates.map(\.trimmed).filter { !$0.isEmpty && known.insert($0.listKey).inserted }
+        guard !fresh.isEmpty else { return nil }
+        return Suggestion(kind: .steps, title: title, lines: fresh, target: id,
+            stepOwner: owner, stepIDs: fresh.map { _ in UUID() })
+    }
+
+    func dueSuggestion(_ date: Date) -> Suggestion {
+        let shown = date.formatted(.dateTime.day().month().year().hour().minute())
+        return Suggestion(kind: .due, title: title, lines: [shown], target: id, due: date, previousDue: due)
+    }
+}
+
 struct AskScope {
     let board: Board
     let list: NestList?
     let task: NestTask?
-    let personal: Bool
-    // A write destination only. Its contents can remain excluded from suggestions.
-    let giftDestination: UUID?
 
-    init(board: Board, personal: Bool, context: ChatContext) {
-        self.personal = personal
-        giftDestination = personal ? board.lists.first { $0.personal && ["gift ideas", "lahjaideat"].contains($0.title.listKey) }?.id : nil
+    init(board: Board, context: ChatContext) {
         // Explicit attachments are usable for this conversation. Other lists must be opted in.
         var filtered = board
         // Of the archived ones only packing lists: they're what a new one starts from.
         filtered.lists = board.lists.filter {
-            (!$0.personal || personal) && ($0.archived == nil || $0.kind == .packing || $0.id == context.list) && ($0.id == context.list || (board.useSuggestions && $0.useForSuggestions))
+            !$0.personal && ($0.archived == nil || $0.kind == .packing || $0.id == context.list) && ($0.id == context.list || (board.useSuggestions && $0.useForSuggestions))
         }
-        filtered.memories = board.useSuggestions ? board.memories.filter { !$0.personal || personal } : []
+        filtered.memories = board.useSuggestions ? board.memories.filter { !$0.personal } : []
         filtered.messages = board.messages(
-            in: ChatThread(personal: personal, list: context.list, task: context.task, topic: context.topic))
-        filtered.tasks = board.tasks.filter { !$0.personal || personal }
+            in: ChatThread(list: context.list, task: context.task, topic: context.topic))
+        filtered.tasks = board.tasks.filter { !$0.personal }
+        filtered.dates = board.dates.filter { !$0.personal }
         self.board = filtered
         list = filtered.lists.first { $0.id == context.list }
         task = filtered.tasks.first { $0.id == context.task }
@@ -78,7 +90,18 @@ struct AskScope {
         for item in board.memories where words.contains(where: { item.text.lowercased().contains($0) }) {
             lines.append("Remembered: \(item.text)")
         }
-        let recent = board.messages.suffix(6).map { "\($0.author): \($0.text.withoutReplyLinks.prefix(350))" }
+        func chat(_ line: ChatLine) -> String { "\(line.author): \(line.text.withoutReplyLinks.prefix(350))" }
+        let recent: [String]
+        if let task {
+            recent = board.discussion(for: task).suffix(6).map { item in
+                switch item {
+                case .comment(let comment): "\(comment.author): \(comment.text.prefix(350))"
+                case .chat(let line): chat(line)
+                }
+            }
+        } else {
+            recent = board.messages.suffix(6).map(chat)
+        }
         if !recent.isEmpty {
             lines.append("Earlier messages in this chat")
             lines.append(contentsOf: recent)
@@ -133,31 +156,24 @@ enum LocalAssistant {
             return Reply(
                 text: String(localized: "Save this for future suggestions?"),
                 suggestion: Suggestion(
-                    kind: .memory, title: scope.personal ? String(localized: "Private memory") : String(localized: "Household memory"), lines: [text]))
+                    kind: .memory, title: String(localized: "Household memory"), lines: [text]))
         }
         if let task = scope.task {
+            if q.range(of: #"\bsteps?\b|\bbreak\s+.+\s+down\b"#, options: .regularExpression) != nil {
+                return stepProposal(question, task: task)
+            }
+            if let date = question.range(
+                of: #"^(?:please\s+)?(?:(?:set|move|change|make|add|aseta|siirrä|muuta|lisää)\s+.*?)?\b(?:due(?: date)?|deadline|määräpäiv\w*|määräa[ij]\w*|eräpäiv\w*)\b"#,
+                options: [.regularExpression, .caseInsensitive])
+            {
+                return dueProposal(String(question[date.upperBound...]), task: task)
+            }
             if q.contains("email") || q.contains("draft") {
                 return Reply(
                     text:
                         String(localized: "Hi,\n\nI’m getting in touch about \(task.title.lowercased()). \(task.notes)\n\nCould you let me know what works best?\n\nThanks,\n\(task.owner)")
                 )
             }
-            if q.contains("step") || q.contains("break") {
-                let steps = task.steps.filter { !$0.done }.map(\.title)
-                return Reply(
-                    text: String(localized: "Here’s a checklist you can adjust."),
-                    suggestion: Suggestion(
-                        kind: .list, title: task.title,
-                        lines: steps.isEmpty ? [String(localized: "Gather what you need"), task.title, String(localized: "Confirm the details")] : steps))
-            }
-        }
-        if scope.personal && (q.contains("surprise") || q.contains("gift")) {
-            let gift = scope.giftDestination
-            let idea = String(localized: "Sunrise picnic for two")
-            return Reply(
-                text: String(localized: "Pack hot chocolate and cinnamon buns. Leave a handwritten invitation in their coat pocket."),
-                suggestion: Suggestion(
-                    kind: gift == nil ? .list : .add, title: String(localized: "Gift ideas"), lines: [idea], target: gift))
         }
         if q.contains("schedule") || q.contains("pickup") || q.contains("cake") {
             let source = current?.kind == .schedule ? board.lists.first { $0.id == current?.linkedID } : current
@@ -169,7 +185,6 @@ enum LocalAssistant {
                         let day = schedule.items.first(where: { ListPlanning.matches(day: $0.section, item: item) })?
                             .section
                     else { continue }
-                    guard schedule.personal == scope.personal else { break }
                     return Reply(
                         text:
                             String(localized: "“\(item.title)” is on your checklist. Link it to \(day) at \(ListPlanning.time(in: item.detail))?"),
@@ -185,7 +200,7 @@ enum LocalAssistant {
         if q.hasPrefix("add ") || q.hasPrefix("create task ") {
             let raw = rest(after: q.hasPrefix("add ") ? 1 : 2)
             let title = raw.components(separatedBy: " to ").first ?? raw
-            if let current, current.personal == scope.personal, !q.hasPrefix("create task ") {
+            if let current, !q.hasPrefix("create task ") {
                 let lines = title.components(separatedBy: ",").map(\.trimmed).filter { !$0.isEmpty }
                 return Reply(
                     text: String(localized: "Add these to \(current.title)?"),
@@ -233,6 +248,49 @@ enum LocalAssistant {
             text: abilities)
     }
 
+    private static func stepProposal(_ question: String, task: NestTask) -> Reply {
+        let candidates: [String]
+        if let prefix = question.range(
+            of: #"^(?:please\s+)?(?:add(?: a)? steps?|lisää vaihe(?:et|ita)?)\s*[:\-]?\s*"#,
+            options: [.regularExpression, .caseInsensitive]), prefix.upperBound < question.endIndex
+        {
+            candidates = splitTasks(String(question[prefix.upperBound...]).replacingOccurrences(of: ",", with: "\n"))
+        } else {
+            let parts = splitTasks(task.title)
+            candidates = parts.count > 1 ? parts : [String(localized: "Gather what you need"), task.title, String(localized: "Confirm the details")]
+        }
+        guard let proposal = task.stepSuggestion(candidates) else { return Reply(text: String(localized: "There are no new steps to add.")) }
+        guard task.completed == nil else {
+            return Reply(text: proposal.lines.map { "• " + $0 }.joined(separator: "\n"))
+        }
+        let prompt = proposal.lines.count == 1
+            ? String(localized: "Add this step to the task?")
+            : String(localized: "Add these steps to this task?")
+        return Reply(text: prompt, suggestion: proposal)
+    }
+
+    private static func dueProposal(_ phrase: String, task: NestTask) -> Reply {
+        let now = Date()
+        // The shared date reader knows “perjantaina”. A request often says “perjantaiksi”.
+        let text = phrase.lowercased().trimmed
+            .replacingOccurrences(of: #"huomis(?:eksi|elle)\b"#, with: "huomenna", options: .regularExpression)
+            .replacingOccurrences(of: #"tai(?:ksi|lle)\b"#, with: "taina", options: .regularExpression)
+            .replacingOccurrences(of: #"keskiviiko(?:ksi|lle)\b"#, with: "keskiviikkona", options: .regularExpression)
+        let date: Date?
+        if let when = SharedFinder.date(in: text, now: now) {
+            date = SharedDraft(title: task.title, date: when.start, timed: when.timed, owner: task.owner).due
+        } else if text.range(of: #"^(?:in|at|klo|kello)\s|\b(?:päästä|kuluttua)\b"#, options: .regularExpression) != nil {
+            // A past or unrecognised day with a clock must not silently become today.
+            date = SpokenReminder.parse(text, now: now).due
+        } else {
+            date = nil
+        }
+        guard let due = date, due > now else { return Reply(text: String(localized: "Choose a future date and time.")) }
+        let proposal = task.dueSuggestion(due)
+        guard task.completed == nil, due != task.due else { return Reply(text: proposal.lines[0]) }
+        return Reply(text: String(localized: "Set this due date?"), suggestion: proposal)
+    }
+
     /// The answer when nothing else fits.
     private static var abilities: String {
         String(localized: "On this iPhone I can check what’s left, compare a linked schedule, draft a packing list or add tasks. Try “Add book the dentist” or ask about a note by name.")
@@ -242,7 +300,7 @@ enum LocalAssistant {
         ("siivo", "clean"), ("tänään", "today"), ("jäljellä", "left"), ("tekemättä", "left"), ("pakkaamatta", "left"), ("tehtäv", "task"),
         ("viikko", "week"), ("viikon", "week"), ("viikolla", "week"), ("aikataulu", "schedule"), ("kakku", "cake"),
         ("pakkauslista", "packing list"), ("tee ", "make"), ("luo ", "make"), ("uusi", "new"), ("vaihe", "step"),
-        ("sähköposti", "email"), ("luonnos", "draft"), ("yllätys", "surprise"), ("lahja", "gift"),
+        ("sähköposti", "email"), ("luonnos", "draft"),
     ]
 
     /// The question in lowercase, with the English words `answer` looks for added to a Finnish one.

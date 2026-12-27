@@ -94,7 +94,7 @@ struct ListsView: View {
         HStack(spacing: 0) {
             // Not a navigation link: in a list that adds an arrow, and the pin has the right edge.
             Button { store.path.append(.list(list.id)) } label: {
-                LibraryRow(title: list.title, subtitle: list.listSubtitle, icon: list.personal ? "lock" : list.kindIcon)
+                LibraryRow(title: list.title, subtitle: list.listSubtitle, icon: list.kindIcon)
             }
             .buttonStyle(.plain)
             Button {
@@ -151,7 +151,7 @@ private struct ArchivedRow: View {
         let thisYear = Calendar.current.isDate(day, equalTo: .now, toGranularity: .year)
         Button { store.path.append(.list(list.id)) } label: {
             LibraryRow(
-                title: list.title, subtitle: day.formatted(thisYear ? style : style.year()), icon: list.personal ? "lock" : list.kindIcon)
+                title: list.title, subtitle: day.formatted(thisYear ? style : style.year()), icon: list.kindIcon)
         }
         .buttonStyle(.plain)
         .swipeActions(edge: .trailing) {
@@ -261,7 +261,7 @@ struct LibrarySheetFrame<Content: View>: View {
                 onCommit()
                 dismiss()
             }
-            .disabled(disabled).opacity(disabled ? 0.45 : 1)
+            .disabled(disabled)
             .padding(.horizontal, 20).padding(.bottom, 14)
         }
         .font(.nest(16)).foregroundStyle(Color.ink).tint(.violet).background(Color.snow)

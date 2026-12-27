@@ -33,6 +33,20 @@ final class HuusholdUITests: XCTestCase {
         return app
     }
 
+    /// Check both custom pickers and the older switches, in either app language.
+    private func assertNoAudienceControls(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        let identifiers = ["note.audience", "note.visibility", "chat.audience", "ask.visibility"]
+        let labels = [
+            "Visibility", "Only me", "Only you", "You and Mikko", "New private chat", "New shared chat",
+            "Visible to you and Mikko", "Only you can see this chat",
+            "Näkyvyys", "Vain minä", "Vain sinä", "Sinä ja Mikko", "Uusi yksityinen keskustelu", "Uusi yhteinen keskustelu",
+            "Sinä ja Mikko näette tämän keskustelun", "Vain sinä näet tämän keskustelun",
+        ]
+        let removed = NSPredicate(format: "identifier IN %@ OR label IN %@", identifiers as NSArray, labels as NSArray)
+        let control = app.descendants(matching: .any).matching(removed).firstMatch
+        XCTAssertFalse(control.exists, "Unexpected audience control: \(control)", file: file, line: line)
+    }
+
     /// Finds a button by its Finnish text, opens it, and leaves a picture to check for cut-off words.
     private func open(_ button: String, in app: XCUIApplication, _ picture: String) {
         let named = NSPredicate(format: "identifier == %@ OR label BEGINSWITH %@", button, button)
@@ -47,12 +61,16 @@ final class HuusholdUITests: XCTestCase {
     func testFinnishHomeAndTasks() {
         let app = launchInFinnish()
         XCTAssertEqual(app.buttons["tab.Household"].label, "Kotitalous")
+        XCTAssertTrue(app.buttons["routines.open"].waitForExistence(timeout: 4))
+        XCTAssertEqual(app.buttons["capture"].label, "Lisää tehtävä")
+        XCTAssertTrue(app.staticTexts["25 min yhteensä"].exists)
         snapshot("fi-home")
         open("calendar.open", in: app, "calendar")
         app.buttons["tab.Home"].tap()
         open("tasks.open", in: app, "tasks")
         app.staticTexts["Varaa vasukeskustelu"].firstMatch.tap()
-        sleep(1)
+        XCTAssertTrue(app.staticTexts["Keskustelu"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.navigationBars.buttons["Merkitse tehdyksi"].exists)
         snapshot("fi-task")
         app.swipeUp()
         snapshot("fi-task-end")
@@ -61,6 +79,194 @@ final class HuusholdUITests: XCTestCase {
         open("Peru", in: app, "task-back")
         app.buttons["tab.Home"].tap()
         open("capture.open", in: app, "capture")
+    }
+
+    func testCaptureSavesToTheHousehold() {
+        let app = launchInFinnish()
+        app.buttons["capture.open"].tap()
+        let review = app.buttons["capture.review"]
+        let memory = app.buttons["capture.memory"]
+        XCTAssertTrue(review.waitForExistence(timeout: 5))
+        XCTAssertFalse(review.isEnabled)
+        XCTAssertFalse(memory.isEnabled)
+        assertNoAudienceControls(app)
+        XCTAssertEqual(memory.label, "Tallenna kodin muistiin")
+        let note = app.descendants(matching: .any)["capture.note"].firstMatch
+        note.tap()
+        note.typeText("Osta maitoa\nVaraa aika")
+        XCTAssertEqual(review.label, "Tarkista 2 tehtävää")
+        XCTAssertTrue(memory.isEnabled)
+        snapshot("fi-capture-review")
+        review.tap()
+        XCTAssertTrue(app.buttons["Lisää tehtäviin"].waitForExistence(timeout: 4))
+        assertNoAudienceControls(app)
+    }
+
+    func testTaskFilterShowsNewOwnerAndProgress() {
+        let app = launch()
+        openTasks(app)
+        let owner = app.buttons["tasks.newOwner"]
+        XCTAssertTrue(app.buttons["Everyone"].isSelected)
+        XCTAssertTrue(owner.label.contains("Anna"))
+        let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Book the daycare meeting'")).firstMatch
+        XCTAssertTrue(row.label.contains("2 of 3 done"))
+        XCTAssertFalse(row.label.contains("Today"))
+        app.buttons["Mikko"].tap()
+        XCTAssertTrue(app.buttons["Mikko"].isSelected)
+        XCTAssertTrue(owner.label.contains("Mikko"))
+        app.buttons["capture"].tap()
+        let field = app.textFields["newtask.field"]
+        XCTAssertTrue(field.waitForExistence(timeout: 4))
+        field.typeText("Pick up the keys\n")
+        XCTAssertTrue(app.buttons["Complete Pick up the keys"].waitForExistence(timeout: 4))
+    }
+
+    func testAskKeepsSeparateDraftsByTopic() {
+        let app = launchInFinnish()
+        app.buttons["tab.Ask"].tap()
+        let field = app.descendants(matching: .any)["ask.message"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 4))
+        let chats = app.buttons["ask.chats"]
+        XCTAssertEqual(chats.label, "Keskustelut")
+        assertNoAudienceControls(app)
+        field.tap()
+        field.typeText("Kauppalista")
+        snapshot("fi-ask-draft")
+        let new = app.buttons["ask.new"]
+        XCTAssertTrue(new.waitForExistence(timeout: 4))
+        new.tap()
+        XCTAssertTrue(app.staticTexts["Uusi keskustelu"].waitForExistence(timeout: 4))
+        XCTAssertNotEqual(field.value as? String, "Kauppalista")
+        field.tap()
+        field.typeText("Kesäloma")
+        chats.tap()
+        let general = app.buttons["chat.Yleinen"]
+        let topic = app.buttons["chat.Uusi keskustelu"]
+        XCTAssertTrue(topic.waitForExistence(timeout: 4))
+        XCTAssertTrue(general.label.contains("Lähettämätön luonnos"))
+        XCTAssertTrue(topic.label.contains("Lähettämätön luonnos"))
+        assertNoAudienceControls(app)
+        general.tap()
+        XCTAssertTrue(field.waitForExistence(timeout: 4))
+        XCTAssertEqual(field.value as? String, "Kauppalista")
+        chats.tap()
+        topic.tap()
+        XCTAssertTrue(field.waitForExistence(timeout: 4))
+        XCTAssertEqual(field.value as? String, "Kesäloma")
+        XCTAssertFalse(app.buttons["reply.options"].firstMatch.exists)
+    }
+
+    func testNewNoteOpensAndSavesWithoutVisibilityChoices() {
+        let app = launchInFinnish()
+        app.buttons["tab.Notes"].tap()
+        app.buttons["Uusi muistio"].tap()
+        let title = app.descendants(matching: .any)["note.title"].firstMatch
+        XCTAssertTrue(title.waitForExistence(timeout: 4))
+        assertNoAudienceControls(app)
+        snapshot("fi-note-new")
+        title.tap()
+        title.typeText("Mökkiviikonloppu")
+        app.navigationBars.buttons.firstMatch.tap()
+        let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Mökkiviikonloppu'")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        row.tap()
+        XCTAssertTrue(title.waitForExistence(timeout: 4))
+        assertNoAudienceControls(app)
+    }
+
+    func testEachNoteKeepsItsOwnQuestionDraft() {
+        let app = launchInFinnish()
+        app.buttons["tab.Notes"].tap()
+        let field = app.descendants(matching: .any)["ask.message"].firstMatch
+        func openNote(_ name: String) {
+            let note = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
+            XCTAssertTrue(note.waitForExistence(timeout: 4))
+            note.tap()
+            XCTAssertTrue(app.descendants(matching: .any)["note.title"].firstMatch.waitForExistence(timeout: 4))
+            scroll(to: field, in: app)
+            XCTAssertTrue(field.isHittable)
+            assertNoAudienceControls(app)
+        }
+        openNote("Joulu 2026")
+        field.tap()
+        field.typeText("Milloin haetaan kakku?")
+        snapshot("fi-note-chat")
+        app.navigationBars.buttons.firstMatch.tap()
+        openNote("Ruokaostokset")
+        XCTAssertNotEqual(field.value as? String, "Milloin haetaan kakku?")
+        field.tap()
+        field.typeText("Tarvitaanko maitoa?")
+        app.navigationBars.buttons.firstMatch.tap()
+        openNote("Joulu 2026")
+        XCTAssertEqual(field.value as? String, "Milloin haetaan kakku?")
+        app.navigationBars.buttons.firstMatch.tap()
+        openNote("Ruokaostokset")
+        XCTAssertEqual(field.value as? String, "Tarvitaanko maitoa?")
+    }
+
+    func testWeeklyRotationAndDatePreview() {
+        let app = launch()
+        app.buttons["tab.Household"].tap()
+        let weekly = app.buttons["Weekly check-in"]
+        scroll(to: weekly, in: app)
+        weekly.tap()
+        let enable = app.buttons["weekly.rotation.accept"]
+        XCTAssertTrue(enable.waitForExistence(timeout: 4))
+        scroll(to: enable, in: app)
+        XCTAssertTrue(app.staticTexts["Anna starts"].exists)
+        XCTAssertTrue(app.staticTexts["Next up, Mikko"].exists)
+        enable.tap()
+        let undo = app.buttons["weekly.rotation.undo"]
+        XCTAssertTrue(undo.waitForExistence(timeout: 4))
+        snapshot("weekly-confirmation")
+        undo.tap()
+        XCTAssertTrue(enable.waitForExistence(timeout: 4))
+        app.buttons["weekly.rotation.skip"].tap()
+        XCTAssertFalse(enable.exists)
+        app.buttons["Finish check-in"].tap()
+        let dates = app.buttons["Dates to remember"]
+        XCTAssertTrue(dates.waitForExistence(timeout: 4))
+        dates.tap()
+        app.buttons["dates.add"].tap()
+        let preview = app.staticTexts["date.preview"]
+        XCTAssertTrue(preview.waitForExistence(timeout: 4))
+        assertNoAudienceControls(app)
+        let initial = preview.label
+        XCTAssertFalse(app.buttons["Save date"].isEnabled)
+        app.buttons["date.lead"].tap()
+        app.buttons["1 week before"].firstMatch.tap()
+        XCTAssertNotEqual(preview.label, initial)
+    }
+
+    func testFinnishRoomsAndRoutineCompletion() {
+        let app = launchInFinnish()
+        app.buttons["tab.Household"].tap()
+        let summary = app.staticTexts["household.rooms.summary"]
+        XCTAssertTrue(summary.waitForExistence(timeout: 4))
+        XCTAssertEqual(summary.label, "2 rutiinia tänään · 25 min")
+        let bathroom = app.buttons["household.room.Kylpyhuone"]
+        XCTAssertEqual(bathroom.label, "Kylpyhuone")
+        XCTAssertEqual(bathroom.value as? String, "1 tekemättä · 15 min")
+        XCTAssertEqual(app.buttons["household.room.Keittiö"].value as? String, "Valmis tänään")
+        scroll(to: bathroom, in: app)
+        snapshot("fi-rooms")
+
+        // The second tick is inside the expanded room, below the one in today's list.
+        let ticks = app.buttons.matching(NSPredicate(format: "label == %@", "Merkitse tehdyksi: Pese suihku"))
+        XCTAssertEqual(ticks.count, 1)
+        bathroom.tap()
+        let inRoom = ticks.element(boundBy: 1)
+        XCTAssertTrue(inRoom.waitForExistence(timeout: 4))
+        scroll(to: inRoom, in: app)
+        let shower = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Pese suihku' AND label CONTAINS 'Tekemättä'")).firstMatch
+        XCTAssertTrue(shower.label.contains("Anna"))
+        snapshot("fi-room-expanded")
+        inRoom.tap()
+        XCTAssertEqual(summary.label, "1 rutiini tänään · 10 min")
+        XCTAssertEqual(bathroom.value as? String, "Valmis tänään")
+        XCTAssertEqual(app.buttons["household.room.Makuuhuone"].value as? String, "1 tekemättä · 10 min")
+        bathroom.tap()
+        XCTAssertFalse(app.buttons["Lisää rutiini tähän huoneeseen"].exists)
     }
 
     func testFinnishNotesHouseholdAndAsk() {
@@ -103,13 +309,70 @@ final class HuusholdUITests: XCTestCase {
         open("dates.add", in: dates, "date-new")
     }
 
-    /// Home shows a few things and folds the rest away.
+    func testHomeTaskAndRoutineHeadings() {
+        let app = launch()
+        XCTAssertEqual(app.buttons["capture"].label, "Add a task")
+        openTasks(app)
+        XCTAssertTrue(app.buttons["Complete Book the daycare meeting"].exists)
+        XCTAssertFalse(app.buttons["Complete Clean the shower"].exists)
+
+        app.buttons["tab.Home"].tap()
+        let routines = app.buttons["routines.open"]
+        XCTAssertTrue(routines.waitForExistence(timeout: 4))
+        scroll(to: routines, in: app)
+        routines.tap()
+        XCTAssertTrue(app.buttons["Add a routine"].waitForExistence(timeout: 4))
+        XCTAssertTrue(app.buttons["tab.Household"].isSelected)
+        XCTAssertTrue(app.buttons["Complete Clean the shower"].exists)
+    }
+
+    func testHomeRoutineNamesOpenTheirEditors() {
+        let app = launch()
+        for (title, minutes) in [("Clean the shower", 15), ("Change the sheets", 10)] {
+            let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch
+            XCTAssertTrue(row.waitForExistence(timeout: 4), title)
+            XCTAssertTrue(row.label.contains("\(minutes) min"), row.label)
+            scroll(to: row, in: app)
+            row.tap()
+            let editor = app.staticTexts["Edit routine"]
+            XCTAssertTrue(editor.waitForExistence(timeout: 4))
+            XCTAssertTrue(app.textFields.matching(NSPredicate(format: "value == %@", title)).firstMatch.exists)
+            app.buttons["Close"].firstMatch.tap()
+            XCTAssertTrue(editor.waitForNonExistence(timeout: 4))
+            XCTAssertTrue(app.buttons["tab.Home"].isSelected)
+            XCTAssertTrue(app.buttons["Complete \(title)"].exists, "opening a routine leaves it due")
+        }
+    }
+
+    func testHomeCanAddATaskWhenEverythingIsDone() {
+        let app = launch()
+        for title in ["Book the daycare meeting", "Clean the shower", "Change the sheets"] {
+            let tick = app.buttons["Complete \(title)"]
+            XCTAssertTrue(tick.waitForExistence(timeout: 4))
+            scroll(to: tick, in: app)
+            tick.tap()
+            XCTAssertTrue(tick.waitForNonExistence(timeout: 4))
+        }
+        XCTAssertTrue(app.buttons["6 done today"].waitForExistence(timeout: 4))
+        XCTAssertFalse(app.buttons["routines.open"].exists)
+        XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label ENDSWITH ' min total'")).firstMatch.exists)
+        let add = app.buttons["capture"]
+        if !add.isHittable { app.swipeDown() }
+        XCTAssertEqual(add.label, "Add a task")
+        add.tap()
+        let field = app.textFields["newtask.field"]
+        XCTAssertTrue(field.waitForExistence(timeout: 4))
+        field.typeText("Buy stamps\n")
+        XCTAssertTrue(app.buttons["Complete Buy stamps"].waitForExistence(timeout: 4))
+    }
+
+    /// Home folds tasks independently of the routines due today.
     func testHomeStaysShort() {
         let app = launch()
         app.buttons["capture"].tap()
         let field = app.textFields["newtask.field"]
         XCTAssertTrue(field.waitForExistence(timeout: 5))
-        for title in ["Alpha", "Beta", "Gamma", "Delta", "Epsilon"] {
+        for title in ["Alpha", "Beta", "Gamma", "Delta", "Epsilon", "Zeta", "Eta"] {
             field.typeText(title + "\n")
             XCTAssertTrue(app.buttons["Complete \(title)"].waitForExistence(timeout: 4), "what's just typed shows")
         }
@@ -117,14 +380,17 @@ final class HuusholdUITests: XCTestCase {
         let more = app.buttons["tasks.more"]
         XCTAssertTrue(more.waitForExistence(timeout: 5))
         XCTAssertEqual(more.label, "Show all · 2 more")
-        XCTAssertFalse(app.buttons["Complete Beta"].exists)
-        XCTAssertTrue(app.buttons["Complete Epsilon"].exists)
+        XCTAssertFalse(app.buttons["Complete Gamma"].exists)
+        XCTAssertFalse(app.buttons["Complete Delta"].exists)
+        XCTAssertTrue(app.buttons["Complete Eta"].exists)
+        XCTAssertTrue(app.buttons["Complete Clean the shower"].exists)
+        XCTAssertTrue(app.buttons["Complete Change the sheets"].exists)
         sleep(1)
         snapshot("home-short")
         scroll(to: more, in: app)
         more.tap()
-        XCTAssertTrue(app.buttons["Complete Beta"].waitForExistence(timeout: 4))
-        XCTAssertTrue(app.buttons["Complete Change the sheets"].exists, "the partner's are there too")
+        XCTAssertTrue(app.buttons["Complete Gamma"].waitForExistence(timeout: 4))
+        XCTAssertTrue(app.buttons["Complete Delta"].exists)
     }
 
     /// A shared school message opens by itself, and only what's approved is added.
@@ -135,6 +401,7 @@ final class HuusholdUITests: XCTestCase {
         let titles = app.descendants(matching: .any).matching(identifier: "shared.title")
         XCTAssertTrue(titles.firstMatch.waitForExistence(timeout: 5))
         XCTAssertEqual(titles.count, 2)
+        assertNoAudienceControls(app)
         snapshot("nest-shared-review")
         app.buttons["Leave out The spring concert"].tap()
         let add = app.buttons["shared.add"]
@@ -151,6 +418,7 @@ final class HuusholdUITests: XCTestCase {
         let app = launch(["-uitestShared"])
         let save = app.buttons["shared.note"]
         XCTAssertTrue(save.waitForExistence(timeout: 8))
+        assertNoAudienceControls(app)
         save.tap()
         XCTAssertTrue(app.staticTexts["Shared with Huushold"].waitForNonExistence(timeout: 5))
         let words = NSPredicate(format: "label CONTAINS 'spring concert' OR value CONTAINS 'spring concert'")
@@ -283,7 +551,7 @@ final class HuusholdUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Everyone"].waitForExistence(timeout: 4))
     }
 
-    func testNavigationAndPrivateAsk() {
+    func testNavigationAndHouseholdAsk() {
         let app = launch()
         XCTAssertTrue(app.buttons["capture"].isHittable)
         snapshot("nest-today")
@@ -298,16 +566,21 @@ final class HuusholdUITests: XCTestCase {
         }
         XCTAssertTrue(app.buttons["Plan a 30-minute reset"].waitForExistence(timeout: 4))
         app.buttons["tab.Ask"].tap()
-        app.buttons["Private"].tap()
-        XCTAssertTrue(app.staticTexts["Only you can see this chat"].waitForExistence(timeout: 4))
-        app.buttons["Plan a surprise gift"].tap()
-        XCTAssertTrue(app.buttons["Add to note"].waitForExistence(timeout: 4))
-        snapshot("nest-private")
-        app.buttons["Add to note"].tap()
-        XCTAssertTrue(app.buttons["Undo"].waitForExistence(timeout: 4))
-        // The switch in Ask, not the tab of the same name.
-        app.buttons.matching(NSPredicate(format: "label == 'Household' AND NOT identifier BEGINSWITH 'tab.'")).firstMatch.tap()
-        XCTAssertFalse(app.buttons["Undo"].exists)
+        let field = app.descendants(matching: .any)["ask.message"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 4))
+        assertNoAudienceControls(app)
+        field.tap()
+        field.typeText("Add pears to Groceries")
+        app.buttons["Send"].tap()
+        let apply = app.buttons["ask.review.apply"]
+        XCTAssertTrue(apply.waitForExistence(timeout: 5))
+        XCTAssertEqual(apply.label, "Add to note")
+        snapshot("nest-household-ask")
+        apply.tap()
+        let undo = app.buttons["Undo"]
+        XCTAssertTrue(undo.waitForExistence(timeout: 4))
+        undo.tap()
+        XCTAssertTrue(apply.waitForExistence(timeout: 4))
     }
 
     func testAskIsAPageThatKeepsItsPlace() {
@@ -315,7 +588,7 @@ final class HuusholdUITests: XCTestCase {
         app.buttons["tab.Ask"].tap()
         let field = app.textFields["ask.message"]
         XCTAssertTrue(field.waitForExistence(timeout: 4))
-        XCTAssertTrue(app.staticTexts["Visible to you and Mikko"].exists)
+        assertNoAudienceControls(app)
         XCTAssertTrue(app.buttons["tab.Ask"].isSelected)
         XCTAssertTrue(app.buttons["tab.Home"].isHittable, "the bar stays")
         XCTAssertFalse(app.buttons["Close"].exists, "it isn't a sheet")
@@ -343,7 +616,10 @@ final class HuusholdUITests: XCTestCase {
         XCTAssertEqual(field.value as? String, "Half a question")
 
         app.buttons["ask.chats"].tap()
-        XCTAssertTrue(app.buttons["chat.shared.General"].waitForExistence(timeout: 4))
+        XCTAssertTrue(app.buttons["chat.General"].waitForExistence(timeout: 4))
+        XCTAssertEqual(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'chat.'")).count, 1)
+        XCTAssertEqual(app.buttons.matching(identifier: "ask.history.new").count, 1)
+        assertNoAudienceControls(app)
         snapshot("ask-page-chats")
         app.buttons["ask.back"].tap()
         XCTAssertTrue(field.waitForExistence(timeout: 4))
@@ -388,6 +664,7 @@ final class HuusholdUITests: XCTestCase {
         let titles = app.descendants(matching: .any).matching(identifier: "shared.title")
         XCTAssertTrue(titles.firstMatch.waitForExistence(timeout: 5))
         XCTAssertEqual(titles.allElementsBoundByIndex.map { $0.value as? String }, ["Milk", "Honey", "Call the plumber"])
+        assertNoAudienceControls(app)
         snapshot("recording-suggestions")
         app.buttons["Leave out Milk"].tap()
         let add = app.buttons["shared.add"]
@@ -445,11 +722,7 @@ final class HuusholdUITests: XCTestCase {
             XCTAssertTrue(via.waitForExistence(timeout: 180))
             snapshot("recording-claude")
             XCTAssertTrue(app.staticTexts["This is also in your general household chat in Ask Huushold."].exists)
-            let mine = app.switches["Only me"].firstMatch
-            scroll(to: mine, in: app)
-            mine.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
-            let again = app.staticTexts["This is also in your general private chat in Ask Huushold."]
-            XCTAssertTrue(again.waitForExistence(timeout: 180), "taken back and done again, privately")
+            assertNoAudienceControls(app)
             let done = app.buttons["Done"].firstMatch
             scroll(to: done, in: app)
             snapshot("recording-claude-end")
@@ -620,15 +893,15 @@ final class HuusholdUITests: XCTestCase {
         snapshot("chat-list-topic")
 
         app.buttons["ask.chats"].tap()
-        let christmas = app.buttons["chat.shared.Christmas 2026"]
+        let christmas = app.buttons["chat.Christmas 2026"]
         XCTAssertTrue(christmas.waitForExistence(timeout: 4))
-        XCTAssertFalse(app.buttons["chat.private.Christmas 2026"].exists)
-        app.buttons["chat.shared.General"].tap()
+        assertNoAudienceControls(app)
+        app.buttons["chat.General"].tap()
         XCTAssertTrue(app.staticTexts["Ask Huushold"].waitForExistence(timeout: 4))
         XCTAssertFalse(app.buttons["Link to day"].exists, "The general chat doesn't show the list's messages")
 
         app.buttons["ask.chats"].tap()
-        app.buttons["New shared chat"].tap()
+        app.buttons["ask.history.new"].tap()
         app.buttons["Book the daycare meeting"].firstMatch.tap()
         XCTAssertTrue(app.buttons["Break it into steps"].waitForExistence(timeout: 4))
         app.buttons["Break it into steps"].tap()
@@ -637,42 +910,56 @@ final class HuusholdUITests: XCTestCase {
         expectation(for: NSPredicate(format: "isEnabled == true"), evaluatedWith: chats)
         waitForExpectations(timeout: 30)
         chats.tap()
-        XCTAssertTrue(app.buttons["chat.shared.Book the daycare meeting"].waitForExistence(timeout: 4))
+        XCTAssertTrue(app.buttons["chat.Book the daycare meeting"].waitForExistence(timeout: 4))
+        XCTAssertTrue(app.buttons["chat.General"].exists)
+        XCTAssertTrue(christmas.exists)
+        XCTAssertEqual(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'chat.'")).count, 3)
         snapshot("chats")
         christmas.tap()
         XCTAssertTrue(app.buttons["Link to day"].waitForExistence(timeout: 4))
     }
 
+    private func deleteTaskAIMessages(_ app: XCUIApplication) {
+        let options = app.buttons["ask.options"]
+        XCTAssertTrue(options.waitForExistence(timeout: 4))
+        // The menu is in the discussion header, above the exchanges.
+        for _ in 0..<4 where !options.isHittable { app.swipeDown() }
+        options.tap()
+        let delete = app.buttons["Delete AI messages"].firstMatch
+        XCTAssertTrue(delete.waitForExistence(timeout: 4))
+        delete.tap()
+        XCTAssertTrue(app.staticTexts["Delete all AI questions and answers?"].waitForExistence(timeout: 4))
+        delete.tap()
+        XCTAssertTrue(app.buttons["ask.undoDelete"].waitForExistence(timeout: 4))
+    }
+
     func testFindsFromTheWebAreCards() {
         let app = launch(["-uitestFinds"])
-        let scroll = app.scrollViews.firstMatch
         openTasks(app)
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Buy winter shoes'")).firstMatch.tap()
         // The chat is on the task's own page.
         let cards = app.descendants(matching: .any).matching(identifier: "web.card")
         XCTAssertTrue(cards.firstMatch.waitForExistence(timeout: 5))
         snapshot("task-chat")
-        scroll.swipeUp()
+        let save = app.buttons["Save Kuoma Lumi winter boots"]
+        scroll(to: save, in: app)
         XCTAssertEqual(cards.count, 3)
         snapshot("web-cards")
-        app.buttons["Save Kuoma Lumi winter boots"].tap()
+        save.tap()
         XCTAssertTrue(app.buttons["Saved. Remove Kuoma Lumi winter boots"].waitForExistence(timeout: 4))
-        app.buttons["Options for Reima Vikkelä winter shoes, amber"].tap()
+        let reima = app.buttons["Options for Reima Vikkelä winter shoes, amber"]
+        scroll(to: reima, in: app)
+        reima.tap()
         XCTAssertTrue(app.buttons["Not this one"].waitForExistence(timeout: 4))
         app.buttons["Not this one"].tap()
         XCTAssertTrue(app.buttons["web.undo"].waitForExistence(timeout: 4))
-        XCTAssertTrue(app.buttons["Options for Reima Vikkelä winter shoes, amber"].waitForNonExistence(timeout: 4))
+        XCTAssertTrue(reima.waitForNonExistence(timeout: 4))
         snapshot("web-card-turned-down")
         app.buttons["web.undo"].tap()
-        XCTAssertTrue(app.buttons["Options for Reima Vikkelä winter shoes, amber"].waitForExistence(timeout: 4))
+        XCTAssertTrue(reima.waitForExistence(timeout: 4))
 
-        // The task keeps what was saved, also once the chat is gone.
-        scroll.swipeUp()
-        app.buttons["ask.options"].tap()
-        app.buttons["Delete chat"].firstMatch.tap()
-        XCTAssertTrue(app.staticTexts["Delete all messages in this chat?"].waitForExistence(timeout: 4))
-        app.buttons["Delete chat"].firstMatch.tap()
-        XCTAssertTrue(app.buttons["ask.undoDelete"].waitForExistence(timeout: 4))
+        // The task keeps the saved link after removing the AI exchange.
+        deleteTaskAIMessages(app)
         XCTAssertTrue(app.staticTexts["Links"].waitForExistence(timeout: 5))
         XCTAssertEqual(cards.count, 1)
         snapshot("task-links")
@@ -729,7 +1016,7 @@ final class HuusholdUITests: XCTestCase {
         snapshot("chat-new")
 
         app.buttons["ask.chats"].tap()
-        XCTAssertTrue(app.buttons["chat.shared.Plan the summer trip"].waitForExistence(timeout: 4))
+        XCTAssertTrue(app.buttons["chat.Plan the summer trip"].waitForExistence(timeout: 4))
         snapshot("chats-general")
         func rename(from old: String, to new: String) {
             XCTAssertTrue(app.buttons["Rename chat"].waitForExistence(timeout: 4))
@@ -742,10 +1029,10 @@ final class HuusholdUITests: XCTestCase {
             // On iOS 27 the keyboard can slide back in after typing and move the alert from under the tap.
             if !app.alerts.firstMatch.waitForNonExistence(timeout: 2) { app.alerts.buttons["Rename"].tap() }
         }
-        app.buttons["chat.shared.Plan the summer trip"].press(forDuration: 1)
+        app.buttons["chat.Plan the summer trip"].press(forDuration: 1)
         rename(from: "Plan the summer trip", to: "Summer")
-        XCTAssertTrue(app.buttons["chat.shared.Summer"].waitForExistence(timeout: 4))
-        app.buttons["chat.shared.Summer"].tap()
+        XCTAssertTrue(app.buttons["chat.Summer"].waitForExistence(timeout: 4))
+        app.buttons["chat.Summer"].tap()
         XCTAssertTrue(app.buttons["ask.options"].waitForExistence(timeout: 4))
         app.buttons["ask.options"].tap()
         rename(from: "Summer", to: "Summer by train")
@@ -753,15 +1040,17 @@ final class HuusholdUITests: XCTestCase {
         snapshot("chat-renamed")
 
         app.buttons["ask.chats"].tap()
-        app.buttons["chat.shared.General"].tap()
+        app.buttons["chat.General"].tap()
         XCTAssertTrue(app.staticTexts["What is left today?"].waitForExistence(timeout: 4))
         XCTAssertFalse(app.staticTexts["Plan the summer trip"].exists)
 
         app.buttons["ask.chats"].tap()
-        app.buttons["New private chat"].tap()
-        app.buttons["New chat"].tap()
-        XCTAssertTrue(app.staticTexts["Only you can see this chat"].waitForExistence(timeout: 4))
-        XCTAssertTrue(app.staticTexts["New chat"].exists)
+        XCTAssertTrue(app.buttons["chat.Summer by train"].waitForExistence(timeout: 4))
+        assertNoAudienceControls(app)
+        app.buttons["ask.history.new"].tap()
+        app.buttons.matching(NSPredicate(format: "label == 'New chat' AND identifier != 'ask.history.new'")).firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["New chat"].waitForExistence(timeout: 4))
+        XCTAssertFalse(app.buttons["reply.options"].firstMatch.exists)
     }
 
     func testDeletingChatMessages() {
@@ -821,7 +1110,7 @@ final class HuusholdUITests: XCTestCase {
         XCTAssertTrue(note.waitForExistence(timeout: 5))
         note.tap()
         note.typeText("Book the cabin")
-        app.buttons["Review tasks"].tap()
+        app.buttons["capture.review"].tap()
         app.buttons["Add to Tasks"].tap()
         let done = app.buttons["Complete Book the cabin"]
         XCTAssertTrue(done.waitForExistence(timeout: 5))
@@ -883,6 +1172,12 @@ final class HuusholdUITests: XCTestCase {
         memory.tap()
         let search = app.textFields["memory.search"]
         XCTAssertTrue(search.waitForExistence(timeout: 5))
+        assertNoAudienceControls(app)
+        app.buttons["Add a memory"].tap()
+        XCTAssertTrue(app.buttons["Save memory"].waitForExistence(timeout: 4))
+        assertNoAudienceControls(app)
+        app.buttons["Close"].firstMatch.tap()
+        XCTAssertTrue(search.waitForExistence(timeout: 4))
         search.tap()
         search.typeText("gate")
         XCTAssertTrue(app.staticTexts["Gate code is 4512"].waitForExistence(timeout: 4))
@@ -903,23 +1198,24 @@ final class HuusholdUITests: XCTestCase {
         XCTAssertTrue(task.waitForExistence(timeout: 5))
         snapshot("nest-actions")
         task.tap()
-        XCTAssertTrue(app.staticTexts["Steps"].waitForExistence(timeout: 5))
+        let discussion = app.staticTexts["Discussion"]
+        XCTAssertTrue(discussion.waitForExistence(timeout: 5))
         sleep(1)
         snapshot("chat-peek")
-        let own = NSPredicate(format: "placeholderValue BEGINSWITH 'Ask about this task'")
-        XCTAssertTrue(app.descendants(matching: .any).matching(own).firstMatch.exists, "the page has its own chat here too")
+        XCTAssertTrue(app.descendants(matching: .any)["task.comment"].firstMatch.exists, "the task has its own discussion here too")
+        XCTAssertTrue(app.buttons["task.discussion.invite"].exists)
 
         // It's on top of the chat: closing it goes back to the same place.
         app.buttons["peek.close"].tap()
-        XCTAssertTrue(app.staticTexts["Steps"].waitForNonExistence(timeout: 5))
+        XCTAssertTrue(discussion.waitForNonExistence(timeout: 5))
         let routine = app.buttons["ask.change.2"]
         XCTAssertTrue(routine.waitForExistence(timeout: 5) && routine.isHittable)
         task.tap()
-        XCTAssertTrue(app.staticTexts["Steps"].waitForExistence(timeout: 5))
+        XCTAssertTrue(discussion.waitForExistence(timeout: 5))
         sleep(1)
         let top = app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.09))
         top.press(forDuration: 0.05, thenDragTo: app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.9)))
-        XCTAssertTrue(app.staticTexts["Steps"].waitForNonExistence(timeout: 5), "a swipe down closes it too")
+        XCTAssertTrue(discussion.waitForNonExistence(timeout: 5), "a swipe down closes it too")
         XCTAssertTrue(routine.isHittable, "only the page went, not the chat")
         routine.tap()
         XCTAssertTrue(app.staticTexts["Edit routine"].waitForExistence(timeout: 5))
@@ -948,7 +1244,13 @@ final class HuusholdUITests: XCTestCase {
         app.buttons["capture"].tap()
         let field = app.textFields["newtask.field"]
         XCTAssertTrue(field.waitForExistence(timeout: 4))
-        XCTAssertTrue(app.buttons["capture.open"].waitForNonExistence(timeout: 4), "it's out of the way while typing")
+        // With a hardware keyboard iOS can report an offscreen keyboard. AppRoot keeps the dock in that case.
+        let keyboard = app.keyboards.firstMatch
+        if keyboard.waitForExistence(timeout: 2), keyboard.frame.intersection(app.frame).height > 120 {
+            XCTAssertTrue(app.buttons["capture.open"].waitForNonExistence(timeout: 4), "the software keyboard replaces the dock")
+        } else {
+            XCTAssertTrue(field.isHittable)
+        }
         field.typeText("Buy stamps\n")
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Buy stamps'")).firstMatch.waitForExistence(timeout: 4))
         XCTAssertTrue(field.waitForExistence(timeout: 2))
@@ -958,11 +1260,24 @@ final class HuusholdUITests: XCTestCase {
         XCTAssertFalse(field.waitForExistence(timeout: 2))
         XCTAssertFalse(app.staticTexts["Quick capture"].exists)
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Return library books'")).firstMatch.tap()
+        let addStep = app.buttons["Add a step"]
+        XCTAssertTrue(addStep.waitForExistence(timeout: 4))
+        let addDescription = app.buttons["Add a description"]
+        XCTAssertTrue(addDescription.exists)
+        XCTAssertFalse(app.staticTexts["Steps"].exists)
+        addDescription.tap()
+        let description = app.descendants(matching: .any)["task.description"].firstMatch
+        XCTAssertTrue(description.waitForExistence(timeout: 4))
+        description.typeText("Use the outdoor return slot")
+        app.staticTexts["Return library books"].firstMatch.tap()
+        XCTAssertEqual(description.value as? String, "Use the outdoor return slot")
+        addStep.tap()
         let step = app.textFields["Add a step"]
         XCTAssertTrue(step.waitForExistence(timeout: 4))
         step.tap()
         step.typeText("Find the receipts\n")
         XCTAssertTrue(app.buttons["Check Find the receipts"].waitForExistence(timeout: 4))
+        XCTAssertTrue(app.staticTexts["Steps"].exists)
     }
 
     func testTheNewTaskLineLeavesWhenItIsNotUsed() {
@@ -1047,7 +1362,7 @@ final class HuusholdUITests: XCTestCase {
         snapshot("tasks-completed")
         fold.tap()
         starting("Book the daycare meeting").tap()
-        XCTAssertTrue(app.staticTexts["Ask Huushold"].waitForExistence(timeout: 4), "the chat is on the page")
+        XCTAssertTrue(app.staticTexts["Discussion"].waitForExistence(timeout: 4), "the discussion is on the page")
         snapshot("tour-task")
         app.buttons["tab.Household"].tap()
         XCTAssertTrue(app.buttons["Weekly check-in"].waitForExistence(timeout: 4))
@@ -1073,15 +1388,19 @@ final class HuusholdUITests: XCTestCase {
 
     /// Dust over the app never gets in the way of a tap, and doing the routines clears it.
     func testDustLetsTouchesThrough() {
-        let app = launch()
+        let app = launch(["-dust.shown", "YES"])
         snapshot("dust-half-fresh")
         app.buttons["tab.Household"].tap()
-        XCTAssertTrue(app.staticTexts["50% fresh"].waitForExistence(timeout: 4))
+        let summary = app.staticTexts["household.rooms.summary"]
+        XCTAssertTrue(summary.waitForExistence(timeout: 4))
+        XCTAssertEqual(summary.label, "2 routines today · 25 min")
+        XCTAssertEqual(app.buttons["household.room.Bathroom"].value as? String, "1 left · 15 min")
         snapshot("dust-household")
         for routine in ["Change the sheets", "Clean the shower"] {
             app.buttons["Complete \(routine)"].firstMatch.tap()
         }
-        XCTAssertTrue(app.staticTexts["100% fresh"].firstMatch.waitForExistence(timeout: 4))
+        XCTAssertEqual(summary.label, "All done today")
+        XCTAssertEqual(app.buttons["household.room.Bathroom"].value as? String, "All done today")
         sleep(2)
         snapshot("dust-gone")
     }
@@ -1091,7 +1410,9 @@ final class HuusholdUITests: XCTestCase {
         let app = launch(["-uitestDusty", "-dust.shown", "NO"])
         snapshot("dust-off-home")
         app.buttons["tab.Household"].tap()
-        XCTAssertTrue(app.staticTexts["0% fresh"].firstMatch.waitForExistence(timeout: 4))
+        let summary = app.staticTexts["household.rooms.summary"]
+        XCTAssertTrue(summary.waitForExistence(timeout: 4))
+        XCTAssertEqual(summary.label, "4 routines today · 45 min")
         snapshot("dust-off-household")
         let pause = app.buttons["Pause routines"]
         scroll(to: pause, in: app)
@@ -1100,17 +1421,21 @@ final class HuusholdUITests: XCTestCase {
         XCTAssertTrue(resume.waitForExistence(timeout: 4))
         app.swipeDown()
         XCTAssertTrue(app.staticTexts["Routines are paused, so nothing is due."].waitForExistence(timeout: 4))
+        XCTAssertEqual(summary.label, "Paused")
+        XCTAssertEqual(app.buttons["household.room.Bathroom"].value as? String, "Paused")
         XCTAssertFalse(app.buttons["Complete Clean the shower"].exists)
         snapshot("routines-paused")
         scroll(to: resume, in: app)
         resume.tap()
         XCTAssertTrue(pause.waitForExistence(timeout: 4))
+        XCTAssertEqual(summary.label, "4 routines today · 45 min")
         app.buttons["tab.Home"].tap()
         app.buttons["Household settings"].tap()
         let dust = app.switches["settings.dust"]
         XCTAssertTrue(app.buttons["Done"].waitForExistence(timeout: 4))
         scroll(to: dust, in: app)
         XCTAssertEqual(dust.value as? String, "0")
+        XCTAssertFalse(app.descendants(matching: .any)["settings.freshness"].firstMatch.exists)
         snapshot("dust-setting")
     }
 
@@ -1168,22 +1493,31 @@ final class HuusholdUITests: XCTestCase {
         let app = launch()
         let fold = app.buttons["3 done today"]
         XCTAssertTrue(fold.waitForExistence(timeout: 5))
-        app.buttons["Complete Clean the shower"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["25 min total"].exists)
+        let shower = app.buttons["Complete Clean the shower"].firstMatch
+        scroll(to: shower, in: app)
+        shower.tap()
+        XCTAssertTrue(app.staticTexts["10 min total"].waitForExistence(timeout: 4))
+        XCTAssertFalse(app.staticTexts["25 min total"].exists)
+        XCTAssertTrue(app.buttons["Complete Change the sheets"].exists)
         let more = app.buttons["4 done today"]
         XCTAssertTrue(more.waitForExistence(timeout: 4), "a routine counts")
+        scroll(to: more, in: app)
         more.tap()
         let routine = app.buttons["Done Clean the shower"]
         XCTAssertTrue(routine.waitForExistence(timeout: 4))
         XCTAssertFalse(routine.isEnabled)
         sleep(1)
         snapshot("done-today")
-        app.buttons["Reopen Order school photos"].tap()
+        let reopen = app.buttons["Reopen Order school photos"]
+        scroll(to: reopen, in: app)
+        reopen.tap()
         XCTAssertTrue(app.buttons["3 done today"].waitForExistence(timeout: 4))
     }
 
     /// Dust also settles on sheets and full-screen pages, and they still work under it.
     func testDustSettlesOnEveryScreen() {
-        let app = launch(["-uitestDusty"])
+        let app = launch(["-uitestDusty", "-dust.shown", "YES"])
         XCTAssertTrue(app.buttons["tasks.open"].waitForExistence(timeout: 5))
         snapshot("dusty-home")
         app.buttons["Household settings"].tap()
@@ -1192,16 +1526,64 @@ final class HuusholdUITests: XCTestCase {
         XCTAssertTrue(reminders.isHittable)
         sleep(1)
         snapshot("dusty-settings")
+        scroll(to: app.switches["settings.dust"], in: app)
+        let freshness = app.descendants(matching: .any)["settings.freshness"].firstMatch
+        XCTAssertTrue(freshness.waitForExistence(timeout: 4))
+        XCTAssertTrue(freshness.label.contains("0% fresh") || freshness.value as? String == "0% fresh" || app.staticTexts["0% fresh"].exists)
         app.terminate()
         app.launch()
         app.buttons["tab.Household"].tap()
-        XCTAssertTrue(app.staticTexts["0% fresh"].firstMatch.waitForExistence(timeout: 4))
-        app.buttons["Weekly check-in"].tap()
+        let summary = app.staticTexts["household.rooms.summary"]
+        XCTAssertTrue(summary.waitForExistence(timeout: 4))
+        XCTAssertEqual(summary.label, "4 routines today · 45 min")
+        let weekly = app.buttons["Weekly check-in"]
+        scroll(to: weekly, in: app)
+        weekly.tap()
         XCTAssertTrue(app.buttons["Finish check-in"].waitForExistence(timeout: 4))
         sleep(1)
         snapshot("dusty-check-in")
         app.buttons["Finish check-in"].tap()
         XCTAssertTrue(app.buttons["Weekly check-in"].waitForExistence(timeout: 4))
+    }
+
+    func testEventInvitationStartsAFreshHouseholdDraftWithoutMessages() {
+        let app = launchInFinnish()
+        app.buttons["tab.Ask"].tap()
+        app.buttons["Mitä tälle päivälle on jäljellä?"].tap()
+        let reply = app.buttons["reply.options"].firstMatch
+        XCTAssertTrue(reply.waitForExistence(timeout: 10))
+        app.buttons["tab.Home"].tap()
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Hammaslääkäri'")).firstMatch.tap()
+        let invite = app.buttons["event.discussion.invite"]
+        XCTAssertTrue(invite.waitForExistence(timeout: 5))
+        XCTAssertEqual(invite.label, "Avaa Kysy-näkymä")
+        snapshot("fi-event-discussion")
+        let message = app.descendants(matching: .any)["event.comment"].firstMatch
+        message.tap()
+        message.typeText("Muista paperit")
+        app.buttons["event.discussion.send"].tap()
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Muista paperit'")).firstMatch.waitForExistence(timeout: 4))
+        message.tap()
+        message.typeText("Lähdetään ajoissa")
+        invite.tap()
+        let question = app.descendants(matching: .any)["ask.message"].firstMatch
+        XCTAssertTrue(question.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Uusi keskustelu"].exists)
+        assertNoAudienceControls(app)
+        let draft = question.value as? String ?? ""
+        XCTAssertTrue(draft.contains("Hammaslääkäri"))
+        XCTAssertFalse(draft.contains("Muista paperit"))
+        XCTAssertFalse(draft.contains("Lähdetään ajoissa"))
+        XCTAssertFalse(draft.contains("Töölön hammasklinikka"))
+        XCTAssertFalse(reply.exists)
+        snapshot("fi-event-ask")
+        app.buttons["ask.chats"].tap()
+        let topic = app.buttons["chat.Uusi keskustelu"]
+        XCTAssertTrue(topic.waitForExistence(timeout: 4))
+        XCTAssertTrue(topic.label.contains("Lähettämätön luonnos"))
+        app.buttons["chat.Yleinen"].tap()
+        XCTAssertTrue(reply.waitForExistence(timeout: 4), "the previous conversation is still in General")
+        XCTAssertNotEqual(question.value as? String, draft)
     }
 
     func testTodayShowsCalendarEvents() {
@@ -1212,10 +1594,10 @@ final class HuusholdUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Töölö dental clinic"].waitForExistence(timeout: 4))
         XCTAssertTrue(app.buttons["Open in Apple Calendar"].exists)
         snapshot("event-detail")
-        let field = app.descendants(matching: .any)["task.comment"].firstMatch
+        let field = app.descendants(matching: .any)["event.comment"].firstMatch
         field.tap()
         field.typeText("Bring the referral")
-        app.buttons["Post comment"].tap()
+        app.buttons["event.discussion.send"].tap()
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Bring the referral'")).firstMatch.waitForExistence(timeout: 4))
         snapshot("event-comment")
         app.navigationBars.buttons.firstMatch.tap()
@@ -1228,6 +1610,7 @@ final class HuusholdUITests: XCTestCase {
         app.buttons["calendar.open"].firstMatch.tap()
         let header = app.staticTexts[Date.now.formatted(.dateTime.month(.wide).year())]
         XCTAssertTrue(header.waitForExistence(timeout: 4))
+        XCTAssertTrue(app.staticTexts["2 events"].exists)
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Dentist'")).firstMatch.exists)
         snapshot("calendar-month")
         let inTwo = Calendar.current.date(byAdding: .day, value: 2, to: .now)!
@@ -1262,16 +1645,113 @@ final class HuusholdUITests: XCTestCase {
         let app = launch()
         openTasks(app)
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Book the daycare meeting'")).firstMatch.tap()
-        XCTAssertTrue(app.staticTexts["Comments"].waitForExistence(timeout: 5))
-        let field = app.textFields["task.comment"]
-        app.swipeUp()
+        XCTAssertTrue(app.staticTexts["Discussion"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.descendants(matching: .any)["ask.message"].firstMatch.exists, "there is no separate AI composer")
+        let field = app.descendants(matching: .any)["task.comment"].firstMatch
+        scroll(to: field, in: app)
         field.tap()
         field.typeText("I’ll send the email tonight")
-        app.buttons["Post comment"].tap()
+        let send = app.buttons["task.discussion.send"]
+        XCTAssertTrue(send.waitForExistence(timeout: 4))
+        XCTAssertEqual(send.label, "Send message")
+        send.tap()
         let posted = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'I’ll send the email tonight'")).firstMatch
         XCTAssertTrue(posted.waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Tuesday afternoon works'")).firstMatch.exists)
+        XCTAssertFalse(app.buttons["reply.options"].firstMatch.exists, "a normal message doesn't ask the assistant")
         snapshot("task-comments")
+    }
+
+    func testInvitingHuusholdForOneTaskMessage() {
+        let app = launch()
+        app.staticTexts["Book the daycare meeting"].firstMatch.tap()
+        let invite = app.buttons["task.discussion.invite"]
+        XCTAssertTrue(invite.waitForExistence(timeout: 5))
+        scroll(to: invite, in: app)
+        invite.tap()
+        let field = app.descendants(matching: .any)["task.comment"].firstMatch
+        field.tap()
+        field.typeText("Break it into steps")
+        let send = app.buttons["task.discussion.send"]
+        XCTAssertTrue(send.waitForExistence(timeout: 4))
+        XCTAssertEqual(send.label, "Ask")
+        send.tap()
+
+        let answers = app.buttons.matching(identifier: "reply.options")
+        XCTAssertTrue(answers.firstMatch.waitForExistence(timeout: 20))
+        let question = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Break it into steps'")).firstMatch
+        XCTAssertTrue(question.exists)
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Tuesday afternoon works'")).firstMatch.exists)
+        snapshot("task-discussion")
+
+        scroll(to: field, in: app)
+        field.tap()
+        field.typeText("Thanks, I can take it from here")
+        XCTAssertTrue(send.waitForExistence(timeout: 4))
+        XCTAssertEqual(send.label, "Send message", "the invitation applies only to the previous message")
+        send.tap()
+        let comment = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'I can take it from here'")).firstMatch
+        XCTAssertTrue(comment.waitForExistence(timeout: 4))
+        XCTAssertEqual(answers.count, 1)
+
+        deleteTaskAIMessages(app)
+        XCTAssertTrue(answers.firstMatch.waitForNonExistence(timeout: 4))
+        XCTAssertFalse(question.exists)
+        XCTAssertTrue(comment.exists, "deleting AI exchanges keeps household messages")
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Tuesday afternoon works'")).firstMatch.exists)
+    }
+
+    func testFinnishMentionAndReviewingStepsInTheDiscussion() {
+        let app = launchInFinnish()
+        app.staticTexts["Varaa vasukeskustelu"].firstMatch.tap()
+        let field = app.descendants(matching: .any)["task.comment"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        scroll(to: field, in: app)
+        field.tap()
+        field.typeText("@Huushold lisää vaihe: Soita Marille")
+        let send = app.buttons["task.discussion.send"]
+        XCTAssertTrue(send.waitForExistence(timeout: 4))
+        XCTAssertEqual(send.label, "Kysy")
+        assertNoAudienceControls(app)
+        XCTAssertFalse(app.staticTexts["Kysymys ja vastaus näkyvät teille molemmille."].exists)
+        snapshot("fi-task-question")
+        send.tap()
+        let accept = app.buttons["ask.review.apply"]
+        XCTAssertTrue(accept.waitForExistence(timeout: 8))
+        XCTAssertEqual(accept.label, "Lisää vaihe")
+        scroll(to: accept, in: app)
+        let step = app.buttons["Merkitse Soita Marille"]
+        XCTAssertFalse(step.exists)
+        snapshot("fi-task-discussion")
+        accept.tap()
+        XCTAssertTrue(step.waitForExistence(timeout: 4))
+        let undo = app.buttons["Kumoa"].firstMatch
+        scroll(to: undo, in: app)
+        undo.tap()
+        XCTAssertTrue(step.waitForNonExistence(timeout: 4))
+    }
+
+    func testTaskQuestionFromAskJoinsTheTaskDiscussion() {
+        let app = launch()
+        app.buttons["tab.Ask"].tap()
+        app.buttons["ask.chats"].tap()
+        app.buttons["ask.history.new"].tap()
+        app.buttons["Book the daycare meeting"].firstMatch.tap()
+        let steps = app.buttons["Break it into steps"]
+        XCTAssertTrue(steps.waitForExistence(timeout: 4))
+        assertNoAudienceControls(app)
+        steps.tap()
+        XCTAssertTrue(app.buttons["reply.options"].firstMatch.waitForExistence(timeout: 20))
+
+        openTasks(app)
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Book the daycare meeting'")).firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["Discussion"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Tuesday afternoon works'")).firstMatch.exists)
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Break it into steps'")).firstMatch.exists)
+        XCTAssertEqual(app.buttons.matching(identifier: "reply.options").count, 1)
+        XCTAssertTrue(app.buttons["ask.review.apply"].exists)
+        assertNoAudienceControls(app)
+        snapshot("task-question-from-ask")
     }
 
     /// Runs only while Tools/claude-bridge.py is running on the Mac.
@@ -1334,7 +1814,7 @@ final class HuusholdUITests: XCTestCase {
         XCTAssertTrue(note.waitForExistence(timeout: 5))
         note.tap()
         note.typeText("Book the cabin")
-        app.buttons["Review tasks"].tap()
+        app.buttons["capture.review"].tap()
         app.buttons["Add to Tasks"].tap()
         XCTAssertTrue(app.buttons["Complete Book the cabin"].waitForExistence(timeout: 5))
         XCTAssertTrue(note.waitForNonExistence(timeout: 5), "the sheet has closed")

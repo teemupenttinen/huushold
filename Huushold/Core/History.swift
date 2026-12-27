@@ -3,8 +3,7 @@ import Foundation
 /// Builds the change history from local saves and restores earlier versions.
 ///
 /// Entries are written on the device that made the change and then sync like
-/// any other record, so both partners see the same household history. Private
-/// changes produce private entries that stay in the member's own zone.
+/// any other record, so both partners see the same household history.
 enum History {
     /// Edits to the same record by the same person within this window become one entry.
     static let window: TimeInterval = 120
@@ -25,7 +24,7 @@ enum History {
         var history = board.history
         // A deleted list gives one entry that carries its items, not one per item.
         var removedLists = Set<UUID>()
-        for row in updated where row.payload == nil {
+        for row in updated where row.isHousehold && row.payload == nil {
             if case .list(let list)? = decode(old[row.id]?.payload) { removedLists.insert(list.id) }
         }
         for row in updated where tracked(row.id) {
@@ -34,7 +33,7 @@ enum History {
             if after == nil, case .item(let list, _, _, _)? = decode(before), removedLists.contains(list) { continue }
             if after == nil, case .list(var list)? = decode(before) {
                 list.items = previous.compactMap { other -> (Double, ListItem)? in
-                    guard case .item(let owner, let item, let position, _)? = decode(other.payload), owner == list.id
+                    guard other.isHousehold, case .item(let owner, let item, let position, false)? = decode(other.payload), owner == list.id
                     else { return nil }
                     return (position, item)
                 }.sorted { $0.0 < $1.0 }.map(\.1)
@@ -57,7 +56,7 @@ enum History {
             if let index = history.firstIndex(where: { $0.record == row.id }),
                 history[index].author == author, now.timeIntervalSince(history[index].at) < window,
                 history[index].kind != .removed, kind != .removed,
-                history[index].clash != true, history[index].personal == row.personal
+                history[index].clash != true
             {
                 // A removal always gets its own entry, so it can be restored.
                 var entry = history.remove(at: index)
@@ -72,7 +71,7 @@ enum History {
             let entry = HistoryEntry(
                 at: now, author: author, record: row.id, kind: kind,
                 summary: describe(kind, before: decode(before), after: decode(after), board: board, previous: old),
-                before: keep(before), after: keep(after), personal: row.personal)
+                before: keep(before), after: keep(after), personal: false)
             history.insert(entry, at: 0)
         }
         return trim(history, now: now)
@@ -96,27 +95,22 @@ enum History {
 
     /// An entry and a notice for a change both partners made at once. The
     /// entry's earlier version is the one that wasn't kept, so restoring puts it
-    /// back. It stays private: it describes what happened on this device.
+    /// back. Both partners can restore it.
     static func clash(_ clash: BoardCodec.Clash, merged: SyncRow, me: String, partner: String, now: Date = .now)
         -> (entry: HistoryEntry, notice: String)?
     {
-        guard tracked(clash.record), let piece = decode(merged.payload) ?? decode(clash.dropped),
+        guard merged.isHousehold, tracked(clash.record), let piece = decode(merged.payload) ?? decode(clash.dropped),
             let name = name(of: piece)
         else { return nil }
         let fields = names(of: clash.fields)
         let what = fields.isEmpty || fields == ["it"] ? "" : " (\(fields.joined(separator: ", ")))"
-        let kept = clash.keptMine ? String(localized: "your version was kept") : String(localized: "\(partner)’s version was kept")
+        let winner = clash.keptMine ? me : partner
+        let kept = String(localized: "\(winner)’s version was kept")
         let entry = HistoryEntry(
             at: now, author: me, record: clash.record, kind: .edited,
             summary: String(localized: "and \(partner) changed \(name) at the same time\(what), \(kept)"),
-            before: keep(clash.dropped), after: keep(merged.payload), personal: true, clash: true,
+            before: keep(clash.dropped), after: keep(merged.payload), personal: false, clash: true,
             fields: clash.fields)
-        // A private record is only ever edited on this person's own devices.
-        if clash.record.hasPrefix("private-") {
-            var own = entry
-            own.summary = String(localized: "changed \(name) on two devices at the same time\(what), the newer change was kept")
-            return (own, String(localized: "You changed \(name) on two devices at the same time\(what). The newer change was kept; the other is in History."))
-        }
         let notice = clash.keptMine
             ? String(localized: "You and \(partner) both changed \(name)\(what). Your version was kept; \(partner)’s is in History.")
             : String(localized: "You and \(partner) both changed \(name)\(what). \(partner)’s version was kept. Yours is in History.")
@@ -168,7 +162,7 @@ enum History {
     }
 
     private static func tracked(_ id: String) -> Bool {
-        !id.contains("-chat-") && !id.contains("-history-")
+        id.hasPrefix("home-") && !id.contains("-chat-") && !id.contains("-history-")
     }
 
     private static func keep(_ data: Data?) -> Data? {
@@ -192,9 +186,7 @@ enum History {
 
     private static func listTitle(_ id: UUID, board: Board, previous: [String: SyncRow]) -> String {
         if let list = board.lists.first(where: { $0.id == id }) { return quoted(list.title) }
-        for key in ["home-list-\(id)", "private-list-\(id)"] {
-            if case .list(let list)? = decode(previous[key]?.payload) { return quoted(list.title) }
-        }
+        if case .list(let list)? = decode(previous["home-list-\(id)"]?.payload) { return quoted(list.title) }
         return String(localized: "a note")
     }
 
@@ -267,9 +259,12 @@ enum History {
 
     /// Whether `restore` can act on this entry.
     static func canRestore(_ entry: HistoryEntry) -> Bool {
-        switch decode(entry.kind == .added ? entry.after : entry.before) {
-        case .task?, .routine?, .memory?, .list?, .item?, .household?, .date?: true
-        default: false
+        guard !entry.personal, tracked(entry.record),
+            let piece = decode(entry.kind == .added ? entry.after : entry.before), piece.key == entry.record
+        else { return false }
+        switch piece {
+        case .task, .routine, .memory, .list, .item, .household, .date: return true
+        default: return false
         }
     }
 
@@ -325,6 +320,7 @@ enum History {
     /// The restore is itself a change, so it appears in the history and can be undone.
     @discardableResult
     static func restore(_ entry: HistoryEntry, in board: inout Board) -> Bool {
+        guard canRestore(entry) else { return false }
         if let version = clashVersion(entry, board: board) {
             var partial = entry
             partial.before = version

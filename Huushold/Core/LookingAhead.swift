@@ -108,7 +108,8 @@ final class LookingAhead {
         save()
     }
 
-    private static func home(_ store: NestStore) -> String { "\(store.demo)|\(store.board.household.first)|\(store.board.household.second)" }
+    // Invalidate pre-household-only suggestions and feedback, which could include private dates.
+    private static func home(_ store: NestStore) -> String { "household|\(store.demo)|\(store.board.household.first)|\(store.board.household.second)" }
 
     private func prepare(_ store: NestStore, now: Date) {
         let today = Day.text(now)
@@ -192,7 +193,7 @@ final class LookingAhead {
             store.message = String(localized: "This has changed since, so there’s nothing to do here any more.")
             return answer(suggestion)
         }
-        let run = AgentRun(store: store, personal: false)
+        let run = AgentRun(store: store)
         let all = changes.allSatisfy { $0.make(run, in: store) }
         answer(suggestion)
         // The choice made, not the ones left: that's what says something about the two.
@@ -220,7 +221,6 @@ final class LookingAhead {
     /// One tap: the task, with an owner.
     func take(_ suggestion: AheadSuggestion, owner: String, in store: NestStore, now: Date = .now) {
         let id = AheadSuggestion.taskID(suggestion.id)
-        let owner = suggestion.personal ? store.me : owner
         if store.board.tasks[id: id] == nil {
             // One without a day of its own has nothing to say here.
             let day = suggestion.id.hasSuffix("|any")
@@ -229,7 +229,7 @@ final class LookingAhead {
             var due = suggestion.timed == true ? suggestion.by : Calendar.current.date(bySettingHour: 9, minute: 0, second: 0, of: suggestion.by)
             if let time = due, time <= now { due = TaskEditor.nextHour(after: now) }
             let task = NestTask(
-                id: id, title: suggestion.task, owner: owner, personal: suggestion.personal,
+                id: id, title: suggestion.task, owner: owner,
                 notes: [day, suggestion.notes].filter { !$0.isEmpty }.joined(separator: "\n"),
                 due: due, steps: suggestion.steps.map { WorkStep(title: $0, owner: owner) })
             store.board.tasks.append(task)
@@ -241,8 +241,7 @@ final class LookingAhead {
             let text = owner == store.me ? String(localized: "Added “\(task.title)”") : String(localized: "Added “\(task.title)” for \(owner)")
             let learned = "\(suggestion.title): \(task.title)"
             done = Done(text: text, log: AgentLog(lines: [text], changes: [change]), suggestion: suggestion.id, learned: learned)
-            // A surprise is only its planner's to know.
-            if !suggestion.personal { learn(learned) }
+            learn(learned)
         } else {
             answer(suggestion)
         }

@@ -38,6 +38,35 @@ final class LookingAheadTests: XCTestCase {
         XCTAssertNil(Day.date("2027-02-30"))
     }
 
+    func testDatePreviewMatchesTheFirstDayOfTheHomeSuggestion() async throws {
+        let birthday = KeyDate(title: "Ella’s birthday", day: "2027-01-16", added: now)
+        let preview = try XCTUnwrap(birthday.occurrence(from: now))
+        let start = try XCTUnwrap(preview.suggestionStart)
+        XCTAssertEqual(Day.text(start), "2026-12-26")
+        let store = store([birthday])
+        await store.ahead.update(store, events: [], now: start.addingTimeInterval(-1))
+        XCTAssertTrue(titles(store).isEmpty)
+        await store.ahead.update(store, events: [], now: start)
+        XCTAssertEqual(titles(store), [birthday.title])
+        XCTAssertTrue(preview.isTime(later(4)), "On 27 December the suggestion can already appear")
+    }
+
+    func testDatePreviewFollowsTheEditedLeadDayAndRecurrence() throws {
+        var birthday = KeyDate(title: "Ella’s birthday", day: "2019-01-16", added: now)
+        func start() -> String? { birthday.occurrence(from: now)?.suggestionStart.map(Day.text) }
+        XCTAssertEqual(start(), "2026-12-26")
+        birthday.lead = 7
+        XCTAssertEqual(start(), "2027-01-09")
+        birthday.day = "2019-01-18"
+        XCTAssertEqual(start(), "2027-01-11")
+        birthday.skipped = "2027-01-18"
+        let skipped = try XCTUnwrap(birthday.occurrence(from: now))
+        XCTAssertTrue(skipped.skipped)
+        XCTAssertFalse(skipped.isTime(later(20)))
+        birthday.years = 0
+        XCTAssertNil(birthday.occurrence(from: now))
+    }
+
     func testMemoriesAndCalendarAreReadAndTheSameDayIsListedOnce() {
         let store = store([item("Ella’s birthday", .birthday, in: 22)])
         store.board.memories = [
@@ -121,13 +150,13 @@ final class LookingAheadTests: XCTestCase {
         XCTAssertEqual(titles(store), ["Mikko’s passport"])
     }
 
-    func testBirthdaysOfTheTwoAreKeptASurprise() async throws {
+    func testBirthdayTaskIsSharedWithTheChosenOwner() async throws {
         let store = store([item("Anna’s birthday", .birthday, in: 10), item("Mikko’s birthday", .birthday, in: 12)])
         await store.ahead.update(store, events: [], now: now)
         XCTAssertEqual(titles(store), ["Mikko’s birthday"])
         store.ahead.take(try XCTUnwrap(store.ahead.suggestions.first), owner: "Mikko", in: store)
-        XCTAssertEqual(store.board.tasks.first?.personal, true)
-        XCTAssertEqual(store.board.tasks.first?.owner, "Anna")
+        XCTAssertEqual(store.board.tasks.first?.personal, false)
+        XCTAssertEqual(store.board.tasks.first?.owner, "Mikko")
     }
 
     func testLaterAndNotThisTime() async throws {
@@ -157,7 +186,7 @@ final class LookingAheadTests: XCTestCase {
         store.board.memories = [Memory(text: "Secret ring size 52", personal: true), Memory(text: "Ella likes horses")]
         store.board.tasks = [NestTask(title: "Secret present", owner: "Anna", personal: true)]
         let input = AheadInput(coming: Horizon.all(store, events: [], now: now), events: [], declined: ["Boat: Wash it"], now: now)
-        let prompt = AheadWriter.prompt(input, store: store, known: AheadWriter.known(input), run: AgentRun(store: store, personal: false))
+        let prompt = AheadWriter.prompt(input, store: store, known: AheadWriter.known(input), run: AgentRun(store: store))
         XCTAssertFalse(prompt.contains("Secret"))
         XCTAssertTrue(prompt.contains("Car inspection"))
         XCTAssertTrue(prompt.contains("Usually at Katsastus Oy"))
@@ -170,7 +199,7 @@ final class LookingAheadTests: XCTestCase {
         let trip = store.board.lists.first { $0.title == "Lapland trip" }!
         let input = AheadInput(coming: Horizon.all(store, events: [], now: now), events: [], declined: [], now: now)
         let known = AheadWriter.known(input)
-        let run = AgentRun(store: store, personal: false)
+        let run = AgentRun(store: store)
         let prompt = AheadWriter.prompt(input, store: store, known: known, run: run)
         let ref = String(try XCTUnwrap(prompt.firstMatch(of: /(l\d+) “Lapland trip”/)).1)
         func entry(_ ref: String, _ date: String, _ task: String, by: String = "", owner: String = "") -> String {
@@ -265,7 +294,7 @@ final class LookingAheadTests: XCTestCase {
     /// Has the AI answer with what `say` makes of the refs, and shows the result as Today would.
     private func ask(_ store: NestStore, events: [DayEvent] = [], at time: Date? = nil, _ say: @escaping (AgentRun) -> [Said]) async {
         await store.ahead.update(store, events: events, now: time ?? now) { input in
-            let run = AgentRun(store: store, personal: false)
+            let run = AgentRun(store: store)
             let known = AheadWriter.known(input)
             _ = AheadWriter.prompt(input, store: store, known: known, run: run)
             let suggestions = say(run).map { said -> [String: Any] in
@@ -365,10 +394,9 @@ final class LookingAheadTests: XCTestCase {
                 Said(ref: "x1", options: [[self.change("new_note", title: "Mikko’s surprise", items: ["Cake"])]]),
             ]
         }
-        // What's left comes from the date alone, and stays private.
+        // A birthday with no valid task falls back to the on-device suggestion.
         XCTAssertEqual(store.ahead.suggestions.map(\.title), ["Mikko’s birthday"])
         XCTAssertNil(store.ahead.suggestions.first?.options)
-        XCTAssertEqual(store.ahead.suggestions.first?.personal, true)
     }
 
     func testThisWeekIsCoveredAndADateIsNotCrowdedOut() async throws {
@@ -431,7 +459,7 @@ final class LookingAheadTests: XCTestCase {
             DayEvent(id: "b", title: "Dentist", start: later(2).addingTimeInterval(3600), end: later(2).addingTimeInterval(7200)),
             DayEvent(id: "c", title: "Lunch", start: later(3), end: later(3).addingTimeInterval(3600)),
         ]
-        let run = AgentRun(store: store, personal: false)
+        let run = AgentRun(store: store)
         let lines = Signs.lines(store, events: events, run: run, now: now)
         let text = lines.joined(separator: "\n")
         XCTAssertTrue(text.contains("put off 2 times and 5 days overdue"), text)
@@ -462,7 +490,7 @@ final class LookingAheadTests: XCTestCase {
             old("Shop 3", .groceries, started: -8, archived: -7, ["Bananas"], left: ["Dill"]),
         ]
         let input = AheadInput(coming: [], events: [], declined: ["Boat: Wash it"], accepted: ["Lapland: Pack the skis"], now: now)
-        let run = AgentRun(store: store, personal: false)
+        let run = AgentRun(store: store)
         let prompt = AheadWriter.prompt(input, store: store, known: [:], run: run)
         XCTAssertTrue(prompt.contains("ticked: Ham · left undone: Lutefisk"), prompt)
         XCTAssertTrue(prompt.contains("“Christmas food” was started about this time last year"), prompt)
@@ -470,9 +498,9 @@ final class LookingAheadTests: XCTestCase {
         XCTAssertTrue(prompt.contains("Bananas is bought about every 7 days, last 7 days ago"), prompt)
         XCTAssertTrue(prompt.contains("Taken up lately: Lapland: Pack the skis"))
         XCTAssertFalse(prompt.contains("Secret gifts") || prompt.contains("Kept out"), "Private and excluded notes stay out")
-        XCTAssertTrue(AgentRun(store: store, personal: true).context(question: "", attachedList: nil, attachedTask: nil).contains("Secret gifts"))
+        XCTAssertFalse(run.context(question: "", attachedList: nil, attachedTask: nil).contains("Secret gifts"))
         store.board.useSuggestions = false
-        XCTAssertFalse(AgentRun(store: store, personal: false).context(question: "", attachedList: nil, attachedTask: nil).contains("Lutefisk"))
+        XCTAssertFalse(AgentRun(store: store).context(question: "", attachedList: nil, attachedTask: nil).contains("Lutefisk"))
         store.board.useSuggestions = true
 
         // An archived note can't be added to, but a new one can take its name.
@@ -509,7 +537,7 @@ final class LookingAheadTests: XCTestCase {
             done("Book the cabin", 30 - 365), done("Mow the lawn", -180), done("Hide the gift", 30 - 365, personal: true),
             done("Take out the bins", 30 - 365, repeats: 7), done("Yesterday’s", -1),
         ]
-        let run = AgentRun(store: store, personal: false)
+        let run = AgentRun(store: store)
         let text = Signs.lines(store, events: [], run: run, now: now).joined(separator: "\n")
         XCTAssertTrue(text.contains("“Ski trip 2026” was started about this time last year"), text)
         XCTAssertTrue(text.contains("“Easter 2026”, still open, was started about this time last year"), text)
@@ -547,6 +575,24 @@ final class LookingAheadTests: XCTestCase {
         XCTAssertEqual(store.ahead.suggestions.first?.message, "The list is short, and l999 and 20 m2 stay.")
     }
 
+    func testLegacySuggestionFeedbackIsNotSentToTheHouseholdAssistant() async throws {
+        let store = store()
+        let url = FileManager.default.temporaryDirectory.appending(path: "ahead-\(UUID()).json")
+        defer { try? FileManager.default.removeItem(at: url) }
+        let old = LookingAhead.State(home: "\(store.demo)|\(store.me)|\(store.partner)", day: day(0),
+                                     declined: ["Old private date"], accepted: ["Old private task"])
+        try JSONEncoder().encode(old).write(to: url)
+        let ahead = LookingAhead(file: url)
+        XCTAssertFalse(ahead.state.declined.isEmpty)
+        var called = false
+        await ahead.update(store, events: [], now: now) { input in
+            called = true
+            XCTAssertTrue(input.declined.isEmpty && input.accepted.isEmpty)
+            return AheadAnswer(suggestions: [], covered: [])
+        }
+        XCTAssertTrue(called)
+    }
+
     func testSuggestionsSavedBeforeChangesStillLoad() throws {
         let old = #"{"home":"h","day":"2026-12-23","today":["a"],"later":{},"answered":{"b":"2027-01-01"},"declined":[],"covered":[],"writtenOn":"","written":[{"id":"a","kind":"other","title":"T","date":0,"message":"M","task":"K","by":0,"steps":[],"notes":"","help":"","personal":false,"origin":"","ai":true}]}"#
         let state = try JSONDecoder().decode(LookingAhead.State.self, from: Data(old.utf8))
@@ -557,17 +603,17 @@ final class LookingAheadTests: XCTestCase {
 
     // MARK: Storage
 
-    func testDatesAreSavedPrivatelyOrSharedAndMergeByField() throws {
+    func testNewDatesAreOnlySavedToTheHousehold() throws {
         var board = Board.example()
         board.dates = [item("Ella’s birthday", .birthday, in: 20), item("Mine", .other, in: 5, personal: true)]
         let rows = try BoardCodec.encode(board, previous: [], now: now)
-        XCTAssertEqual(rows.first { $0.id == "private-date-\(board.dates[1].id)" }?.personal, true)
-        XCTAssertEqual(try BoardCodec.decode(rows).dates.map(\.title).sorted(), ["Ella’s birthday", "Mine"])
+        XCTAssertTrue(rows.allSatisfy(\.isHousehold))
+        XCTAssertEqual(try BoardCodec.decode(rows).dates.map(\.title).sorted(), ["Ella’s birthday"])
     }
 
     func testAskSavesChangesAndUndoesADate() throws {
         let store = store()
-        let run = AgentRun(store: store, personal: false)
+        let run = AgentRun(store: store)
         let reply = run.perform("save_date", arguments: #"{"title":"Car inspection","kind":"inspection","day":"2027-03-03"}"#)
         let ref = String(try XCTUnwrap(reply.firstMatch(of: /d\d+/)).0)
         XCTAssertEqual(store.board.dates.first?.lead, 30)

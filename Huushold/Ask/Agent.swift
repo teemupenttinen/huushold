@@ -71,8 +71,12 @@ struct AgentLog: Codable, Hashable {
 @MainActor
 final class AgentRun {
     private let store: NestStore
-    let personal: Bool
+    private let session: ChatDrafts
     private(set) var lines: [String] = []
+    /// Only the open task can receive a suggestion.
+    private var proposalTarget: NestTask?
+    private(set) var proposal: Suggestion?
+    var canProposeTaskChange: Bool { proposalTarget != nil && proposal == nil }
     private var links: [AgentLog.Link?] = []
     /// The first record a tool call touches: what its line in the chat opens.
     private var subject: AgentLog.Link?
@@ -99,9 +103,9 @@ final class AgentRun {
     /// Saves a calendar event. Replaced in tests.
     var addEvent: (EventDraft) throws -> (id: String, calendar: String) = { try CalendarFeed.shared.add($0) }
 
-    init(store: NestStore, personal: Bool) {
+    init(store: NestStore) {
         self.store = store
-        self.personal = personal
+        session = store.chatDrafts
     }
 
     private var board: Board {
@@ -111,16 +115,19 @@ final class AgentRun {
 
     private var me: String { store.me }
     private var partner: String { store.partner }
-    private func visible(_ isPrivate: Bool) -> Bool { !isPrivate || personal }
 
     // MARK: Context
 
     func context(question: String, attachedList: UUID?, attachedTask: UUID?, topic: UUID? = nil) -> String {
+        let discussion = attachedTask.flatMap { board.tasks[id: $0] }.flatMap { task in
+            attachedList == nil && topic == nil && !task.personal ? task : nil
+        }
+        proposalTarget = discussion?.completed == nil ? discussion : nil
         var out: [String] = []
         let now = Date()
         out.append("Now: \(Self.stamp(now)) (\(now.formatted(.dateTime.weekday(.wide)))).")
         out.append("You act for \(me). Partner: \(partner).")
-        out.append(personal ? "This is \(me)’s private chat. New items are private." : "This is the shared household chat. Both partners see it.")
+        out.append("Both household members see this chat and any changes you make.")
         if let id = attachedTask, let ref = tasks.first(where: { $0.value == id })?.key ?? ref(task: id) {
             out.append("The user opened this chat from task \(ref).")
         }
@@ -129,24 +136,24 @@ final class AgentRun {
         }
 
         out.append("\nOpen tasks:")
-        let open = board.tasks.filter { visible($0.personal) && $0.completed == nil }
+        let open = board.tasks.filter { !$0.personal && $0.completed == nil }
         if open.isEmpty { out.append("(none)") }
-        for task in open.prefix(150) { out.append(describe(task)) }
+        for task in open.prefix(150) { out.append(describe(task, includeComments: task.id != discussion?.id)) }
         let weekAgo = now.addingTimeInterval(-14 * 86_400)
-        let recent = board.tasks.filter { visible($0.personal) && ($0.completed ?? .distantPast) > weekAgo }
+        let recent = board.tasks.filter { !$0.personal && ($0.completed ?? .distantPast) > weekAgo }
         if !recent.isEmpty {
             out.append("\nRecently completed:")
-            for task in recent.prefix(30) { out.append(describe(task)) }
+            for task in recent.prefix(30) { out.append(describe(task, includeComments: task.id != discussion?.id)) }
         }
 
         out.append("\nNotes (the tools call them lists):")
-        let shown = board.lists.filter { visible($0.personal) && ($0.archived == nil || $0.id == attachedList) }
+        let shown = board.lists.filter { !$0.personal && ($0.archived == nil || $0.id == attachedList) }
         if shown.isEmpty { out.append("(none)") }
         var budget = 1500
         for list in shown {
             let ref = ref(list: list.id)!
             out.append(
-                "\(ref) “\(list.title)” \(list.kind.rawValue)\(list.personal ? " private" : "")\(list.pinned ? " pinned" : "")\(list.archived == nil ? "" : " archived"), \(list.remaining) open of \(list.checks.count)"
+                "\(ref) “\(list.title)” \(list.kind.rawValue)\(list.pinned ? " pinned" : "")\(list.archived == nil ? "" : " archived"), \(list.remaining) open of \(list.checks.count)"
             )
             if let named = list.sections, !named.isEmpty {
                 out.append("  sections in order: \(named.joined(separator: ", "))")
@@ -181,7 +188,7 @@ final class AgentRun {
             out.append(line)
         }
 
-        if let calendar = CalendarFeed.shared.notes(members: [me, partner], sample: store.demo, comments: board.comments(on:), ref: ref(event:)) {
+        if let calendar = CalendarFeed.shared.notes(members: [me, partner], sample: store.demo, ref: ref(event:)) {
             out.append("\n" + calendar)
         }
         let calendars = CalendarFeed.shared.writableNames
@@ -189,7 +196,7 @@ final class AgentRun {
             out.append("Calendars create_event can add to, the usual one first: \(calendars.joined(separator: ", ")).")
         }
 
-        let kept = board.dates.filter { visible($0.personal) }
+        let kept = board.dates.filter { !$0.personal }
         if !kept.isEmpty {
             out.append("\nDates to remember (Huushold brings each up in time):")
             for item in kept.prefix(150) {
@@ -199,17 +206,16 @@ final class AgentRun {
                 line += item.years > 0 ? " · every \(item.years) years" : " · once"
                 line += " · brought up \(item.lead) days before"
                 if !item.notes.isEmpty { line += " · notes: \(item.notes.prefix(300))" }
-                if item.personal { line += " · private" }
                 out.append(line)
             }
         }
 
-        let remembered = board.memories.filter { visible($0.personal) }
+        let remembered = board.memories.filter { !$0.personal }
         if !remembered.isEmpty {
             out.append("\nHousehold memory:")
             for memory in remembered.prefix(200) {
                 let topic = memory.topic.map { "[\($0)] " } ?? ""
-                out.append("\(ref(memory: memory.id)) \(topic)\(memory.text)\(memory.personal ? " (private)" : "")")
+                out.append("\(ref(memory: memory.id)) \(topic)\(memory.text)")
             }
         }
 
@@ -221,8 +227,10 @@ final class AgentRun {
 
         // The notes and the chat each have their own room, so a big household never pushes out what was just said.
         out = [String(out.joined(separator: "\n").prefix(60_000))]
-        let chat = board.messages(in: ChatThread(personal: personal, list: attachedList, task: attachedTask, topic: topic)).suffix(8)
-        if !chat.isEmpty {
+        let chat = board.messages(in: ChatThread(list: attachedList, task: attachedTask, topic: topic)).suffix(8)
+        // Keep the existing limits for each source and put comments between the right exchanges.
+        let comments = (discussion?.thread ?? []).suffix(5)
+        if !chat.isEmpty || !comments.isEmpty {
             var said: [(line: ChatLine, words: String, cards: [String])] = []
             out.append("\nEarlier in this chat:")
             for line in chat {
@@ -237,10 +245,13 @@ final class AgentRun {
                 }.joined(separator: "\n")
                 said.append((line, words.withoutReplyLinks, cards))
             }
+            var history = comments.map { ($0.created, describe($0)) }
             for (entry, room) in zip(said, Self.room(for: said.map(\.words.count))) {
-                out.append("\(entry.line.author): \(entry.words.prefix(room))" + (entry.words.count > room ? "… (shortened)" : ""))
-                out += entry.cards
+                let text = "\(entry.line.author): \(entry.words.prefix(room))" + (entry.words.count > room ? "… (shortened)" : "")
+                history.append((entry.line.created, ([text] + entry.cards).joined(separator: "\n")))
             }
+            if !comments.isEmpty { history.sort { $0.0 < $1.0 } }
+            out += history.map { $0.1 }
             if !unwanted.isEmpty {
                 out.append("Pages turned down, don't suggest again: " + unwanted.map { "\($0.title) (\($0.site))" }.joined(separator: "; "))
             }
@@ -266,12 +277,12 @@ final class AgentRun {
         func fits(_ list: NestList) -> Bool {
             words.contains { word in list.title.localizedCaseInsensitiveContains(word) || list.items.contains { $0.contains(word) } }
         }
-        let notes = board.archivedLists.filter { visible($0.personal) && ($0.personal || $0.useForSuggestions) && $0.id != attached }
+        let notes = board.archivedLists.filter { !$0.personal && $0.useForSuggestions && $0.id != attached }
         let about = notes.filter(fits)
         var room = room
         var lines: [String] = []
         for list in (about + notes.filter { note in !about.contains { $0.id == note.id } }).prefix(100) {
-            var line = "\(ref(list: list.id)!) “\(list.title)” \(list.kind.rawValue)\(list.personal ? " private" : "")"
+            var line = "\(ref(list: list.id)!) “\(list.title)” \(list.kind.rawValue)"
             line += " · started \(Day.text(list.created)) · archived \(Day.text(list.archived!))"
             func names(_ items: [ListItem]) -> String {
                 items.prefix(60).map { String($0.title.prefix(80)) }.joined(separator: ", ")
@@ -290,7 +301,11 @@ final class AgentRun {
         return lines
     }
 
-    private func describe(_ task: NestTask) -> String {
+    private func describe(_ comment: TaskComment) -> String {
+        "comment by \(comment.author) \(Self.stamp(comment.created)): \(comment.text.prefix(300))"
+    }
+
+    private func describe(_ task: NestTask, includeComments: Bool) -> String {
         let ref = ref(task: task.id)!
         var line = "\(ref) “\(task.title)” owner \(task.owner)"
         if let due = task.due { line += " · due \(Self.stamp(due))" }
@@ -300,14 +315,13 @@ final class AgentRun {
         case .days(let days): line += " · repeats every \(days) days"
         case .months(let months): line += " · repeats every \(months) months"
         }
-        if task.personal { line += " · private" }
         if !task.notes.isEmpty { line += " · notes: \(task.notes.prefix(300))" }
         for (key, step) in register(steps: task) {
             line += "\n  \(key) [\(step.done ? "x" : " ")] \(step.title) (\(step.owner))"
         }
         for link in task.links ?? [] { line += "\n  saved page \(describe(link))" }
-        for comment in task.thread.suffix(5) {
-            line += "\n  comment by \(comment.author) \(Self.stamp(comment.created)): \(comment.text.prefix(300))"
+        if includeComments {
+            for comment in task.thread.suffix(5) { line += "\n  " + describe(comment) }
         }
         return line
     }
@@ -342,7 +356,7 @@ final class AgentRun {
     // MARK: References
 
     @discardableResult private func ref(task id: UUID) -> String? {
-        guard let task = board.tasks[id: id], visible(task.personal) else { return nil }
+        guard let task = board.tasks[id: id], !task.personal else { return nil }
         if let key = tasks.first(where: { $0.value == id })?.key { return key }
         counter += 1
         tasks["t\(counter)"] = id
@@ -350,7 +364,7 @@ final class AgentRun {
     }
 
     @discardableResult private func ref(list id: UUID) -> String? {
-        guard let list = board.lists[id: id], visible(list.personal) else { return nil }
+        guard let list = board.lists[id: id], !list.personal else { return nil }
         if let key = lists.first(where: { $0.value == id })?.key { return key }
         counter += 1
         lists["l\(counter)"] = id
@@ -358,8 +372,8 @@ final class AgentRun {
     }
 
     func ref(item id: UUID, in list: UUID) -> String {
+        guard let listRef = ref(list: list) else { return "l?" }
         if let key = items.first(where: { $0.value.item == id })?.key { return key }
-        let listRef = ref(list: list) ?? "l?"
         let count = items.keys.filter { $0.hasPrefix(listRef + ".") }.count
         let key = "\(listRef).\(count + 1)"
         items[key] = (list, id)
@@ -395,8 +409,8 @@ final class AgentRun {
         case .list: return ref(list: link.id)
         case .routine: return ref(routine: link.id)
         case .area: return nil
-        case .memory: return board.memories[id: link.id].flatMap { visible($0.personal) ? ref(memory: link.id) : nil }
-        case .date: return board.dates[id: link.id].flatMap { visible($0.personal) ? ref(date: link.id) : nil }
+        case .memory: return board.memories[id: link.id].flatMap { !$0.personal ? ref(memory: link.id) : nil }
+        case .date: return board.dates[id: link.id].flatMap { !$0.personal ? ref(date: link.id) : nil }
         }
     }
 
@@ -438,12 +452,12 @@ final class AgentRun {
 
     func title(of link: AgentLog.Link) -> String? {
         switch link.kind {
-        case .task: board.tasks[id: link.id]?.title
-        case .list: board.lists[id: link.id]?.title
-        case .memory: board.memories[id: link.id]?.text
+        case .task: board.tasks[id: link.id].flatMap { $0.personal ? nil : $0.title }
+        case .list: board.lists[id: link.id].flatMap { $0.personal ? nil : $0.title }
+        case .memory: board.memories[id: link.id].flatMap { $0.personal ? nil : $0.text }
         case .routine: board.routines[id: link.id]?.title
         case .area: nil
-        case .date: board.dates[id: link.id]?.title
+        case .date: board.dates[id: link.id].flatMap { $0.personal ? nil : $0.title }
         }
     }
 
@@ -499,15 +513,25 @@ final class AgentRun {
 
     // MARK: Tools
 
+    private static func tool(_ name: String, _ about: String, _ properties: [String: Any], _ required: [String]) -> [String: Any] {
+        [
+            "type": "function", "name": name, "description": about,
+            "parameters": [
+                "type": "object", "properties": properties, "required": required, "additionalProperties": false,
+            ],
+        ]
+    }
+
+    static let proposalTool = tool(
+        "propose_task_change",
+        "Offer new steps OR a future due date for the attached task. This displays one review card and changes nothing until accepted.",
+        [
+            "task": ["type": "string", "description": "Ref of the task this discussion is about."],
+            "steps": ["type": "array", "items": ["type": "string"], "description": "New steps only. Empty for a due date."] as [String: Any],
+            "due": ["type": "string", "description": "Local YYYY-MM-DD or YYYY-MM-DD HH:MM. Empty for steps."],
+        ], ["task"])
+
     static let tools: [[String: Any]] = {
-        func tool(_ name: String, _ about: String, _ properties: [String: Any], _ required: [String]) -> [String: Any] {
-            [
-                "type": "function", "name": name, "description": about,
-                "parameters": [
-                    "type": "object", "properties": properties, "required": required, "additionalProperties": false,
-                ],
-            ]
-        }
         let text: [String: Any] = ["type": "string"]
         let texts: [String: Any] = ["type": "array", "items": text]
         let flag: [String: Any] = ["type": "boolean"]
@@ -652,6 +676,7 @@ final class AgentRun {
 
     /// Runs one tool call and returns the result for the model.
     func perform(_ name: String, arguments: String) -> String {
+        guard session === store.chatDrafts else { return "Error: the household changed." }
         guard let args = try? JSONSerialization.jsonObject(with: Data(arguments.utf8)) as? [String: Any] else {
             return "Error: the arguments weren’t valid JSON."
         }
@@ -735,14 +760,14 @@ final class AgentRun {
 
     private func findTask(_ args: Args) throws -> NestTask {
         let key = try args.required("task")
-        guard let id = tasks[key], let task = board.tasks[id: id] else {
+        guard let id = tasks[key], let task = board.tasks[id: id], !task.personal else {
             throw AgentError(text: "No task \(key). It may have been deleted.")
         }
         return task
     }
 
     private func findList(_ key: String) throws -> NestList {
-        guard let id = lists[key], let list = board.lists[id: id] else {
+        guard let id = lists[key], let list = board.lists[id: id], !list.personal else {
             throw AgentError(text: "No note \(key). It may have been deleted.")
         }
         return list
@@ -759,7 +784,7 @@ final class AgentRun {
     /// Reuses an existing topic's spelling, so "kids" files with "Kids".
     private func topicName(_ text: String?) -> String? {
         guard let text = text?.trimmed, !text.isEmpty else { return nil }
-        let known = board.memories.compactMap(\.topic)
+        let known = board.memories.filter { !$0.personal }.compactMap(\.topic)
         return known.first { $0.lowercased() == text.lowercased() } ?? text.prefix(1).uppercased() + text.dropFirst()
     }
 
@@ -837,9 +862,29 @@ final class AgentRun {
 
     private func run(_ name: String, _ args: Args) throws -> String {
         switch name {
+        case "propose_task_change":
+            let task = try findTask(args)
+            guard canProposeTaskChange, let target = proposalTarget, task.id == target.id,
+                !task.personal, task.completed == nil, task.title == target.title
+            else { throw AgentError(text: "Only one proposal for the task open in this discussion is allowed.") }
+            let additions = args.texts("steps")
+            let due = args.text("due") ?? ""
+            guard additions.isEmpty != due.isEmpty else { throw AgentError(text: "Provide either steps or a due date.") }
+            if !additions.isEmpty {
+                guard task.owner == target.owner, additions.count <= 100, additions.allSatisfy({ (1...500).contains($0.count) }),
+                    let card = task.stepSuggestion(additions)
+                else { throw AgentError(text: "Offer only new, short steps for the same owner.") }
+                proposal = card
+            } else {
+                guard let proposed = try date(due) ?? nil, proposed > .now, task.due == target.due, task.due != proposed
+                else { throw AgentError(text: "Offer a new future date for an unchanged task.") }
+                proposal = task.dueSuggestion(proposed)
+            }
+            return "Ready for review. Nothing has been applied. Do not apply this proposal yourself."
+
         case "create_task":
             let title = try args.required("title")
-            var task = NestTask(title: title, owner: try person(args.text("owner")) ?? me, personal: personal)
+            var task = NestTask(title: title, owner: try person(args.text("owner")) ?? me)
             if let due = try date(args.text("due")) { task.due = due }
             task.notes = args.text("notes") ?? ""
             task.repeats = Self.rhythm(args) ?? .never
@@ -946,8 +991,7 @@ final class AgentRun {
             let entries = args.objects("items").compactMap(Self.item)
             guard entries.count <= 300 else { throw AgentError(text: "At most 300 items.") }
             let list = NestList(
-                title: title, kind: kind, pinned: args.flag("pinned") ?? false, personal: personal,
-                useForSuggestions: !personal, items: entries)
+                title: title, kind: kind, pinned: args.flag("pinned") ?? false, items: entries)
             touch(list: list.id)
             board.lists.insert(list, at: 0)
             let ref = ref(list: list.id)!
@@ -998,7 +1042,7 @@ final class AgentRun {
             var summary: [String] = []
             for change in args.objects("changes") {
                 let key = try change.required("item")
-                guard let found = items[key], var list = board.lists[id: found.list],
+                guard let found = items[key], var list = board.lists[id: found.list], !list.personal,
                     var item = list.items[id: found.item]
                 else { throw AgentError(text: "No item \(key). It may have been removed.") }
                 let before = item
@@ -1027,7 +1071,7 @@ final class AgentRun {
         case "remove_items":
             var removed: [String: [String]] = [:]
             for key in args.texts("items") {
-                guard let found = items[key], var list = board.lists[id: found.list],
+                guard let found = items[key], var list = board.lists[id: found.list], !list.personal,
                     let item = list.items[id: found.item]
                 else { throw AgentError(text: "No item \(key). It may have been removed already.") }
                 touch(list: list.id)
@@ -1094,7 +1138,7 @@ final class AgentRun {
 
         case "remember":
             let text = try args.required("text")
-            var memory = Memory(text: text, source: "Ask Huushold · \(me)", personal: personal)
+            var memory = Memory(text: text, source: "Ask Huushold · \(me)")
             memory.topic = topicName(args.text("topic"))
             memory.added = .now
             touch(memory: memory.id)
@@ -1104,7 +1148,7 @@ final class AgentRun {
 
         case "update_memory":
             let key = try args.required("memory")
-            guard let id = memories[key], var memory = board.memories[id: id] else {
+            guard let id = memories[key], var memory = board.memories[id: id], !memory.personal else {
                 throw AgentError(text: "No memory \(key).")
             }
             let before = memory
@@ -1118,7 +1162,7 @@ final class AgentRun {
 
         case "forget":
             let key = try args.required("memory")
-            guard let id = memories[key], let memory = board.memories[id: id] else {
+            guard let id = memories[key], let memory = board.memories[id: id], !memory.personal else {
                 throw AgentError(text: "No memory \(key).")
             }
             touch(memory: id)
@@ -1128,9 +1172,9 @@ final class AgentRun {
 
         case "save_date":
             let key = args.text("date") ?? ""
-            let known = dates[key].flatMap { board.dates[id: $0] }
+            let known = dates[key].flatMap { board.dates[id: $0] }.flatMap { $0.personal ? nil : $0 }
             if !key.isEmpty, known == nil { throw AgentError(text: "No date \(key).") }
-            var item = known ?? KeyDate(title: "", day: "", personal: personal)
+            var item = known ?? KeyDate(title: "", day: "")
             let kind = args.text("kind").flatMap(KeyDate.Kind.init(rawValue:))
             if let kind, kind != item.kind || known == nil { (item.kind, item.lead, item.years) = (kind, kind.lead, kind.years) }
             if let title = args.text("title"), !title.isEmpty { item.title = title }
@@ -1150,7 +1194,7 @@ final class AgentRun {
 
         case "delete_date":
             let key = try args.required("date")
-            guard let id = dates[key], let item = board.dates[id: id] else { throw AgentError(text: "No date \(key).") }
+            guard let id = dates[key], let item = board.dates[id: id], !item.personal else { throw AgentError(text: "No date \(key).") }
             touch(date: id)
             board.dates[id: id] = nil
             say(String(localized: "Deleted the date “\(item.title)”"))
@@ -1165,7 +1209,7 @@ final class AgentRun {
             }
             guard !found.isEmpty else { throw AgentError(text: "Give at least one page.") }
             let title: String
-            if let id = tasks[target], let task = board.tasks[id: id] {
+            if let id = tasks[target], let task = board.tasks[id: id], !task.personal {
                 touch(task: id)
                 for link in found { board.save(link, task: id) }
                 title = task.title

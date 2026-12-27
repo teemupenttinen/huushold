@@ -105,7 +105,7 @@ private struct AheadConsent: ViewModifier {
             Button("Not now", role: .cancel) { offered = true }
         } message: {
             Text(
-                "Once a day, and when you open the app with new tasks, Huushold sends your shared tasks, notes, archived notes, routines, memory and dates, how often tasks were put off and groceries bought, which suggestions you took or turned down, and the next four months of the calendars you chose, to \(service). Private items aren’t sent. Nothing changes until you tap a suggestion. You can turn this off under Dates to remember."
+                "Once a day and when you open the app with new tasks, Huushold sends \(service) your tasks, notes, archived notes, routines, memory and dates. It also sends how often tasks were put off and groceries bought, which suggestions you took or turned down, and the next four months of the calendars you chose. Nothing changes until you tap a suggestion. You can turn this off under Dates to remember."
             )
         }
     }
@@ -116,8 +116,7 @@ private struct AheadCard: View {
     let suggestion: AheadSuggestion
 
     private var people: [String] {
-        if suggestion.personal { return [store.me] }
-        return suggestion.owner == store.partner ? [store.partner, store.me] : [store.me, store.partner]
+        suggestion.owner == store.partner ? [store.partner, store.me] : [store.me, store.partner]
     }
 
     var body: some View {
@@ -147,9 +146,6 @@ private struct AheadCard: View {
                         .contentShape(Rectangle())
                 }.accessibilityLabel("More about \(suggestion.title)").accessibilityIdentifier("ahead.more")
             }
-            if !suggestion.personal, suggestion.options == nil {
-                Text("Create a task for").font(.nest(14, .medium)).foregroundStyle(Color.ink).padding(.leading, 36).padding(.bottom, -4)
-            }
             if let options = suggestion.options {
                 // Side by side when they fit.
                 ViewThatFits(in: .horizontal) {
@@ -157,16 +153,17 @@ private struct AheadCard: View {
                     VStack(alignment: .leading, spacing: 8) { choices(options) }
                 }.padding(.leading, 36)
             } else {
+                Text("Create a task for").font(.nest(14, .medium)).foregroundStyle(Color.ink).padding(.leading, 36).padding(.bottom, -4)
                 HStack(spacing: 8) {
                     ForEach(people, id: \.self) { name in
                         Button { store.ahead.take(suggestion, owner: name, in: store) } label: {
                             HStack(spacing: 8) {
                                 NestAvatar(name: name, size: 22)
-                                Text(suggestion.personal ? String(localized: "Create a task") : name).font(.nest(14, .medium)).foregroundStyle(Color.ink).lineLimit(1)
+                                Text(name).font(.nest(14, .medium)).foregroundStyle(Color.ink).lineLimit(1)
                             }
                             .padding(.leading, 8).padding(.trailing, 14).frame(minHeight: 38).background(Color.field, in: Capsule())
                         }
-                        .buttonStyle(.plain).accessibilityLabel(suggestion.personal ? "Create a task" : "Create a task for \(name)")
+                        .buttonStyle(.plain).accessibilityLabel("Create a task for \(name)")
                     }
                 }.padding(.leading, 36)
             }
@@ -192,8 +189,7 @@ private struct AheadCard: View {
         }
         let day = Date.FormatStyle.dateTime.day().month(.abbreviated)
         let by = suggestion.timed == true ? IdeaChange.when(suggestion.by) : suggestion.by.formatted(day)
-        let own = suggestion.personal ? String(localized: "Only you see this") : ""
-        return [[String(localized: "“\(suggestion.task)” by \(by)"), suggestion.origin, own].filter { !$0.isEmpty }.joined(separator: " · ")]
+        return [[String(localized: "“\(suggestion.task)” by \(by)"), suggestion.origin].filter { !$0.isEmpty }.joined(separator: " · ")]
     }
 }
 
@@ -273,7 +269,7 @@ struct DatesView: View {
                     Text(
                         route == nil
                             ? "Connect OpenAI in Household settings to get suggestions of things to add or do, from your notes, tasks and calendar."
-                            : "Once a day it looks through your shared tasks, notes, memory and calendar for what’s missing, what’s stuck and what’s coming. Up to three suggestions a day, and nothing changes until you tap one."
+                            : "Once a day Huushold checks your tasks, notes, memory and calendar for what’s missing, what’s stuck and what’s coming up. You get up to three suggestions a day. Nothing changes until you tap one."
                     ).font(.nest(13, .regular)).foregroundStyle(Color.muted)
                 }
             }.page()
@@ -312,7 +308,7 @@ struct DatesView: View {
         let away = AheadSuggestion.distance(Day.between(.now, item.date))
         return line(
             item.kind.icon, item.title,
-            [age, away.prefix(1).uppercased() + away.dropFirst(), item.personal ? String(localized: "Only you") : "", origin].filter { !$0.isEmpty }.joined(separator: " · "),
+            [age, away.prefix(1).uppercased() + away.dropFirst(), origin].filter { !$0.isEmpty }.joined(separator: " · "),
             item.date)
     }
 
@@ -333,8 +329,8 @@ struct DateEditor: View {
     @State var item: KeyDate
     let existing: Bool
     private static let leads: [(Int, LocalizedStringKey)] = [
-        (7, "1 week before"), (14, "2 weeks before"), (21, "3 weeks before"), (30, "1 month before"), (42, "6 weeks before"),
-        (60, "2 months before"), (90, "3 months before"),
+        (7, "1 week before"), (14, "2 weeks before"), (21, "3 weeks before"), (30, "\(30) days before"), (42, "6 weeks before"),
+        (60, "\(60) days before"), (90, "\(90) days before"),
     ]
 
     var body: some View {
@@ -353,7 +349,7 @@ struct DateEditor: View {
             TextField(item.kind.example, text: $item.title).listFieldStyle().accessibilityIdentifier("date.title")
             VStack(spacing: 0) {
                 DatePicker(item.kind == .birthday ? "Birthday" : "Date", selection: $item.date, displayedComponents: .date)
-                    .frame(minHeight: 48)
+                    .frame(minHeight: 48).accessibilityIdentifier("date.day")
                 if item.kind == .birthday {
                     Text("With the year of birth, Huushold also knows the age.").font(.nest(13, .regular)).foregroundStyle(Color.muted)
                         .frame(maxWidth: .infinity, alignment: .leading).padding(.bottom, 6)
@@ -363,14 +359,18 @@ struct DateEditor: View {
                         Text("Once").tag(0)
                         Text("Every year").tag(1)
                         ForEach([2, 3, 5, 10], id: \.self) { Text("Every \($0) years").tag($0) }
-                    }
+                    }.accessibilityIdentifier("date.repeat")
                 }
-                choice("Bring it up") {
-                    Picker("Bring it up", selection: $item.lead) {
+                choice("Show on Home") {
+                    Picker("Show on Home", selection: $item.lead) {
                         ForEach(Self.leads, id: \.0) { Text($0.1).tag($0.0) }
                         if !Self.leads.contains(where: { $0.0 == item.lead }) { Text("\(item.lead) days before").tag(item.lead) }
-                    }
+                    }.accessibilityIdentifier("date.lead")
                 }
+                Text(preview(at: .now))
+                    .font(.nest(14)).foregroundStyle(Color.violet)
+                    .frame(maxWidth: .infinity, alignment: .leading).fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("date.preview")
             }
             TextField("Good to know, like sizes and wishes", text: $item.notes, axis: .vertical).lineLimit(2...6).listFieldStyle()
             if existing {
@@ -384,10 +384,19 @@ struct DateEditor: View {
                     store.board.dates[id: item.id] = nil
                     dismiss()
                 }.font(.nest(15, .medium)).foregroundStyle(.red)
-            } else {
-                Toggle("Only me", isOn: $item.personal).tint(.violet)
             }
         }
+    }
+
+    private func preview(at now: Date) -> LocalizedStringKey {
+        guard let next = item.occurrence(from: now), let start = next.suggestionStart else {
+            return "Change the date to use it again"
+        }
+        if next.skipped { return "Not needed this time" }
+        if next.isBirthday(of: store.me) { return "You won’t get a suggestion for your own birthday." }
+        let day = start.formatted(.dateTime.day().month(.defaultDigits).year())
+        if next.isTime(now) { return "A suggestion can appear today (from \(day))." }
+        return "A suggestion can appear from \(day)."
     }
 
     private func choice(_ title: LocalizedStringKey, @ViewBuilder _ picker: () -> some View) -> some View {

@@ -7,7 +7,7 @@ struct DoneBy: View {
 
     var body: some View {
         let label = Label("Completed by \(task.doer)", systemImage: "checkmark.circle")
-        if task.personal || task.completed == nil {
+        if task.completed == nil {
             label
         } else {
             Menu {

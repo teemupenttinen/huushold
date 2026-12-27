@@ -1,48 +1,69 @@
 import Foundation
 
-/// A task or routine among the things to do on Home.
+/// One short list on Home. A single extra row takes as much room as “Show all”.
+struct HomeSection<Item> {
+    let items: [Item]
+    let hiddenCount: Int
+
+    init(_ items: [Item], showing count: Int) {
+        self.items = items
+        let extra = items.count - count
+        hiddenCount = extra > 1 ? extra : 0
+    }
+
+    func rows(expanded: Bool = false) -> ArraySlice<Item> {
+        items.dropLast(expanded ? 0 : hiddenCount)
+    }
+}
+
+extension HomeSection where Item == Routine {
+    var totalMinutes: Int { items.totalMinutes }
+}
+
+/// Open work has separate previews. Finished work shares one timeline.
 enum HomeThing: Hashable {
     case task(UUID), routine(UUID)
 
-    /// What this person could do now, the most fitting first: due by today, their routines, things already begun,
-    /// then what's coming up. Nothing that waits for the partner.
-    static func order(_ board: Board, for me: String, now: Date = .now) -> [HomeThing] {
+    private static let homeLimit = 3
+
+    static func tasks(_ board: Board, for me: String, adding: Bool = false, now: Date = .now) -> HomeSection<NestTask> {
         let calendar = Calendar.current
         let today = calendar.startOfDay(for: now)
         let tomorrow = calendar.date(byAdding: .day, value: 1, to: today)!
         let soon = calendar.date(byAdding: .day, value: 4, to: today)!
-        let tasks = board.tasks.filter { $0.completed == nil && $0.concerns(me) }
-            .map { task -> (thing: HomeThing, rank: Int, due: Date, created: Date) in
+        let open = board.tasks.filter { $0.completed == nil }
+        // Due by today, then work in progress, then upcoming tasks. A step can make a task mine.
+        let mine = open.filter { $0.concerns(me) }
+            .map { task -> (task: NestTask, rank: Int, due: Date) in
                 let begun = task.steps.contains(where: \.done)
                 let rank: Int
                 switch task.due {
                 case let due? where due < tomorrow: rank = begun ? 0 : 1
-                case _ where begun: rank = 3
-                case let due? where due < soon: rank = 4
-                case nil: rank = 5
-                default: rank = 6
+                case _ where begun: rank = 2
+                case let due? where due < soon: rank = 3
+                case nil: rank = 4
+                default: rank = 5
                 }
-                return (.task(task.id), rank, task.due ?? .distantFuture, task.created)
+                return (task, rank, task.due ?? .distantFuture)
             }
-        let routines = board.routines.filter { $0.due && $0.owner == me }
-            .map { (thing: HomeThing.routine($0.id), rank: 2, due: Date.distantFuture, created: $0.lastDone ?? .distantPast) }
-        return (tasks + routines).sorted { ($0.rank, $0.due, $0.created) < ($1.rank, $1.due, $1.created) }.map(\.thing)
+            .sorted { ($0.rank, $0.due, $0.task.created) < ($1.rank, $1.due, $1.task.created) }
+            .map(\.task)
+        let known = Set(mine.map(\.id))
+        let all = mine + open.filter { !known.contains($0.id) }
+
+        // Keep newly typed lines visible, even when the preview was already full.
+        let recent = open.filter { $0.previous == nil && now.timeIntervalSince($0.created) < 600 }
+            .sorted { $0.created > $1.created }.prefix(adding ? .max : homeLimit)
+        let first = Set(all.prefix(homeLimit).map(\.id)).union(recent.map(\.id))
+        let shown = all.filter { first.contains($0.id) }
+        return HomeSection(shown + all.filter { !first.contains($0.id) }, showing: shown.count)
     }
 
-    /// What Home shows: the first few of their own, and the rest behind one line. Something just added also shows,
-    /// so it doesn't seem to vanish. One left over is shown too, as the line would take the same room.
-    static func home(_ board: Board, for me: String, adding: Bool = false, now: Date = .now) -> (shown: [HomeThing], rest: [HomeThing]) {
-        let mine = order(board, for: me, now: now)
-        let known = Set(mine)
-        let others = board.tasks.filter { $0.completed == nil }.map { HomeThing.task($0.id) } + board.routines.filter(\.due).map { .routine($0.id) }
-        let all = mine + others.filter { !known.contains($0) }
-        let new = board.tasks.filter { $0.completed == nil && $0.previous == nil && now.timeIntervalSince($0.created) < 600 }
-            .sorted { $0.created > $1.created }.prefix(adding ? .max : homeLimit).map { HomeThing.task($0.id) }
-        let first = Set(mine.prefix(homeLimit)).union(new)
-        let rest = all.filter { !first.contains($0) }
-        return rest.count == 1 ? (all, []) : (all.filter(first.contains), rest)
+    static func routines(_ board: Board, for me: String) -> HomeSection<Routine> {
+        let due = board.routines.filter(\.due)
+        let mine = due.filter { $0.owner == me }.sorted { ($0.lastDone ?? .distantPast) < ($1.lastDone ?? .distantPast) }
+        return HomeSection(mine + due.filter { $0.owner != me }, showing: homeLimit)
     }
-    static let homeLimit = 3
 
     /// What either of them finished on this day, tasks and routines, the latest first.
     static func done(_ board: Board, on day: Date = .now) -> [HomeThing] {

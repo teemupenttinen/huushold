@@ -176,6 +176,7 @@ struct Routine: Identifiable, Codable, Hashable {
     var pausedTogether: Bool? = nil
 
     var due: Bool { !paused && elapsed >= interval }
+    var doneToday: Bool { lastDone.map { Calendar.current.isDateInToday($0) } ?? false }
     /// Days into its rhythm. Without a day to count from, it's due.
     var elapsed: Int { countsFrom.map { Self.days(from: $0, to: .now) } ?? interval }
     var freshness: Double { max(0, 1 - Double(elapsed) / Double(max(1, interval))) }
@@ -205,7 +206,28 @@ struct Routine: Identifiable, Codable, Hashable {
     }
 }
 
+/// Today's work in one room or across the whole household.
+enum RoutineStatus: Equatable {
+    case due(count: Int, minutes: Int)
+    case doneToday, nothingDue, paused
+
+    init(_ routines: [Routine]) {
+        let due = routines.filter(\.due)
+        if !due.isEmpty {
+            self = .due(count: due.count, minutes: due.totalMinutes)
+        } else if routines.contains(where: { !$0.paused && $0.doneToday }) {
+            self = .doneToday
+        } else if !routines.isEmpty && routines.allSatisfy(\.paused) {
+            self = .paused
+        } else {
+            self = .nothingDue
+        }
+    }
+}
+
 extension Array where Element == Routine {
+    var totalMinutes: Int { reduce(0) { $0 + $1.minutes } }
+
     /// The average freshness from 0 to 1, leaving out paused routines. Nil when there are no others.
     var freshness: Double? {
         let active = filter { !$0.paused }
@@ -214,7 +236,7 @@ extension Array where Element == Routine {
 }
 
 struct Suggestion: Codable, Hashable, Identifiable {
-    enum Kind: String, Codable { case tasks, list, add, link, memory }
+    enum Kind: String, Codable { case tasks, list, add, link, memory, steps, due }
     var id = UUID()
     var kind: Kind
     var title: String
@@ -223,13 +245,19 @@ struct Suggestion: Codable, Hashable, Identifiable {
     var source: UUID? = nil
     var appliedIDs: [UUID] = []
     var appliedAt: Date? = nil
+    /// Task proposals carry their original values for a guarded Apply and Undo.
+    var due: Date? = nil
+    var previousDue: Date? = nil
+    var stepOwner: String? = nil
+    /// Both partners can accept the same proposal before syncing. Use the same step IDs.
+    var stepIDs: [UUID]? = nil
 }
 
 struct ChatLine: Identifiable, Codable, Hashable {
     var id = UUID()
     var author: String
     var text: String
-    var personal: Bool
+    var personal = false  // Read legacy records without changing their audience.
     var assistant = false
     var via = ""
     var suggestion: Suggestion? = nil
@@ -250,8 +278,7 @@ struct ChatLine: Identifiable, Codable, Hashable {
 }
 
 /// One change to the board: who did what, when, with the record before and
-/// after so it can be restored. Entries sync like other records: household
-/// changes to the shared zone, private changes to the member's own zone.
+/// after so it can be restored. Entries sync with the household.
 struct HistoryEntry: Identifiable, Codable, Hashable {
     enum Kind: String, Codable { case added, edited, removed }
     var id = UUID()
@@ -311,11 +338,6 @@ struct Board: Codable, Equatable {
         return board
     }
 }
-/// Who can see something. In English it's the tab's name too, but other languages need their own word.
-enum Scope {
-    static var household: String { String(localized: "scope.household", defaultValue: "Household") }
-}
-
 extension String {
     var trimmed: String { trimmingCharacters(in: .whitespacesAndNewlines) }
 }

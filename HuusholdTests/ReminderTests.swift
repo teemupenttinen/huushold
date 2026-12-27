@@ -16,13 +16,13 @@ final class ReminderTests: XCTestCase {
         let tasks = [
             NestTask(title: "Later", owner: "Anna", due: at(9, day: 24)),
             NestTask(title: "Soon", owner: "Anna", due: at(18)),
-            NestTask(title: "Private", owner: "Anna", personal: true, due: at(19)),
+            NestTask(title: "Legacy private task", owner: "Anna", personal: true, due: at(19)),
             NestTask(title: "Partner's", owner: "Mikko", due: at(18)),
             NestTask(title: "Passed", owner: "Anna", due: at(11)),
             NestTask(title: "Done", owner: "Anna", due: at(18), completed: now),
             NestTask(title: "Undated", owner: "Anna"),
         ]
-        XCTAssertEqual(TaskAlert.plan(tasks, for: "Anna", now: now).map(\.title), ["Soon", "Private", "Later"])
+        XCTAssertEqual(TaskAlert.plan(tasks, for: "Anna", now: now).map(\.title), ["Soon", "Later"])
         XCTAssertEqual(TaskAlert.plan(tasks, for: "Mikko", now: now).map(\.title), ["Partner's"])
     }
 
@@ -121,6 +121,8 @@ final class ReminderTests: XCTestCase {
 
     func testAddingByVoiceUsesHouseholdListsOnly() throws {
         let store = NestStore(ephemeral: true)
+        let hidden = NestList(title: "Legacy gift ideas", personal: true)
+        store.board.lists.append(hidden)
         let lists = SpokenActions.lists(store)
         XCTAssertEqual(lists.first?.title, "Groceries")
         XCTAssertFalse(lists.contains { $0.personal || $0.kind == .schedule || $0.kind == .template })
@@ -132,7 +134,6 @@ final class ReminderTests: XCTestCase {
         XCTAssertEqual(items.first { $0.title == "Milk" }?.section, "Chilled")
         XCTAssertEqual(items.first { $0.title == "Clementines" }?.detail, "7×", "adds to the entry already there")
 
-        let hidden = try XCTUnwrap(store.board.lists.first { $0.personal })
         XCTAssertThrowsError(try SpokenActions.add("a watch", to: hidden.id, store: store))
         XCTAssertEqual(store.board.lists[id: hidden.id], hidden)
     }

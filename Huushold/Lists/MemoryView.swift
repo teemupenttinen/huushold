@@ -5,10 +5,7 @@ struct MemoryView: View {
     @State private var choosing = false
     @State private var editing: Memory?
     @State private var removing: Memory?
-    @State private var personal = false
     @State private var search = ""
-    /// Whose memories to show; nil shows all, true only the private ones.
-    @State private var scope: Bool?
     @State private var topic: String?
     @State private var highlighted: UUID?
     @AppStorage("dismissedPackingHints") private var dismissedHints = ""
@@ -50,9 +47,8 @@ struct MemoryView: View {
                 }
                 VStack(alignment: .leading, spacing: 8) {
                     NestHeading("Suggestions") { EmptyView() }
-                    Toggle("Use shared notes for suggestions", isOn: $store.board.useSuggestions)
+                    Toggle("Use notes for suggestions", isOn: $store.board.useSuggestions)
                         .font(.nest(17, .regular)).tint(.violet)
-                    Text("Private notes stay out of shared suggestions.").font(.nest(14)).foregroundStyle(Color.muted)
                     Button {
                         withAnimation { choosing.toggle() }
                     } label: {
@@ -63,7 +59,7 @@ struct MemoryView: View {
                         }.font(.nest(15, .regular)).foregroundStyle(Color.muted).frame(minHeight: 44).contentShape(Rectangle())
                     }
                     if choosing {
-                        ForEach(store.board.lists.filter { !$0.personal }) { list in
+                        ForEach(store.board.lists) { list in
                             Toggle(
                                 list.title,
                                 isOn: Binding(
@@ -82,7 +78,6 @@ struct MemoryView: View {
             store.focusMemory = nil
             search = ""
             topic = nil
-            scope = nil
             try? await Task.sleep(for: .milliseconds(300))
             withAnimation { reader.scrollTo(id, anchor: .center) }
             highlighted = id
@@ -119,8 +114,7 @@ struct MemoryView: View {
     private var shown: [Memory] {
         let words = search.lowercased().split(separator: " ")
         return store.board.memories.filter { memory in
-            (scope == nil || scope == memory.personal)
-                && (topic == nil || memory.topic == topic)
+            (topic == nil || memory.topic == topic)
                 && words.allSatisfy {
                     memory.text.lowercased().contains($0) || (memory.topic ?? "").lowercased().contains($0)
                         || memory.source.lowercased().contains($0)
@@ -129,7 +123,7 @@ struct MemoryView: View {
         .sorted { ($0.added ?? .distantPast) > ($1.added ?? .distantPast) }
     }
 
-    /// Search, filter by who can see it, and browse by topic.
+    /// Search and browse by topic.
     @ViewBuilder private var browser: some View {
         HStack {
             Image(systemName: "magnifyingglass").foregroundStyle(Color.muted)
@@ -142,7 +136,6 @@ struct MemoryView: View {
                 }.accessibilityLabel("Clear search")
             }
         }.font(.nest(16)).listFieldStyle()
-        Segments(options: [(nil, "All"), (false, "\(Scope.household)"), (true, "Only me")], selected: scope) { scope = $0 }
         if !topics.isEmpty {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
@@ -191,7 +184,7 @@ struct MemoryView: View {
     }
 
     private func savedContent(_ memory: Memory) -> some View {
-        let origin = memory.personal ? String(localized: "Only you") : memory.source.isEmpty ? Scope.household : memory.source
+        let origin = memory.source.isEmpty ? String(localized: "Household") : memory.source
         let added = memory.added?.formatted(date: .abbreviated, time: .omitted)
         return HStack(alignment: .top, spacing: 8) {
             VStack(alignment: .leading, spacing: 4) {
@@ -216,13 +209,9 @@ struct MemoryView: View {
                 .font(.nest(15, .semibold)).foregroundStyle(Color.violet)
             Text(hint.text).font(.nest(17, .medium))
             Text("It’s on both \(hint.source).").font(.nest(14)).foregroundStyle(Color.muted)
-            Picker("Who can see it?", selection: $personal) {
-                Text(Scope.household).tag(false)
-                Text("Only you").tag(true)
-            }.pickerStyle(.segmented)
             HStack {
                 Button("Remember") {
-                    let memory = Memory(text: hint.text, source: "\(hint.source) · \(store.me)", personal: personal)
+                    let memory = Memory(text: hint.text, source: "\(hint.source) · \(store.me)")
                     store.board.memories.append(memory)
                     dismissHint(hint)
                 }.buttonStyle(.borderedProminent).tint(.ink).foregroundStyle(Color.paper)
@@ -265,12 +254,6 @@ struct MemoryEditor: View {
                     }.labelStyle(.iconOnly)
                 }
             }.listFieldStyle()
-            if !existing { Toggle("Only me", isOn: $memory.personal).tint(.violet) }
-            Label(
-                memory.personal
-                    ? "Only you can see this memory." : "Anyone in the household can see and edit this memory.",
-                systemImage: memory.personal ? "lock" : "person.2"
-            ).font(.nest(14)).foregroundStyle(Color.muted)
         }.presentationDetents([.medium, .large])
     }
 }

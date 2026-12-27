@@ -47,7 +47,7 @@ private enum Peek: Identifiable {
 
     @MainActor init?(_ link: ReplyLink, in store: NestStore) {
         switch link {
-        case .event(let event): self = .page(.event(store.current(event)))
+        case .event(let event): self = .page(.event(event))
         case .record(let record):
             guard store.exists(record) else { return nil }
             switch record.kind {

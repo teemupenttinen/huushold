@@ -52,6 +52,14 @@ struct KeyDate: Identifiable, Codable, Hashable {
         else { return nil }
         return calendar.dateComponents([.year], from: first, to: date).year
     }
+
+    /// The editor previews the same occurrence Home will consider, even for an unsaved date.
+    func occurrence(from now: Date) -> Coming? {
+        guard !personal, let next = next(from: now) else { return nil }
+        return Coming(
+            key: "date|\(id)|\(Day.text(next))", source: .date(id), kind: kind, title: title, date: next,
+            lead: lead, turns: turns(on: next), notes: notes, skipped: skipped == Day.text(next))
+    }
 }
 
 /// Whole days as text.
@@ -172,16 +180,28 @@ struct Coming: Equatable, Identifiable {
     var lead: Int
     var turns: Int? = nil
     var notes = ""
-    /// Only this person can see where it comes from.
-    var personal = false
     /// This person's own birthday isn't theirs to plan.
     var mine = false
-    /// The partner's birthday: what's done about it stays private.
-    var surprise = false
     /// Someone said it needs nothing this time.
     var skipped = false
 
-    func isTime(_ now: Date) -> Bool { !mine && !skipped && Day.between(now, date) <= lead }
+    /// The first eligible local day. Home can still defer a suggestion or omit a task already covered.
+    var suggestionStart: Date? {
+        guard lead >= 0 else { return nil }
+        return Day.calendar.date(byAdding: .day, value: -lead, to: date)
+    }
+
+    func isTime(_ now: Date) -> Bool {
+        guard !mine, !skipped, let start = suggestionStart else { return false }
+        return Day.calendar.startOfDay(for: start) <= now
+    }
+
+    func isBirthday(of name: String) -> Bool {
+        guard kind == .birthday else { return false }
+        let name = name.trimmed.lowercased()
+        return !name.isEmpty
+            && title.lowercased().components(separatedBy: CharacterSet.letters.inverted).contains { $0 == name || $0 == name + "n" || $0 == name + "s" }
+    }
 
     /// The words that tell one from another, without "birthday" or "passport".
     var words: [String] { Self.words(title, kind) }
@@ -211,16 +231,7 @@ enum Horizon {
     static func all(_ store: NestStore, events: [DayEvent], now: Date = .now) -> [Coming] {
         let board = store.board
         let today = Day.calendar.startOfDay(for: now)
-        var found: [Coming] = []
-
-        for item in board.dates {
-            guard let next = item.next(from: now) else { continue }
-            found.append(
-                Coming(
-                    key: "date|\(item.id)|\(Day.text(next))", source: .date(item.id), kind: item.kind, title: item.title, date: next,
-                    lead: item.lead, turns: item.turns(on: next), notes: item.notes, personal: item.personal,
-                    skipped: item.skipped == Day.text(next)))
-        }
+        var found = board.dates.compactMap { $0.occurrence(from: now) }
         for event in events where event.start >= today {
             guard let kind = KeyDate.Kind.named(in: event.title) else { continue }
             let day = Day.text(event.start)
@@ -229,23 +240,20 @@ enum Horizon {
                     key: "event|\(event.title.trimmed.lowercased())|\(day)", source: .event(event.id), kind: kind,
                     title: event.title.trimmed, date: Day.calendar.startOfDay(for: event.start), lead: kind.lead))
         }
-        for memory in board.memories {
+        for memory in board.memories where !memory.personal {
             for sentence in SharedFinder.sentences(in: memory.text) {
                 guard let kind = KeyDate.Kind.named(in: sentence), let (date, title) = day(in: sentence, kind: kind, now: now) else { continue }
                 found.append(
                     Coming(
                         key: "memory|\(memory.id)|\(Day.text(date))", source: .memory(memory.id), kind: kind, title: title, date: date,
-                        lead: kind.lead, personal: memory.personal))
+                        lead: kind.lead))
                 break
             }
         }
 
         var kept: [Coming] = []
         for var item in found where !kept.contains(where: { same($0, item) }) {
-            if item.kind == .birthday {
-                item.mine = named(store.me, in: item.title)
-                item.surprise = named(store.partner, in: item.title)
-            }
+            item.mine = item.isBirthday(of: store.me)
             kept.append(item)
         }
         return kept.sorted { ($0.date, $0.key) < ($1.date, $1.key) }
@@ -253,12 +261,6 @@ enum Horizon {
 
     private static func same(_ a: Coming, _ b: Coming) -> Bool {
         a.kind == b.kind && a.date == b.date && (a.words.isEmpty || b.words.isEmpty || Coming.share(a.words, b.words))
-    }
-
-    private static func named(_ name: String, in title: String) -> Bool {
-        let name = name.trimmed.lowercased()
-        return !name.isEmpty
-            && title.lowercased().components(separatedBy: CharacterSet.letters.inverted).contains { $0 == name || $0 == name + "n" || $0 == name + "s" }
     }
 
     /// The day a remembered fact names. A birthday comes round again; anything else must be ahead.
@@ -316,7 +318,6 @@ struct AheadSuggestion: Codable, Equatable, Identifiable {
     var owner: String? = nil
     var steps: [String] = []
     var notes = ""
-    var personal = false
     /// Where it was found, when it isn't one of the saved dates.
     var origin = ""
     var link: AgentLog.Link? = nil
@@ -386,8 +387,7 @@ extension AheadSuggestion {
             }
         self.init(
             id: item.key, kind: item.kind, title: item.title, date: item.date, message: message, task: task,
-            by: Self.deadline(item.kind, item.date, now: now), owner: nil, notes: item.notes,
-            personal: item.personal || item.surprise)
+            by: Self.deadline(item.kind, item.date, now: now), owner: nil, notes: item.notes)
         place(item)
     }
 

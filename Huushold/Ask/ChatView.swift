@@ -11,16 +11,13 @@ struct ChatView: View {
     /// What the open chat is about. Changes when another chat is picked.
     @State private var context: ChatContext
     @State private var browsing = false
-    @State private var personal = false
-    @State private var draft = ""
     /// Where questions go: "local", "plan" or "key". Remembered on this device.
     @AppStorage("ask.source") private var source = "local"
     @State private var sending: Task<Void, Never>?
     @State private var partial = ""
     @State private var error: String?
     @State private var consent = false
-    @State private var waiting: String?
-    @State private var images: [Data] = []
+    @State private var waiting: (draft: ChatDraft, question: String, text: String, images: [Data], source: String)?
     @AppStorage("ask.agentAgreed") private var agreed = false
     @State private var showAccount = false
     @State private var showKey = false
@@ -38,10 +35,11 @@ struct ChatView: View {
     private let style: Style
     /// On a task's or note's own page, which does the scrolling.
     private var inline: Bool { style == .inline }
+    private var isDiscussion: Bool { inline && context.task != nil }
     private let onTyping: (Bool) -> Void
-    /// Inline, older messages stay folded and the finer controls wait until the field is used.
+    /// Inline, older messages stay folded.
     @State private var showsAll = false
-    @State private var engaged = false
+    @State private var seededPrompt = false
 
     init(context: ChatContext, style: Style = .sheet, onTyping: @escaping (Bool) -> Void = { _ in }) {
         self.style = style
@@ -51,16 +49,12 @@ struct ChatView: View {
         _height = State(initialValue: context.list == nil ? .large : .fraction(0.76))
     }
 
-    private var privateSource: Bool {
-        if let id = context.list { return store.board.lists[id: id]?.personal == true }
-        if let id = context.task { return store.board.tasks[id: id]?.personal == true }
-        return false
+    private var scope: AskScope { AskScope(board: store.board, context: context) }
+    private var current: ChatThread { ChatThread(list: context.list, task: context.task, topic: context.topic) }
+    private var draft: ChatDraft {
+        if inline, let task = context.task { return store.chatDrafts.discussion(for: task) }
+        return store.chatDrafts[current]
     }
-    private var isPrivate: Bool { personal || privateSource }
-    private var scope: AskScope {
-        AskScope(board: store.board, personal: isPrivate, context: context)
-    }
-    private var current: ChatThread { ChatThread(personal: isPrivate, list: context.list, task: context.task, topic: context.topic) }
     private var messages: [ChatLine] { store.board.messages(in: current) }
     private var title: String {
         let name = store.board.title(of: current)
@@ -72,9 +66,6 @@ struct ChatView: View {
     private var usingClaude: Bool { source == "claude" && LocalClaude.enabled }
     private var remote: Bool { usingPlan || usingKey || usingClaude }
     private var prompts: [String] {
-        if isPrivate && scope.list == nil && scope.task == nil {
-            return [String(localized: "Plan a surprise gift"), String(localized: "Create a packing list")]
-        }
         if scope.task != nil { return [String(localized: "Draft an email"), String(localized: "Break it into steps")] }
         if scope.list?.kind == .packing { return [String(localized: "What’s left to pack?"), String(localized: "Make a new packing list")] }
         if scope.list?.linkedID != nil { return [String(localized: "Check the schedule"), String(localized: "What’s left to do?")] }
@@ -89,18 +80,35 @@ struct ChatView: View {
             case .tab:
                 // Nothing is drawn behind another tab, so VoiceOver can't wander into it.
                 if store.tab == .ask { tabPage } else { Color.clear.allowsHitTesting(false) }
-            case .inline: onPage
+            case .inline:
+                if let id = context.task {
+                    if let task = store.board.tasks[id: id], !task.personal { discussion(task) }
+                } else {
+                    onPage
+                }
             }
         }
         .opensLinksOnTop()
+        .onChange(of: ObjectIdentifier(store.chatDrafts)) {
+            sending?.cancel()
+            waiting = nil
+            consent = false
+            deleted = []
+            clearing = nil
+            renaming = nil
+            newName = ""
+            error = nil
+            partial = ""
+        }
         .confirmationDialog(
-            "Delete all messages in this chat?",
+            isDiscussion ? "Delete all AI questions and answers?" : "Delete all messages in this chat?",
             isPresented: Binding(get: { clearing != nil }, set: { if !$0 { clearing = nil } }), titleVisibility: .visible,
             presenting: clearing
         ) { chat in
-            Button(chat.deleteLabel, role: .destructive) { delete(store.board.messages(in: chat)) }
-        } message: { chat in
-            Text("\(chat.personal ? "" : "They disappear for you and \(store.partner). ")Tasks, notes and events made from the chat stay.")
+            Button(deleteLabel(chat), role: .destructive) { delete(store.board.messages(in: chat)) }
+        } message: { _ in
+            Text("Messages are deleted for both of you. Tasks, notes and events made from the chat stay.")
+            if isDiscussion { Text("Other messages in the discussion will stay.") }
         }
         .alert("Rename chat", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } }), presenting: renaming) { chat in
             TextField("Name", text: $newName).accessibilityIdentifier("chat.name")
@@ -121,8 +129,12 @@ struct ChatView: View {
         }
         .alert("Let \(usingClaude ? "Claude" : "OpenAI") manage your household?", isPresented: $consent) {
             Button("Continue") {
-                agreed = true
-                if let text = waiting { act(text) }
+                // A late attachment, dictation result or household change needs a fresh tap.
+                if let waiting, waiting.draft === draft, waiting.text == draft.text, waiting.images == draft.images,
+                    waiting.source == source, remote {
+                    agreed = true
+                    act(waiting.question, from: waiting.draft)
+                }
                 waiting = nil
             }
             Button("Cancel", role: .cancel) { waiting = nil }
@@ -158,7 +170,10 @@ struct ChatView: View {
         .background(Color.snow.ignoresSafeArea())
         .presentationDetents(resizable ? [.fraction(0.76), .large] : [.large], selection: $height)
         .onAppear {
-            if draft.isEmpty { draft = context.prompt }
+            if !seededPrompt {
+                seededPrompt = true
+                if draft.isEmpty, current.isAvailable(in: store.board) { draft.text = context.prompt }
+            }
             if !messages.isEmpty { height = .large }
         }
         .onChange(of: focused) { if focused { height = .large } }
@@ -171,34 +186,18 @@ struct ChatView: View {
         return VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 4) {
                 Image(systemName: "sparkles").font(.system(size: 13)).foregroundStyle(Color.violet).accessibilityHidden(true)
-                Text("Ask Huushold").font(.nest(14, .medium)).foregroundStyle(Color.muted).accessibilityAddTraits(.isHeader)
+                Text("Ask Huushold").font(.nest(14, .medium)).foregroundStyle(Color.violet).accessibilityAddTraits(.isHeader)
                 Spacer()
-                Menu {
-                    Picker("Who sees this chat", selection: $personal) {
-                        Label("Shared with \(store.partner)", systemImage: "person.2").tag(false)
-                        Label("Only you", systemImage: "lock").tag(true)
-                    }
-                } label: {
-                    HStack(spacing: 5) {
-                        Image(systemName: isPrivate ? "lock" : "person.2").font(.system(size: 11))
-                        Text(isPrivate ? "Only you" : "Shared")
-                        if !privateSource { Image(systemName: "chevron.down").font(.system(size: 9, weight: .semibold)) }
-                    }
-                    .font(.nest(13, .regular)).foregroundStyle(Color.muted).frame(minHeight: 40).contentShape(Rectangle())
-                }
-                .disabled(privateSource || sending != nil)
-                .accessibilityLabel(isPrivate ? "Only you can see this chat" : "Visible to you and \(store.partner)")
-                .accessibilityIdentifier("chat.audience")
                 chatOptions
             }
             // Under the Ask sheet, that's the chat to use: it would be here twice.
             if store.chat == nil || openPage != nil {
-            earlier(than: recent)
-            ForEach(recent) { row($0) }
-            working
-            undoBar
-            if let error { Text(error).font(.nest(13)).foregroundStyle(.red) }
-            composer
+                earlier(messages.count - recent.count)
+                ForEach(recent) { row($0) }
+                working
+                undoBar
+                if let error { Text(error).font(.nest(13)).foregroundStyle(.red) }
+                composer
             }
         }
         // The page's own content ends here: what follows is a tool for it.
@@ -206,22 +205,12 @@ struct ChatView: View {
         .overlay(alignment: .top) { Color.hairline.frame(height: 1) }
         // Inside a list, each button must answer only for itself.
         .buttonStyle(.borderless)
-        .onAppear {
-            // Continue the private chat when that's the only one there is.
-            if messages.isEmpty, !store.board.messages(in: ChatThread(personal: true, list: context.list, task: context.task)).isEmpty {
-                personal = true
-            }
-        }
-        .onChange(of: personal) {
-            deleted = []
-            error = nil
-            showsAll = false
-        }
-        .onChange(of: focused) {
-            if focused { engaged = true }
-            onTyping(focused)
-        }
+        .onChange(of: focused) { onTyping(focused) }
         .accessibilityElement(children: .contain).accessibilityIdentifier("chat.inline")
+    }
+
+    private func deleteLabel(_ thread: ChatThread) -> String {
+        isDiscussion ? String(localized: "Delete AI messages") : thread.deleteLabel
     }
 
     private var chatOptions: some View {
@@ -229,7 +218,7 @@ struct ChatView: View {
             if current.canRename, !messages.isEmpty { Button("Rename chat", systemImage: "pencil") { startRenaming(current) } }
             answersFrom
             if !messages.isEmpty {
-                Button(current.deleteLabel, systemImage: "trash", role: .destructive) { clearing = current }
+                Button(deleteLabel(current), systemImage: "trash", role: .destructive) { clearing = current }
             }
         } label: {
             dots.frame(width: 44, height: 32, alignment: .trailing)
@@ -262,9 +251,9 @@ struct ChatView: View {
 
     private func recent(_ count: Int) -> [ChatLine] { showsAll ? messages : Array(messages.suffix(count)) }
 
-    @ViewBuilder private func earlier(than recent: [ChatLine]) -> some View {
-        if recent.count < messages.count {
-            Button("Show \(messages.count - recent.count) earlier") { showsAll = true }
+    @ViewBuilder private func earlier(_ count: Int) -> some View {
+        if count > 0 {
+            Button("Show \(count) earlier") { showsAll = true }
                 .font(.nest(14, .medium)).foregroundStyle(Color.violet).frame(minHeight: 36)
                 .accessibilityIdentifier("chat.earlier")
         }
@@ -278,10 +267,8 @@ struct ChatView: View {
     }
 
     private func open(_ thread: ChatThread) {
+        guard sending == nil, !consent, thread.isAvailable(in: store.board) else { return }
         context = ChatContext(list: thread.list, task: thread.task, topic: thread.topic)
-        personal = thread.personal
-        draft = ""
-        images = []
         error = nil
         partial = ""
         deleted = []
@@ -337,7 +324,7 @@ struct ChatView: View {
 
     private func newChatButton(size: CGFloat, height: CGFloat) -> some View {
         Button {
-            open(.new(personal: isPrivate))
+            open(.new())
             focused = true
         } label: {
             Image(systemName: "plus.bubble").font(.system(size: size)).foregroundStyle(Color.muted)
@@ -352,10 +339,11 @@ struct ChatView: View {
         PageHeader(title) {
             HStack(spacing: 0) {
                 chatOptions
-                if !messages.isEmpty { newChatButton(size: 19, height: 40) }
+                if !messages.isEmpty || !draft.isEmpty { newChatButton(size: 19, height: 40) }
                 Button(action: browse) {
-                    Image(systemName: "list.bullet").font(.system(size: 19)).foregroundStyle(Color.muted)
-                        .frame(width: 44, height: 40, alignment: .trailing).contentShape(Rectangle())
+                    Text("Chats").font(.nest(15, .medium)).foregroundStyle(Color.violet)
+                        .fixedSize().padding(.leading, 14)
+                        .frame(minHeight: 44, alignment: .trailing).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain).disabled(sending != nil)
                 .accessibilityLabel("Chats").accessibilityIdentifier("ask.chats")
@@ -366,27 +354,22 @@ struct ChatView: View {
     private var conversation: some View {
         VStack(alignment: .leading, spacing: 12) {
             if style == .tab { tabHeader } else {
-            VStack(alignment: .leading, spacing: 4) {
-                HStack {
-                    Button(action: browse) {
-                        HStack(spacing: 6) {
-                            Image(systemName: "chevron.left").font(.system(size: 12, weight: .medium))
-                            Text("Chats").font(.nest(15, .medium))
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack {
+                        Button(action: browse) {
+                            HStack(spacing: 6) {
+                                Image(systemName: "chevron.left").font(.system(size: 12, weight: .medium))
+                                Text("Chats").font(.nest(15, .medium))
+                            }
+                            .foregroundStyle(Color.muted).frame(minHeight: 32).contentShape(Rectangle())
                         }
-                        .foregroundStyle(Color.muted).frame(minHeight: 32).contentShape(Rectangle())
+                        .buttonStyle(.plain).disabled(sending != nil).accessibilityIdentifier("ask.chats")
+                        Spacer()
+                        chatOptions
+                        if !messages.isEmpty || !draft.isEmpty { newChatButton(size: 17, height: 32) }
                     }
-                    .buttonStyle(.plain).disabled(sending != nil).accessibilityIdentifier("ask.chats")
-                    Spacer()
-                    chatOptions
-                    if !messages.isEmpty { newChatButton(size: 17, height: 32) }
+                    SheetTop(title: "\(title)")
                 }
-                SheetTop(title: "\(title)")
-            }
-            }
-            VStack(alignment: .leading, spacing: 0) {
-                modeControl
-                Text(isPrivate ? "Only you can see this chat" : "Visible to you and \(store.partner)")
-                    .font(.nest(13, .regular)).foregroundStyle(Color.muted)
             }
             thread
             undoBar
@@ -397,21 +380,6 @@ struct ChatView: View {
         }
     }
 
-    private var modeControl: some View {
-        Segments(
-            options: [(false, "\(Scope.household)"), (true, "Private")], selected: isPrivate,
-            enabled: { value in sending == nil && (value || !privateSource) }
-        ) { value in
-            guard value != isPrivate else { return }
-            personal = value
-            deleted = []
-            showsAll = false
-            draft = ""
-            error = nil
-            partial = ""
-        }
-    }
-
     private var thread: some View {
         ScrollViewReader { reader in
             ScrollView {
@@ -419,15 +387,17 @@ struct ChatView: View {
                 // while the keyboard opened. Older messages wait behind a button instead.
                 let recent = recent(30)
                 VStack(alignment: .leading, spacing: 16) {
-                    earlier(than: recent)
-                    if messages.isEmpty {
+                    earlier(messages.count - recent.count)
+                    let entry = draft
+                    if messages.isEmpty && entry.isEmpty && current.isAvailable(in: store.board) {
                         ForEach(prompts, id: \.self) { title in
                             Button {
+                                guard entry === draft, entry.isEmpty else { return }
                                 if title == String(localized: "Add an item") {
-                                    draft = String(localized: "ask.add", defaultValue: "Add ")
+                                    entry.text = String(localized: "ask.add", defaultValue: "Add ")
                                     focused = true
                                 } else {
-                                    submit(title)
+                                    submit(title, from: entry)
                                 }
                             } label: {
                                 Text(title).font(.nest(16, .regular)).foregroundStyle(Color.ink)
@@ -455,6 +425,10 @@ struct ChatView: View {
             VStack(alignment: .leading, spacing: 10) {
                 HStack {
                     bot
+                    if isDiscussion {
+                        Text(line.created, format: .relative(presentation: .named))
+                            .font(.nest(13, .regular)).foregroundStyle(Color.muted)
+                    }
                     Spacer()
                     Menu { options(line) } label: {
                         dots.frame(width: 44, height: 28, alignment: .trailing)
@@ -462,6 +436,7 @@ struct ChatView: View {
                     .accessibilityLabel("Answer options").accessibilityIdentifier("reply.options")
                 }
                 ReplyText(text: line.text, line: line)
+                    .padding(.leading, isDiscussion ? 38 : 0)
                 if let card = line.suggestion {
                     ReviewCard(messageID: line.id, card: card)
                 }
@@ -492,20 +467,25 @@ struct ChatView: View {
     }
 
     private var bot: some View {
-        Label("Huushold", systemImage: "sparkles").font(.nest(14, .medium)).foregroundStyle(Color.violet)
+        HStack(spacing: isDiscussion ? 12 : 6) {
+            Image(systemName: "sparkles").font(.system(size: isDiscussion ? 18 : 14))
+                .frame(width: isDiscussion ? 26 : nil).accessibilityHidden(true)
+            Text(isDiscussion ? "Huushold · AI" : "Huushold")
+        }.font(.nest(14, .medium)).foregroundStyle(Color.violet)
     }
 
     private var placeholder: String {
         if inline, messages.isEmpty { return context.task == nil ? String(localized: "Ask about this note…") : String(localized: "Ask about this task…") }
-        return isPrivate ? String(localized: "Ask privately…") : String(localized: "Ask a follow-up…")
+        return messages.isEmpty ? String(localized: "Ask Huushold") : String(localized: "Ask a follow-up…")
     }
 
     private var composer: some View {
-        VStack(spacing: 8) {
-            if remote, !inline || engaged { PhotoTray(images: $images) }
+        @Bindable var entry = draft
+        return VStack(alignment: .leading, spacing: 7) {
+            if !entry.images.isEmpty { PhotoTray(images: $entry.images) }
             HStack(spacing: 10) {
-                TextAttachmentButton(text: $draft, images: remote ? $images : nil)
-                TextField(placeholder, text: $draft, axis: .vertical)
+                TextAttachmentButton(text: $entry.text, images: remote ? $entry.images : nil)
+                TextField(placeholder, text: $entry.text, axis: .vertical)
                     .focused($focused).lineLimit(1...4).font(.nest(15, .regular))
                     .accessibilityIdentifier("ask.message")
                 if sending != nil {
@@ -517,67 +497,78 @@ struct ChatView: View {
                 } else {
                     // Keep the microphone in the view hierarchy while text arrives.
                     // Removing it would end the dictation after the first words.
-                    DictationButton(text: $draft)
-                    if !draft.trimmed.isEmpty || (remote && !images.isEmpty) {
+                    DictationButton(text: $entry.text)
+                    if !entry.isEmpty {
                         Button {
-                            submit(draft)
+                            submit(entry.text, from: entry)
                         } label: {
-                            Image(systemName: "arrow.up").bold().foregroundStyle(Color.paper).frame(width: 42, height: 42)
-                                .background(Color.ink, in: Circle())
-                        }.accessibilityLabel("Send")
+                            Text("Ask").font(.nest(15, .semibold)).foregroundStyle(Color.violet)
+                                .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+                        }
+                        .disabled(!remote && !entry.images.isEmpty)
+                        .accessibilityLabel("Send")
                     }
                 }
             }.padding(.horizontal, 8).padding(.vertical, 6).background(Color.field, in: RoundedRectangle(cornerRadius: 28))
         }
+        .disabled(!current.isAvailable(in: store.board))
+        // Stop listening and give the keyboard and attachment controls a fresh identity.
+        .id(ObjectIdentifier(entry))
     }
 
-    private func submit(_ text: String) {
-        guard !text.trimmed.isEmpty || (remote && !images.isEmpty), sending == nil else { return }
+    private func submit(_ text: String, from entry: ChatDraft) {
+        guard entry === draft, current.isAvailable(in: store.board), sending == nil, !consent,
+            !text.trimmed.isEmpty || !entry.images.isEmpty,
+            remote || entry.images.isEmpty else { return }
         focused = false
         deleted = []
         if !remote {
-            send(text)
+            send(text, from: entry)
         } else if agreed {
-            act(text)
+            act(text, from: entry)
         } else {
-            waiting = text
+            waiting = (entry, text, entry.text, entry.images, source)
             consent = true
         }
     }
 
     /// OpenAI works on the board directly. Every change is listed under the reply, with Undo.
-    private func act(_ text: String) {
-        guard let route = OpenAIRoute.current(key: apiKey, account: account, source: source) else { return }
+    private func act(_ text: String, from entry: ChatDraft) {
+        guard entry === draft, current.isAvailable(in: store.board), let route = OpenAIRoute.current(key: apiKey, account: account, source: source) else { return }
         height = .large
-        let photos = images
-        images = []
-        draft = ""
+        let thread = entry.thread
+        let photos = entry.images
+        entry.clear()
         error = nil
         sending = Task {
             defer {
                 sending = nil
                 partial = ""
             }
+            guard !Task.isCancelled, entry === draft else {
+                entry.retry(text, photos: photos, discussion: isDiscussion)
+                return
+            }
             let outcome = await AskRunner.run(
-                text, images: photos, personal: isPrivate, list: context.list, task: context.task, topic: context.topic,
+                text, images: photos, list: thread.list, task: thread.task, topic: thread.topic,
                 store: store, route: route
-            ) { lines in partial = lines.suffix(6).map { "• " + $0 }.joined(separator: "\n") }
+            ) { lines in
+                if entry === draft { partial = lines.suffix(6).map { "• " + $0 }.joined(separator: "\n") }
+            }
             if case .failed(let message) = outcome {
-                // Nothing happened: give the question and photos back for a retry.
-                if draft.trimmed.isEmpty { draft = text }
-                if images.isEmpty { images = photos }
-                self.error = message
+                entry.retry(text, photos: photos, discussion: isDiscussion)
+                if entry === draft { self.error = message }
             }
         }
     }
 
-    private func send(_ text: String) {
+    private func send(_ text: String, from entry: ChatDraft) {
         height = .large
         let local = scope
-        let question = ChatLine(author: store.me, text: text.trimmed, personal: local.personal, listID: context.list,
+        let question = ChatLine(author: store.me, text: text.trimmed, listID: context.list,
             taskID: context.task, topic: context.topic)
         store.board.messages.append(question)
-        draft = ""
+        entry.clear()
         error = nil
         sending = Task {
             defer {
@@ -590,7 +581,7 @@ struct ChatView: View {
                 guard store.board.messages[id: question.id] != nil else { return }
                 store.board.messages.append(
                     ChatLine(
-                        author: "Huushold", text: answer.text, personal: local.personal, assistant: true, via: answer.via,
+                        author: "Huushold", text: answer.text, assistant: true, via: answer.via,
                         suggestion: answer.suggestion, listID: question.listID, taskID: question.taskID, topic: question.topic,
                         replyTo: question.id))
             } catch {
@@ -599,17 +590,148 @@ struct ChatView: View {
                     // Stopped mid-answer: keep what arrived (it was already paid for).
                     store.board.messages.append(
                         ChatLine(
-                            author: String(localized: "Huushold"), text: shown + String(localized: "\n\n(Stopped.)"), personal: local.personal,
+                            author: String(localized: "Huushold"), text: shown + String(localized: "\n\n(Stopped.)"),
                             assistant: true, via: String(localized: "On this iPhone"), listID: question.listID, taskID: question.taskID,
                             topic: question.topic, replyTo: question.id))
                     return
                 }
-                // No answer: take the question back out of the chat (the shared one
-                // syncs to the partner) and return it to the composer for a retry.
+                // No answer. Return the question to the original composer for a retry.
                 store.board.messages[id: question.id] = nil
-                if draft.trimmed.isEmpty { draft = question.text }
-                if !Task.isCancelled { self.error = error.localizedDescription }
+                entry.retry(question.text, discussion: isDiscussion)
+                if !Task.isCancelled && entry === draft { self.error = error.localizedDescription }
             }
+        }
+    }
+}
+
+private extension ChatView {
+    func discussion(_ task: NestTask) -> some View {
+        let items = store.board.discussion(for: task)
+        let visible = items.suffix(showsAll ? items.count : 8)
+        return VStack(alignment: .leading, spacing: 15) {
+            NestHeading("Discussion") { chatOptions }
+            earlier(items.count - visible.count)
+            ForEach(visible) { item in
+                switch item {
+                case .comment(let comment):
+                    CommentRow(comment: comment, mine: comment.author == store.me) {
+                        store.board.tasks[id: task.id]?.comments?[id: comment.id] = nil
+                    }
+                case .chat(let line):
+                    if line.assistant {
+                        row(line)
+                    } else {
+                        MessageText(author: line.author, created: line.created, text: line.text, question: true)
+                            .contextMenu { options(line) }
+                    }
+                }
+            }
+            working
+            undoBar
+            if let error { Text(error).font(.nest(13)).foregroundStyle(.red) }
+            discussionComposer(task)
+                .id("discussion.field")
+        }
+        .buttonStyle(.borderless)
+        .onChange(of: focused) { onTyping(focused) }
+        .onChange(of: items.last?.id) { _, new in
+            if new != nil && (focused || sending != nil) { onTyping(true) }
+        }
+        .onChange(of: sending != nil) { if sending == nil { onTyping(true) } }
+        .accessibilityElement(children: .contain).accessibilityIdentifier("task.discussion")
+    }
+
+    func discussionComposer(_ task: NestTask) -> some View {
+        @Bindable var entry = draft
+        let message = TaskDiscussionDraft(entry.text, invited: entry.invited)
+        let asking = message.asksHuushold
+        let prompt: LocalizedStringKey = asking ? "Ask about this task…" : "Write a message…"
+        return VStack(alignment: .leading, spacing: 8) {
+            if !entry.images.isEmpty { PhotoTray(images: $entry.images) }
+            VStack(alignment: .leading, spacing: 2) {
+                TextField(prompt, text: $entry.text, prompt: Text(prompt).foregroundStyle(Color.muted), axis: .vertical)
+                    .focused($focused).lineLimit(1...5).font(.nest(16, .regular))
+                    .padding(.top, 12).padding(.trailing, 10)
+                    .disabled(sending != nil).accessibilityIdentifier("task.comment")
+                HStack(spacing: 5) {
+                    invitation(message, entry: entry)
+                    Spacer(minLength: 0)
+                    if let sending {
+                        Button("Stop", systemImage: "stop.fill") { sending.cancel() }
+                            .labelStyle(.iconOnly).frame(width: 44, height: 44)
+                    } else {
+                        if asking {
+                            TextAttachmentButton(text: $entry.text, images: remote ? discussionImages(entry) : nil)
+                        }
+                        DictationButton(text: $entry.text)
+                        if !message.body.isEmpty || !entry.images.isEmpty {
+                            Button {
+                                post(message, on: task.id, from: entry)
+                            } label: {
+                                Text(asking ? "Ask" : "Send").font(.nest(15, .semibold))
+                                    .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+                            }
+                            .padding(.trailing, 7)
+                            .disabled(!entry.images.isEmpty && (!remote || !asking))
+                            .accessibilityLabel(asking ? "Ask" : "Send message")
+                            .accessibilityIdentifier("task.discussion.send")
+                        }
+                    }
+                }
+            }
+            .padding(.leading, 16).padding(.trailing, 6).padding(.bottom, 3)
+            .background(Color.field, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        }
+        .id(ObjectIdentifier(entry))
+        .onChange(of: asking) { if focused { onTyping(true) } }
+    }
+
+    /// A photo picker can finish after the invitation has been withdrawn.
+    func discussionImages(_ entry: ChatDraft) -> Binding<[Data]> {
+        Binding(get: { entry.images }, set: { photos in
+            guard sending == nil, TaskDiscussionDraft(entry.text, invited: entry.invited).asksHuushold else { return }
+            entry.images = photos
+        })
+    }
+
+    func invitation(_ message: TaskDiscussionDraft, entry: ChatDraft) -> some View {
+        Button {
+            if message.asksHuushold {
+                entry.invited = false
+                entry.text = message.body
+                entry.images = []
+            } else {
+                entry.invited = true
+            }
+            focused = true
+        } label: {
+            HStack(spacing: 5) {
+                Image(systemName: "sparkles")
+                if message.asksHuushold {
+                    Text(verbatim: "@Huushold")
+                    Image(systemName: "xmark").font(.system(size: 11, weight: .medium))
+                } else {
+                    Text("Ask Huushold")
+                }
+            }
+            .font(.nest(14, .medium)).foregroundStyle(Color.violet)
+            .frame(minHeight: 44).contentShape(Rectangle())
+        }
+        .disabled(sending != nil)
+        .accessibilityLabel(message.asksHuushold ? "Remove Huushold mention" : "Ask Huushold")
+        .accessibilityIdentifier("task.discussion.invite")
+    }
+
+    func post(_ message: TaskDiscussionDraft, on id: UUID, from entry: ChatDraft) {
+        guard entry === draft, sending == nil, let task = store.board.tasks[id: id], !task.personal else { return }
+        if message.asksHuushold {
+            submit(message.body, from: entry)
+        } else {
+            guard !message.body.isEmpty, entry.images.isEmpty else { return }
+            let comment = TaskComment(author: store.me, text: message.body)
+            store.board.tasks[id: id]?.comments = (task.comments ?? []) + [comment]
+            entry.clear()
+            error = nil
         }
     }
 }
@@ -629,22 +751,31 @@ private struct ReviewCard: View {
         case .list: String(localized: "Create note")
         case .link: String(localized: "Link to day")
         case .memory: String(localized: "Remember")
+        case .steps: card.lines.count == 1 ? String(localized: "Add step") : String(localized: "Add \(card.lines.count) steps")
+        case .due: String(localized: "Set a due date")
         }
     }
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             if card.appliedIDs.isEmpty {
-                Label(card.title, systemImage: card.kind == .link ? "calendar" : "checklist")
+                Label(card.title, systemImage: card.kind == .link || card.kind == .due ? "calendar" : "checklist")
                     .foregroundStyle(Color.violet).font(.nest(15, .bold))
-                ForEach(Array(card.lines.enumerated()), id: \.offset) { _, line in
-                    Text(line).font(.nest(15))
+                if card.kind == .due, let due = card.due {
+                    Text(due, format: .dateTime.weekday().day().month().year().hour().minute()).font(.nest(15))
+                } else {
+                    ForEach(Array(card.lines.enumerated()), id: \.offset) { _, line in
+                        Text(line).font(.nest(15))
+                    }
                 }
                 HStack {
                     LittleButton("\(label)", dark: true) { change() }
-                    LittleButton("Edit") {
-                        lines = card.lines.joined(separator: "\n")
-                        name = card.title
-                        showEdit = true
+                        .accessibilityIdentifier("ask.review.apply")
+                    if card.kind != .due {
+                        LittleButton("Edit") {
+                            lines = card.lines.joined(separator: "\n")
+                            name = card.title
+                            showEdit = true
+                        }
                     }
                     Spacer()
                     Button {

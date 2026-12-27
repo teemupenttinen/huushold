@@ -49,10 +49,10 @@ final class CloudMergeTests: XCTestCase {
         XCTAssertNotEqual(merged.payload, try item(initial).payload)
     }
 
-    func testScopeChangeGetsTombstoneAndCannotBeMergedAcrossZones() throws {
+    func testHouseholdDeletionCannotBeMergedWithALegacyEntry() throws {
         var board = sample()
         let initial = try BoardCodec.encode(board, previous: [], now: time)
-        board.lists[0].personal = true
+        let list = board.lists.removeFirst()
         let edited = try BoardCodec.encode(board, previous: initial, now: time.addingTimeInterval(1))
         let removed = try item(edited)
         XCTAssertNil(removed.payload)
@@ -60,7 +60,7 @@ final class CloudMergeTests: XCTestCase {
         var concurrent = try item(initial)
         concurrent.modified = removed.modified
         XCTAssertNil(try BoardCodec.resolve(concurrent, against: removed).payload)
-        var personal = try XCTUnwrap(edited.first { $0.id.hasPrefix("private-entry-") })
+        var personal = try SyncRow.legacy(.item(list.id, list.items[0], 0, true))
         XCTAssertThrowsError(try BoardCodec.resolve(personal, against: removed))
         personal.id = removed.id
         XCTAssertThrowsError(try BoardCodec.resolve(personal, against: removed))

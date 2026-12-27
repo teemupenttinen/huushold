@@ -42,12 +42,13 @@ struct TasksView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Tasks").font(.page).tracking(-0.9).accessibilityAddTraits(.isHeader)
                     Text("\(open.count) open").font(.nest(14, .regular)).foregroundStyle(Color.muted).padding(.bottom, 10)
-                    Segments(
-                        options: [(nil, "Everyone"), (Optional(store.me), "\(store.me)"), (Optional(store.partner), "\(store.partner)")],
-                        selected: owner
-                    ) { owner = $0 }
-                    // Up here it adds for the person chosen above. Under the list it would look like part of the last section.
-                    NewTaskRow(owner: owner)
+                    HStack(spacing: 4) {
+                        ChoiceButton(title: String(localized: "Everyone"), selected: owner == nil) { owner = nil }
+                        ChoiceButton(title: store.me, selected: owner == store.me) { owner = store.me }
+                        ChoiceButton(title: store.partner, selected: owner == store.partner) { owner = store.partner }
+                    }.padding(4).background(Color.field, in: RoundedRectangle(cornerRadius: 14))
+                    NewTaskRow(owner: $owner)
+                    Color.hairline.frame(height: 1)
                 }
                 let groups = Dictionary(grouping: open, by: bucket)
                 VStack(spacing: 0) {

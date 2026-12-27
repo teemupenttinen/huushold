@@ -57,7 +57,7 @@ final class CreditTests: XCTestCase {
     func testAskCanSayThePartnerDidIt() throws {
         let task = NestTask(title: "Bins", owner: "Anna")
         let store = household(task)
-        let run = AgentRun(store: store, personal: false)
+        let run = AgentRun(store: store)
         let notes = run.context(question: "", attachedList: nil, attachedTask: nil)
         let line = try XCTUnwrap(notes.split(separator: "\n").first { $0.contains("“Bins”") })
         let ref = String(line.split(separator: " ")[0])

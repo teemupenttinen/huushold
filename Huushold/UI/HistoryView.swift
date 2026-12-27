@@ -32,9 +32,8 @@ struct HistoryView: View {
                 }
             }
             Section {
-                Text(
-                    "History is kept for 180 days. Earlier versions can be restored for 30 days. Household changes are shared with \(store.partner). Private changes stay on your devices."
-                ).font(.nest(13)).foregroundStyle(Color.muted)
+                Text("History is kept for 180 days. Earlier versions can be restored for 30 days.")
+                    .font(.nest(13)).foregroundStyle(Color.muted)
             }
         }
         .scrollContentBackground(.hidden).background(Color.snow)
@@ -58,7 +57,7 @@ struct HistoryView: View {
 
     private func row(_ entry: HistoryEntry) -> some View {
         HStack(alignment: .top, spacing: 10) {
-            Image(systemName: entry.personal ? "lock" : icon(entry.kind))
+            Image(systemName: icon(entry.kind))
                 .foregroundStyle(Color.violet).frame(width: 22)
             VStack(alignment: .leading, spacing: 3) {
                 Text("\(entry.author) \(entry.summary)").font(.nest(15))

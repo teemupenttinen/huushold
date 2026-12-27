@@ -105,10 +105,23 @@ final class CalendarFeed {
         return events(from: day, to: Calendar.current.date(byAdding: .day, value: 1, to: day)!, members: members, sample: sample)
     }
 
-    /// Read-only notes for the assistant about the coming week.
-    func notes(
-        members: [String], sample: Bool, comments: (DayEvent) -> [TaskComment] = { _ in [] }, ref: (DayEvent) -> String
-    ) -> String? {
+    /// Only a local occurrence can open its discussion. Reply links carry the start to the
+    /// same whole second as the fallback comment key, but no local calendar identifier.
+    func occurrence(matching event: DayEvent, members: [String], sample: Bool) -> DayEvent? {
+        guard event.start > .distantPast, event.start < .distantFuture else { return nil }
+        let start = event.start.timeIntervalSince1970.rounded(.towardZero)
+        let matches = events(
+            from: event.start.addingTimeInterval(-1), to: event.start.addingTimeInterval(1),
+            members: members, sample: sample)
+        return matches.first { candidate in
+            guard candidate.start.timeIntervalSince1970.rounded(.towardZero) == start else { return false }
+            if let id = event.eventID { return candidate.eventID == id }
+            return candidate.allDay == event.allDay && candidate.title.trimmed.lowercased() == event.title.trimmed.lowercased()
+        }
+    }
+
+    /// Event discussions stay in Huushold. Ask can only read the calendar details here.
+    func notes(members: [String], sample: Bool, ref: (DayEvent) -> String) -> String? {
         guard isSetUp(sample: sample) else { return nil }
         let day = Calendar.current.startOfDay(for: .now)
         let week = events(from: day, to: Calendar.current.date(byAdding: .day, value: 7, to: day)!, members: members, sample: sample)
@@ -119,7 +132,6 @@ final class CalendarFeed {
             if !event.location.isEmpty { line += " · at \(event.location)" }
             if !event.guests.isEmpty { line += " · with \(event.guests.joined(separator: ", "))" }
             lines.append(line)
-            for comment in comments(event).suffix(5) { lines.append("  comment by \(comment.author): \(comment.text.prefix(300))") }
         }
         return lines.joined(separator: "\n")
     }

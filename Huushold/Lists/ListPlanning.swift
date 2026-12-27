@@ -26,7 +26,6 @@ extension NestList {
     var checkedCount: Int { items.filter(\.checked).count }
     var listSubtitle: String {
         if archived != nil { return String(localized: "Archived") }
-        if personal { return String(localized: "Private") }
         switch kind {
         case .schedule:
             let days = Set(items.map(\.section).filter { !$0.isEmpty }).count
@@ -88,7 +87,7 @@ enum ListPlanning {
     }
 
     /// Shared text as a note with nothing left out: a list gets an entry for each line, and other text stays as text.
-    static func note(from item: SharedItem, personal: Bool) -> NestList {
+    static func note(from item: SharedItem) -> NestList {
         var lines = item.text.components(separatedBy: .newlines).map(\.listTrimmed)
         lines = Array(lines.drop(while: \.isEmpty))
         let first = lines.first ?? ""
@@ -107,7 +106,7 @@ enum ListPlanning {
         let filled = lines.filter { !$0.isEmpty }
         let sentences = filled.count { $0.count > 80 || $0.hasSuffix(".") }
         let isList = filled.count { !marker(of: $0).isEmpty } > 1 || (filled.count > 2 && sentences * 3 < filled.count)
-        var note = NestList(id: item.id, title: String(title.prefix(120)), personal: personal, useForSuggestions: !personal)
+        var note = NestList(id: item.id, title: String(title.prefix(120)))
         if isList {
             let body = filled.joined(separator: "\n")
             note.items = parse(body, kind: .checklist)

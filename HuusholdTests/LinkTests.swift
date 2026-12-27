@@ -39,7 +39,7 @@ final class LinkTests: XCTestCase {
         let store = NestStore(ephemeral: true)
         store.start(.example(), demo: true)
         let task = store.board.tasks.first { !$0.personal && $0.completed == nil }!
-        let run = AgentRun(store: store, personal: false)
+        let run = AgentRun(store: store)
         run.inFinland = true
         let notes = run.context(question: "", attachedList: nil, attachedTask: task.id)
         var asked = ""
@@ -72,8 +72,8 @@ final class LinkTests: XCTestCase {
 
         // Later in the same chat the cards still have refs, except the one turned down.
         store.board.messages.append(
-            ChatLine(author: "Huushold", text: reply, personal: false, assistant: true, taskID: task.id, hidden: [second]))
-        let next = AgentRun(store: store, personal: false)
+            ChatLine(author: "Huushold", text: reply, assistant: true, taskID: task.id, hidden: [second]))
+        let next = AgentRun(store: store)
         next.inFinland = false
         let later = next.context(question: "", attachedList: nil, attachedTask: task.id)
         XCTAssertTrue(later.contains("Pages turned down, don't suggest again: Vikkelä (ninyes.fi)"))
@@ -86,7 +86,7 @@ final class LinkTests: XCTestCase {
         XCTAssertTrue(again.contains("No pages to show"))
         XCTAssertEqual(next.perform("save_links", arguments: #"{"to":"\#(taskKey)","pages":["\#(key)"]}"#), "Saved.")
         XCTAssertEqual(store.board.tasks[id: task.id]?.links, [first])
-        let answer = ChatLine(author: "Huushold", text: "Saved.", personal: false, assistant: true, actions: next.log())
+        let answer = ChatLine(author: "Huushold", text: "Saved.", assistant: true, actions: next.log())
         store.board.messages.append(answer)
         store.undoActions(of: answer.id)
         XCTAssertNil(store.board.tasks[id: task.id]?.links)
@@ -94,7 +94,7 @@ final class LinkTests: XCTestCase {
 
     func testAFailedSearchIsToldAndTheThirdIsTheLast() async throws {
         let store = NestStore(ephemeral: true)
-        let run = AgentRun(store: store, personal: false)
+        let run = AgentRun(store: store)
         run.inFinland = false
         for _ in 0..<3 {
             let result = try await run.search(#"{"request":"x"}"#) { _, _ in throw ChatFailure.offline }
@@ -122,5 +122,70 @@ final class LinkTests: XCTestCase {
         // Tasks from before links still load.
         let old = try JSONEncoder().encode(task)
         XCTAssertNil(try JSONDecoder().decode(NestTask.self, from: old).links)
+    }
+
+    // MARK: Task discussion
+
+    func testHuusholdJoinsOnlyByButtonOrStandaloneMention() {
+        let question = "Mitä vielä tarvitaan?"
+        let invited = TaskDiscussionDraft("  \(question)\n", invited: true)
+        XCTAssertTrue(invited.asksHuushold)
+        XCTAssertEqual(invited.body, question)
+
+        for text in ["@Huushold, \(question)", "Mitä @HUUSHOLD vielä tarvitaan?", "\(question)\n@huushold", "(@Huushold) \(question)"] {
+            let draft = TaskDiscussionDraft(text, invited: false)
+            XCTAssertTrue(draft.asksHuushold, text)
+            XCTAssertEqual(draft.body, question, text)
+        }
+        XCTAssertEqual(TaskDiscussionDraft("@Huushold: \(question)", invited: true).body, question)
+        let empty = TaskDiscussionDraft(" @Huushold ", invited: false)
+        XCTAssertTrue(empty.asksHuushold)
+        XCTAssertEqual(empty.body, "")
+
+        for text in ["Huushold auttaa", "Lähetä tämä\n  Annalle", "anna@Huushold.fi", "ää@Huushold", "@Huushold.fi", "@Huusholdilta", "@Huushold_2"] {
+            let draft = TaskDiscussionDraft(" \(text)\n", invited: false)
+            XCTAssertFalse(draft.asksHuushold, text)
+            XCTAssertEqual(draft.body, text)
+        }
+    }
+
+    func testTaskDiscussionExcludesLegacyAndOtherTaskChats() {
+        let shared = NestTask(title: "Shoes", owner: "Anna")
+        let other = NestTask(title: "Boots", owner: "Mikko")
+        let personal = NestTask(title: "Gift", owner: "Anna", personal: true)
+        let question = ChatLine(author: "Anna", text: "Which size?", taskID: shared.id)
+        let secret = ChatLine(author: "Anna", text: "Gift ideas?", personal: true, taskID: personal.id)
+        var board = Board()
+        board.tasks = [shared, other, personal]
+        board.messages = [
+            question, secret,
+            ChatLine(author: "Anna", text: "My budget", personal: true, taskID: shared.id),
+            ChatLine(author: "Mikko", text: "Which boots?", taskID: other.id),
+            ChatLine(author: "Anna", text: "General"),
+            ChatLine(author: "Anna", text: "Previously shared", taskID: personal.id),
+        ]
+        XCTAssertEqual(board.discussion(for: shared).map(\.id), [.chat(question.id)])
+        XCTAssertTrue(board.discussion(for: personal).isEmpty)
+        XCTAssertNil(board.thread(of: secret))
+        XCTAssertEqual(board.messages(in: ChatThread()).map(\.text), ["General"])
+    }
+
+    func testTaskDiscussionInterleavesMessagesAndKeepsCommentsAfterDeletingAnExchange() {
+        let time = Date(timeIntervalSinceReferenceDate: 1_000)
+        let first = TaskComment(author: "Anna", text: "We need shoes", created: time)
+        let last = TaskComment(author: "Mikko", text: "Ordered", created: time.addingTimeInterval(2))
+        let task = NestTask(title: "Shoes", owner: "Anna", comments: [last, first])
+        let question = ChatLine(id: first.id, author: "Anna", text: "Which pair?", created: time, taskID: task.id)
+        let reply = ChatLine(author: "Huushold", text: "These", assistant: true, created: time, taskID: task.id, replyTo: question.id)
+        var board = Board()
+        board.tasks = [task]
+        board.messages = [question, reply]
+        let items = board.discussion(for: task)
+        XCTAssertEqual(items.map(\.id), [.comment(first.id), .chat(question.id), .chat(reply.id), .comment(last.id)])
+        XCTAssertEqual(items.map(\.created), [time, time, time, last.created])
+
+        board.remove(board.exchange(of: reply))
+        XCTAssertEqual(board.discussion(for: board.tasks[0]).map(\.id), [.comment(first.id), .comment(last.id)])
+        XCTAssertEqual(board.tasks[0].thread, [first, last])
     }
 }

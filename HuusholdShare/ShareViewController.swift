@@ -31,7 +31,6 @@ struct ShareView: View {
     @State private var photos: [Data] = []
     @State private var problem: String?
     @State private var saving = false
-    @State private var personal = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
@@ -83,7 +82,6 @@ struct ShareView: View {
                     .frame(maxWidth: .infinity, minHeight: 48).background(Color.mist, in: Capsule())
             }
             .buttonStyle(.plain).disabled(saving).accessibilityIdentifier("share.note")
-            Toggle("Only me", isOn: $personal).font(.nest(16, .regular)).foregroundStyle(Color.ink).tint(.violet)
         }
     }
 
@@ -115,7 +113,6 @@ struct ShareView: View {
         guard var item, !saving else { return }
         saving = true
         if asNote { item.note = true }
-        if personal { item.personal = true }
         do {
             guard let inbox = SharedInbox.shared else { throw CocoaError(.fileNoSuchFile) }
             try inbox.add(item, photos: photos)

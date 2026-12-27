@@ -89,11 +89,25 @@ extension View {
     }
 }
 
+/// Give disabled actions a muted label without dimming the entire button a second time.
+struct CapsuleActionStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var enabled
+    var primary: Bool
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .multilineTextAlignment(.center)
+            .padding(.horizontal, 10).frame(maxWidth: .infinity, minHeight: 52)
+            .foregroundStyle(enabled ? (primary ? Color.paper : Color.ink) : Color.muted)
+            .background(enabled && primary ? Color.ink : Color.field, in: Capsule())
+            .opacity(configuration.isPressed ? 0.65 : 1)
+    }
+}
+
 struct PrimaryButton: View {
     let title: LocalizedStringKey
     let icon: String?
     let action: () -> Void
-    @Environment(\.isEnabled) private var enabled
     init(_ title: LocalizedStringKey, icon: String? = nil, action: @escaping () -> Void) {
         self.title = title
         self.icon = icon
@@ -103,12 +117,10 @@ struct PrimaryButton: View {
         Button(action: action) {
             HStack(spacing: 8) {
                 if let icon { Image(systemName: icon).font(.system(size: 15, weight: .medium)) }
-                Text(title).font(.nest(16, .medium)).multilineTextAlignment(.center)
+                Text(title).font(.nest(16, .medium))
             }
-            .padding(.horizontal, 12).frame(maxWidth: .infinity, minHeight: 52)
-            .foregroundStyle(Color.paper).background(Color.ink, in: Capsule())
         }
-        .buttonStyle(.plain).opacity(enabled ? 1 : 0.4)
+        .buttonStyle(CapsuleActionStyle(primary: true))
     }
 }
 
@@ -165,6 +177,17 @@ struct NestHeading<Trailing: View>: View {
     }
 }
 
+/// The same cue for headings that open a list here or in another tab.
+struct SectionLinkLabel: View {
+    let title: LocalizedStringKey
+    var body: some View {
+        HStack(spacing: 7) {
+            Text(title).font(.heading).tracking(-0.3).foregroundStyle(Color.ink)
+            Image(systemName: "chevron.right").font(.system(size: 12, weight: .medium)).accessibilityHidden(true)
+        }.frame(minHeight: 44).contentShape(Rectangle())
+    }
+}
+
 /// A section title that opens the whole thing, with + on the right for a new one.
 struct LinkHeading: View {
     let title: LocalizedStringKey
@@ -172,20 +195,19 @@ struct LinkHeading: View {
     let identifier: String
     let addLabel: LocalizedStringKey
     var addIdentifier = ""
+    var showAddLabel = false
     let add: () -> Void
     var body: some View {
         HStack {
-            NavigationLink(value: route) {
-                HStack(spacing: 7) {
-                    Text(title).font(.heading).tracking(-0.3).foregroundStyle(Color.ink)
-                    Image(systemName: "chevron.right").font(.system(size: 12, weight: .medium))
-                }.frame(minHeight: 44).contentShape(Rectangle())
-            }
-            .accessibilityLabel(title).accessibilityIdentifier(identifier)
+            NavigationLink(value: route) { SectionLinkLabel(title: title) }
+                .accessibilityLabel(title).accessibilityIdentifier(identifier)
             Spacer()
             Button(action: add) {
-                Image(systemName: "plus").font(.system(size: 16)).frame(width: 44, height: 44, alignment: .trailing)
-                    .contentShape(Rectangle())
+                HStack(spacing: 6) {
+                    Image(systemName: "plus").font(.system(size: showAddLabel ? 13 : 16))
+                    if showAddLabel { Text(addLabel).font(.nest(14, .medium)) }
+                }
+                .frame(minWidth: 44, minHeight: 44, alignment: .trailing).contentShape(Rectangle())
             }.accessibilityLabel(addLabel).accessibilityIdentifier(addIdentifier)
         }
         .foregroundStyle(Color.muted).buttonStyle(.plain)
@@ -233,30 +255,21 @@ struct ActionLink: View {
     }
 }
 
-/// A choice between a few views of the same thing, as plain words: the chosen one is bright.
-struct Segments<Value: Hashable>: View {
-    let options: [(value: Value, title: LocalizedStringKey)]
-    let selected: Value
-    var enabled: (Value) -> Bool = { _ in true }
-    let choose: (Value) -> Void
+struct ChoiceButton: View {
+    let title: String
+    let selected: Bool
+    let action: () -> Void
 
     var body: some View {
-        HStack(spacing: 22) {
-            ForEach(options, id: \.value) { option in
-                let on = option.value == selected
-                Button {
-                    choose(option.value)
-                } label: {
-                    Text(option.title).font(.nest(16, .medium)).lineLimit(1)
-                        .foregroundStyle(on ? Color.ink : .faint)
-                        .animation(.snappy(duration: 0.25), value: on)
-                        .frame(minHeight: 44).contentShape(Rectangle())
-                }
-                .buttonStyle(.plain).disabled(!enabled(option.value))
-                .accessibilityAddTraits(on ? .isSelected : [])
-            }
-            Spacer(minLength: 0)
+        Button(action: action) {
+            Text(title).font(.nest(15, selected ? .semibold : .regular))
+                .foregroundStyle(selected ? Color.ink : Color.muted)
+                .multilineTextAlignment(.center).padding(.horizontal, 6).padding(.vertical, 4)
+                .frame(maxWidth: .infinity, minHeight: 36)
+                .background(selected ? Color.raised : Color.clear, in: RoundedRectangle(cornerRadius: 10))
+                .contentShape(Rectangle())
         }
+        .buttonStyle(.plain).accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
 
@@ -282,6 +295,7 @@ struct RowText: View {
     var detail: String = ""
     var owner: String?
     var done = false
+    var trailing: String?
     var body: some View {
         HStack(spacing: 10) {
             VStack(alignment: .leading, spacing: 3) {
@@ -289,6 +303,9 @@ struct RowText: View {
                 if !detail.isEmpty { Text(detail).font(.nest(13, .regular)).foregroundStyle(Color.muted) }
             }
             Spacer(minLength: 0)
+            if let trailing {
+                Text(trailing).font(.nest(14)).foregroundStyle(Color.muted).monospacedDigit()
+            }
             if let owner { NestAvatar(name: owner) }
         }
         .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading).contentShape(Rectangle())

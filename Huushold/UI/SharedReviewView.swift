@@ -32,7 +32,6 @@ struct SharedReviewView: View {
     @State private var drafts: [SharedDraft] = []
     @State private var via = ""
     @State private var reading = true
-    @State private var personal = false
     @State private var problem: String?
     @State private var consent = false
     @State private var showsAll = false
@@ -116,11 +115,12 @@ struct SharedReviewView: View {
     /// For a list or other text to keep as it is. Shown at once, as it doesn't need the suggestions.
     private var keep: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Button("Save as a note", systemImage: "note.text") { store.open(store.saveNote(item, personal: personal)) }
-                .font(.nest(15, .medium)).foregroundStyle(Color.violet).frame(minHeight: 32)
-                .accessibilityIdentifier("shared.note")
+            Button("Save as a note", systemImage: "note.text") {
+                if let link = store.saveNote(item) { store.open(link) }
+            }
+            .font(.nest(15, .medium)).foregroundStyle(Color.violet).frame(minHeight: 32)
+            .accessibilityIdentifier("shared.note")
             Text("Keeps every line as it is.").font(.nest(13, .regular)).foregroundStyle(Color.muted)
-            Toggle("Only me", isOn: $personal).tint(.violet)
         }
     }
 
@@ -135,7 +135,7 @@ struct SharedReviewView: View {
             .font(.nest(13, .regular)).foregroundStyle(Color.muted)
         }
         ForEach($drafts) { $draft in
-            SuggestedRow(draft: $draft, personal: personal, calendarReady: calendarReady)
+            SuggestedRow(draft: $draft, calendarReady: calendarReady)
             Divider().overlay(Color.hairline)
         }
         HStack {
@@ -148,7 +148,6 @@ struct SharedReviewView: View {
                 }.accessibilityIdentifier("shared.ai")
             }
         }.font(.nest(15, .medium)).foregroundStyle(Color.violet)
-        if !item.fitsNote { Toggle("Only me", isOn: $personal).tint(.violet) }
         if drafts.contains(where: { $0.date != nil && $0.timed }), !calendarReady {
             Text("To add events to a calendar, choose one in Household settings. Until then they’re added as tasks.")
                 .font(.nest(13, .regular)).foregroundStyle(Color.muted)
@@ -169,7 +168,6 @@ struct SharedReviewView: View {
 
     private func start() async {
         photos = store.inbox?.photos(of: item) ?? []
-        if item.personal == true { personal = true }
         if let kept = store.suggested[item.id] {
             (drafts, via, reading) = (kept.drafts, kept.via, false)
         } else {
@@ -212,9 +210,9 @@ struct SharedReviewView: View {
     }
 
     private func add() {
-        let result = store.approve(drafts, from: item, personal: personal)
+        let result = store.approve(drafts, from: item)
         guard result.left.isEmpty else {
-            // The rest is added; only what the calendar refused stays.
+            // Only suggestions that couldn't be added need another review.
             drafts = result.left
             store.suggested[item.id] = (drafts, via)
             problem = result.problem
@@ -232,7 +230,6 @@ struct SharedReviewView: View {
 private struct SuggestedRow: View {
     @Environment(NestStore.self) private var store
     @Binding var draft: SharedDraft
-    let personal: Bool
     let calendarReady: Bool
 
     var body: some View {
@@ -258,10 +255,8 @@ private struct SuggestedRow: View {
                                 Label("Calendar event", systemImage: "calendar").tag(SharedDraft.Kind.event)
                             }
                             Label("Memory", systemImage: "brain.head.profile").tag(SharedDraft.Kind.memory)
-                            if !personal {
-                                ForEach(SpokenActions.lists(store)) { list in
-                                    Label(list.title, systemImage: list.kindIcon).tag(SharedDraft.Kind.item(list.id))
-                                }
+                            ForEach(SpokenActions.lists(store)) { list in
+                                Label(list.title, systemImage: list.kindIcon).tag(SharedDraft.Kind.item(list.id))
                             }
                         }
                         if !dated {
@@ -281,7 +276,7 @@ private struct SuggestedRow: View {
                     } label: { choice(kindName) }
                     .accessibilityIdentifier("shared.kind")
                     Spacer()
-                    if draft.kind == .task, !personal {
+                    if draft.kind == .task {
                         Menu {
                             Button(store.me) { draft.owner = store.me }
                             Button(store.partner) { draft.owner = store.partner }
@@ -299,8 +294,7 @@ private struct SuggestedRow: View {
     private var dated: Bool {
         switch draft.kind {
         case .task, .event: true
-        case .memory: false
-        case .item: personal
+        case .memory, .item: false
         }
     }
 
@@ -309,8 +303,7 @@ private struct SuggestedRow: View {
         case .task: String(localized: "Task")
         case .event: String(localized: "Calendar event")
         case .memory: String(localized: "Memory")
-        // A shared note isn't for "Only me".
-        case .item(let id): personal ? String(localized: "Task") : store.board.lists[id: id]?.title ?? String(localized: "Task")
+        case .item(let id): SpokenActions.lists(store).first { $0.id == id }?.title ?? String(localized: "Note unavailable")
         }
     }
 

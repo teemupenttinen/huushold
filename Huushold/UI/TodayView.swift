@@ -5,18 +5,19 @@ struct TodayView: View {
     @Environment(\.scenePhase) private var phase
     @Environment(NestStore.self) private var store
     @State private var showDone = false
-    /// Everything there is to do, not just the first few.
-    @State private var showAll = false
+    @State private var showAllTasks = false
+    @State private var showAllRoutines = false
+    @State private var editingRoutine: Routine?
     /// The new task line being typed in. Each has its own id, so + can start another while the last one is closing.
     @State private var line: UUID?
     private var adding: Bool { line != nil }
     private var pinned: [NestList] { Array(store.board.openLists.filter(\.pinned).prefix(3)) }
-    private var open: [NestTask] { store.board.tasks.filter { $0.completed == nil } }
-    private var routines: [Routine] { store.board.routines.filter(\.due) }
 
     var body: some View {
         // Read so the page is drawn again when the app is opened the next day.
         let _ = phase
+        let tasks = HomeThing.tasks(store.board, for: store.me, adding: adding)
+        let routines = HomeThing.routines(store.board, for: store.me)
         ScrollViewReader { reader in
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
@@ -26,27 +27,14 @@ struct TodayView: View {
                         SharedWaiting()
                         TodayCalendarSection()
                         VStack(spacing: 0) {
-                            LinkHeading(title: "Tasks", route: .tasks, identifier: "tasks.open", addLabel: "Add a task", addIdentifier: "capture") {
-                                line = UUID()
-                            }
-                            if open.isEmpty && routines.isEmpty && !adding {
-                                Text(store.board.tasks.isEmpty ? "Nothing to do yet. Tap + to add a task." : "Nothing left to do")
-                                    .font(.nest(15, .regular)).foregroundStyle(Color.muted)
-                                    .frame(maxWidth: .infinity, minHeight: 36, alignment: .leading)
-                            }
-                            let home = HomeThing.home(store.board, for: store.me, adding: adding)
-                            ForEach(home.shown, id: \.self) { row($0) }
-                            if showAll { ForEach(home.rest, id: \.self) { row($0) } }
-                            if !home.rest.isEmpty { more(home.rest.count) }
-                            if let line {
-                                NewTaskField(adding: Binding(get: { self.line == line }, set: { if !$0, self.line == line { self.line = nil } }))
-                                    .id(line)
-                                // Kept in view with the line, so the keyboard's edge doesn't touch it.
-                                Color.clear.frame(height: 26).id("newtask.end")
+                            taskSection(tasks)
+                            if !routines.items.isEmpty {
+                                Color.hairline.frame(height: 1).padding(.vertical, 6)
+                                routineSection(routines)
                             }
                             let done = HomeThing.done(store.board)
                             FoldedDone(title: "\(done.count) done today", empty: done.isEmpty, expanded: $showDone) {
-                                ForEach(done, id: \.self) { row($0) }
+                                ForEach(done, id: \.self) { finishedRow($0) }
                             }
                         }
                         if !pinned.isEmpty {
@@ -60,9 +48,7 @@ struct TodayView: View {
                                 }
                                 ForEach(pinned) { list in
                                     NavigationLink(value: Route.list(list.id)) {
-                                        LibraryRow(
-                                            title: list.title, subtitle: list.listSubtitle,
-                                            icon: list.personal ? "lock" : list.kindIcon)
+                                        LibraryRow(title: list.title, subtitle: list.listSubtitle, icon: list.kindIcon)
                                     }.buttonStyle(.plain)
                                 }
                             }
@@ -76,7 +62,44 @@ struct TodayView: View {
             .taskPage()
             .refreshable { await store.refresh() }
             .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidShowNotification)) { _ in show(reader) }
-            .onChange(of: open.count) { show(reader) }
+            .onChange(of: tasks.items.count) { show(reader) }
+        }
+        .sheet(item: $editingRoutine) { RoutineEditor(routine: $0) }
+    }
+
+    private func taskSection(_ tasks: HomeSection<NestTask>) -> some View {
+        VStack(spacing: 0) {
+            LinkHeading(title: "Tasks", route: .tasks, identifier: "tasks.open",
+                addLabel: "Add a task", addIdentifier: "capture", showAddLabel: true) {
+                line = UUID()
+            }
+            if tasks.items.isEmpty && !adding {
+                Text("No open tasks")
+                    .font(.nest(15, .regular)).foregroundStyle(Color.muted)
+                    .frame(maxWidth: .infinity, minHeight: 36, alignment: .leading)
+            }
+            ForEach(tasks.rows(expanded: showAllTasks)) { TaskRow(task: $0, onHome: true) }
+            if tasks.hiddenCount > 0 { more(tasks.hiddenCount, expanded: $showAllTasks, id: "tasks.more") }
+            if let line {
+                NewTaskField(adding: Binding(get: { self.line == line }, set: { if !$0, self.line == line { self.line = nil } }))
+                    .id(line)
+                // Keep the keyboard's edge clear of the new task.
+                Color.clear.frame(height: 26).id("newtask.end")
+            }
+        }
+    }
+
+    private func routineSection(_ routines: HomeSection<Routine>) -> some View {
+        VStack(spacing: 0) {
+            HStack {
+                Button { store.tab = .household } label: { SectionLinkLabel(title: "Routines") }
+                    .buttonStyle(.plain).accessibilityIdentifier("routines.open")
+                Spacer()
+                Text("\(routines.totalMinutes) min total").font(.nest(14, .medium))
+            }
+            .foregroundStyle(Color.muted)
+            ForEach(routines.rows(expanded: showAllRoutines)) { routineRow($0, done: false) }
+            if routines.hiddenCount > 0 { more(routines.hiddenCount, expanded: $showAllRoutines, id: "routines.more") }
         }
     }
 
@@ -89,43 +112,46 @@ struct TodayView: View {
         }
     }
 
-    @ViewBuilder private func row(_ thing: HomeThing) -> some View {
+    @ViewBuilder private func finishedRow(_ thing: HomeThing) -> some View {
         switch thing {
         case .task(let id):
             if let task = store.board.tasks[id: id] { TaskRow(task: task) }
         case .routine(let id):
-            if let routine = store.board.routines[id: id] {
-                // Done today it's in the fold below, where it can't be ticked again.
-                let done = !routine.due
-                HStack(spacing: 14) {
-                    TickButton(done, label: "\(done ? "Done" : "Complete") \(routine.title)") { store.finishRoutine(routine) }
-                        .disabled(done)
-                    Button {
-                        store.tab = .household
-                    } label: {
-                        // Once done, the owner is whose turn is next, not who did it.
-                        RowText(
-                            title: routine.title, detail: "\(routine.room) · \(routine.minutes) min", owner: done ? nil : routine.owner,
-                            done: done)
-                    }.buttonStyle(.plain)
-                }
-            }
+            if let routine = store.board.routines[id: id] { routineRow(routine, done: true) }
         }
     }
 
-    /// The rest, folded away so the page stays short.
-    private func more(_ count: Int) -> some View {
+    private func routineRow(_ routine: Routine, done: Bool) -> some View {
+        HStack(spacing: 14) {
+            TickButton(done, label: "\(done ? "Done" : "Complete") \(routine.title)") { store.finishRoutine(routine) }
+                .disabled(done)
+            Button { editingRoutine = routine } label: {
+                HStack(spacing: 14) {
+                    Text(routine.title).font(.nest(17, .regular)).foregroundStyle(done ? Color.muted : .ink)
+                        .multilineTextAlignment(.leading)
+                    Spacer(minLength: 0)
+                    Text("\(routine.minutes) min").font(.nest(14, .regular)).monospacedDigit()
+                        .foregroundStyle(Color.muted).fixedSize()
+                    // After completion the owner is the next person, not the one who did it.
+                    if !done { NestAvatar(name: routine.owner) }
+                }
+                .frame(minHeight: 46).contentShape(Rectangle())
+            }.buttonStyle(.plain)
+        }
+    }
+
+    private func more(_ count: Int, expanded: Binding<Bool>, id: String) -> some View {
         Button {
-            withAnimation(.snappy) { showAll.toggle() }
+            withAnimation(.snappy) { expanded.wrappedValue.toggle() }
         } label: {
             HStack(spacing: 14) {
                 Image(systemName: "chevron.right").font(.system(size: 12, weight: .medium))
-                    .rotationEffect(.degrees(showAll ? 90 : 0)).frame(width: 22)
-                Text(showAll ? "Show fewer" : "Show all · \(count) more").font(.nest(15, .regular))
+                    .rotationEffect(.degrees(expanded.wrappedValue ? 90 : 0)).frame(width: 22)
+                Text(expanded.wrappedValue ? "Show fewer" : "Show all · \(count) more").font(.nest(15, .regular))
                 Spacer()
             }
             .foregroundStyle(Color.muted).frame(minHeight: 44).contentShape(Rectangle())
-        }.buttonStyle(.plain).accessibilityIdentifier("tasks.more")
+        }.buttonStyle(.plain).accessibilityIdentifier(id)
     }
 }
 
@@ -160,23 +186,35 @@ struct FoldedDone<Rows: View>: View {
 struct TaskRow: View {
     @Environment(NestStore.self) private var store
     let task: NestTask
+    var onHome = false
 
     var body: some View {
         let done = task.completed != nil
         // Older ones would only make a long list of hearts to give.
         let recent = task.completed.map { $0 > .now.addingTimeInterval(-7 * 24 * 3600) } ?? false
-        let info = done ? "" : task.due.map(Self.day) ?? ""
-        let detail = [task.personal ? String(localized: "Only you") : "", info].filter { !$0.isEmpty }.joined(separator: " · ")
+        // Home and the Today group both supply the day.
+        let detail = task.due.flatMap { due in
+            done || Calendar.current.isDateInToday(due) ? nil : Self.day(due)
+        } ?? ""
         HStack(spacing: 14) {
             TickButton(done, label: done ? "Reopen \(task.title)" : "Complete \(task.title)") {
                 if done { store.reopen(task.id) } else { store.complete(task) }
             }
             NavigationLink(value: Route.task(task.id)) {
-                RowText(title: task.title, detail: detail, owner: task.doer, done: done)
+                RowText(title: task.title, detail: detail, owner: task.doer, done: done, trailing: onHome ? nil : Self.todayDetail(task))
             }.buttonStyle(.plain)
             if recent { ThanksHeart(task: task) }
         }
         .swipeToDelete(task.id) { store.deleteTask(task.id) }
+    }
+
+    static func todayDetail(_ task: NestTask) -> String? {
+        guard task.completed == nil, let due = task.due, Calendar.current.isDateInToday(due) else { return nil }
+        if !task.steps.isEmpty {
+            return String(localized: "\(task.steps.filter(\.done).count) of \(task.steps.count) done")
+        }
+        guard due != Calendar.current.startOfDay(for: due) else { return nil }
+        return due.formatted(.dateTime.hour().minute())
     }
 
     /// The due day as people say it: "Today", "Tomorrow", then the date.
@@ -193,14 +231,36 @@ struct TaskRow: View {
 /// next one. Return or delete on an empty row, or tapping away, ends it. The task opens
 /// in its detail screen for dates, steps and notes.
 struct NewTaskRow: View {
-    /// Whose the new tasks are; the person adding by default.
-    var owner: String? = nil
-    @State private var adding = false
+    @Environment(NestStore.self) private var store
+    @Binding var owner: String?
+    @State private var choice: String?
+    @State private var addingFor: String?
+
+    private var assignee: String { owner ?? choice ?? store.me }
+
     var body: some View {
-        if adding {
-            NewTaskField(owner: owner, adding: $adding)
+        if let addingFor {
+            NewTaskField(owner: addingFor, adding: Binding(get: { self.addingFor != nil }, set: { if !$0 { self.addingFor = nil } }))
         } else {
-            AddRow("Add a task") { adding = true }.accessibilityIdentifier("capture")
+            HStack(spacing: 10) {
+                AddRow("Add a task") { addingFor = assignee }.accessibilityIdentifier("capture")
+                Menu {
+                    ForEach([store.me, store.partner], id: \.self) { name in
+                        Button(name) {
+                            // Keep the new task visible when assigning under a person's filter.
+                            if owner == nil { choice = name } else { owner = name }
+                        }
+                    }
+                } label: {
+                    HStack(spacing: 6) {
+                        Text("Assigned to \(assignee)")
+                        Image(systemName: "chevron.down").font(.system(size: 12, weight: .medium))
+                    }
+                    .font(.nest(14)).foregroundStyle(Color.muted).frame(minHeight: 44)
+                }
+                .accessibilityIdentifier("tasks.newOwner")
+            }
+            .onChange(of: owner) { choice = nil }
         }
     }
 }
@@ -218,6 +278,7 @@ struct NewTaskField: View {
         HStack(spacing: 14) {
             Tick(false).accessibilityHidden(true)
             LineField(prompt: String(localized: "New task"), text: $draft, identifier: "newtask.field", onReturn: { save() != nil }, onEnd: finish)
+            if let owner { NestAvatar(name: owner) }
             if !draft.trimmed.isEmpty {
                 Button("Details", systemImage: "info.circle") { openDetails() }
                     .labelStyle(.iconOnly).font(.system(size: 20)).foregroundStyle(Color.violet)
@@ -276,7 +337,6 @@ struct CaptureView: View {
     @State private var note = ""
     @State private var images: [Data] = []
     @State private var drafts: [NestTask] = []
-    @State private var personal = false
     @State private var working: Task<Void, Never>?
     @State private var progress: [String] = []
     @State private var result: UUID?
@@ -344,8 +404,7 @@ struct CaptureView: View {
                 Spacer()
                 DictationButton(text: $note)
             }
-        }.panel()
-        Toggle("Only me", isOn: $personal).tint(.violet).disabled(working != nil)
+        }.panel().disabled(working != nil)
         if working != nil {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 10) {
@@ -358,12 +417,9 @@ struct CaptureView: View {
             }.panel()
             Button("Stop", role: .cancel) { working?.cancel() }.font(.nest(15, .semibold))
         } else if route != nil {
-            if said == nil {
-                Text(
-                    "Huushold turns this into tasks, notes, routines and memories, and shows you everything it did. Scan a letter or invitation with +."
-                ).foregroundStyle(Color.muted).font(.nest(15))
-            }
             if let problem { Text(problem).foregroundStyle(.red).font(.nest(14)) }
+            Text("Huushold saves changes immediately. You can undo them after sorting.")
+                .foregroundStyle(Color.muted).font(.nest(15))
             PrimaryButton("Sort it out", icon: "sparkles") { agreed ? sort() : (consent = true) }
                 .disabled(empty)
                 .accessibilityIdentifier("capture.sort")
@@ -382,10 +438,7 @@ struct CaptureView: View {
     }
 
     @ViewBuilder private var localReview: some View {
-        if drafts.isEmpty {
-            Text("Type, dictate or scan a note. Review the tasks before adding them, or keep the lines as memories.")
-                .foregroundStyle(Color.muted).font(.nest(15))
-        } else {
+        if !drafts.isEmpty {
             Label("\(drafts.count) to review", systemImage: "sparkles").font(.nest(18, .medium))
             ForEach($drafts) { $task in
                 HStack(spacing: 12) {
@@ -396,13 +449,11 @@ struct CaptureView: View {
                     }.accessibilityLabel("Remove \(task.title)")
                     TextField("Task", text: $task.title, axis: .vertical).font(.nest(16, .semibold))
                     Spacer()
-                    if !personal {
-                        Menu {
-                            Button(store.me) { task.owner = store.me }
-                            Button(store.partner) { task.owner = store.partner }
-                        } label: {
-                            NestAvatar(name: task.owner)
-                        }
+                    Menu {
+                        Button(store.me) { task.owner = store.me }
+                        Button(store.partner) { task.owner = store.partner }
+                    } label: {
+                        NestAvatar(name: task.owner)
                     }
                 }
                 Divider()
@@ -414,27 +465,35 @@ struct CaptureView: View {
                 systemImage: "checkmark.circle.fill")
                 .foregroundStyle(Color.violet).font(.nest(15, .semibold))
         }
-        PrimaryButton(
-            drafts.isEmpty ? "Review tasks" : "Add to Tasks", icon: drafts.isEmpty ? "sparkles" : "checkmark"
-        ) {
-            if drafts.isEmpty {
-                drafts = LocalAssistant.splitTasks(note).map { NestTask(title: $0, owner: store.me) }
-            } else {
-                store.board.tasks.append(
-                    contentsOf: drafts.filter { !$0.title.trimmed.isEmpty }.map {
-                        var copy = $0
-                        copy.personal = personal
-                        if personal { copy.owner = store.me }
-                        return copy
-                    })
-                dismiss()
-            }
-        }.disabled(note.trimmed.isEmpty)
         if drafts.isEmpty {
-            Button("Save to memory", systemImage: "brain.head.profile") { remember() }
-                .font(.nest(15, .semibold)).foregroundStyle(Color.violet)
-                .disabled(note.trimmed.isEmpty || savedMemories != 0)
-                .accessibilityIdentifier("capture.memory")
+            let tasks = LocalAssistant.splitTasks(note)
+            let review: LocalizedStringKey = switch tasks.count {
+            case 0: "Review tasks"
+            case 1: "Review 1 task"
+            default: "Review \(tasks.count) tasks"
+            }
+            let add = Button {
+                drafts = tasks.map { NestTask(title: $0, owner: store.me) }
+            } label: {
+                Text(review).font(.nest(14, .semibold))
+            }
+            .buttonStyle(CapsuleActionStyle(primary: true))
+            .disabled(tasks.isEmpty).accessibilityIdentifier("capture.review")
+            let save = Button(action: remember) {
+                Text("Save to household memory").font(.nest(14, .medium))
+            }
+            .buttonStyle(CapsuleActionStyle(primary: false))
+            .disabled(note.trimmed.isEmpty || savedMemories != 0).accessibilityIdentifier("capture.memory")
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 10) { add; save }
+                VStack(spacing: 10) { add; save }
+            }
+        } else {
+            let ready = drafts.filter { !$0.title.trimmed.isEmpty }
+            PrimaryButton("Add to Tasks", icon: "checkmark") {
+                store.board.tasks.append(contentsOf: ready)
+                dismiss()
+            }.disabled(ready.isEmpty)
         }
     }
 
@@ -449,12 +508,8 @@ struct CaptureView: View {
             if let log = line.actions { ActionsCard(messageID: line.id, log: log) }
         }.opensLinksOnTop()
         Text(line.via).font(.nest(12)).foregroundStyle(Color.muted)
-        Text(line.personal ? "This is also in your general private chat in Ask Huushold." : "This is also in your general household chat in Ask Huushold.")
+        Text("This is also in your general household chat in Ask Huushold.")
             .font(.nest(13)).foregroundStyle(Color.muted)
-        if said != nil {
-            // It was sent without asking whose it is, so switching takes it all back and does it again.
-            Toggle("Only me", isOn: Binding(get: { personal }, set: { redo(line, personal: $0) })).tint(.violet)
-        }
         PrimaryButton("Done", icon: "checkmark") { dismiss() }
         if said == nil {
             Button("Capture more") {
@@ -475,7 +530,7 @@ struct CaptureView: View {
         working = Task {
             defer { working = nil }
             let outcome = await AskRunner.run(
-                text, images: photos, intake: said == nil ? .capture : .spoken, personal: personal, store: store, route: route
+                text, images: photos, intake: said == nil ? .capture : .spoken, store: store, route: route
             ) { progress = $0 }
             switch outcome {
             case .answered(let id):
@@ -487,20 +542,13 @@ struct CaptureView: View {
         }
     }
 
-    private func redo(_ line: ChatLine, personal: Bool) {
-        store.takeBack(line.id)
-        self.personal = personal
-        result = nil
-        sort()
-    }
-
     /// Without OpenAI: each line becomes a memory, filed under no topic.
     private func remember() {
         let lines = note.split(separator: "\n").map { String($0).trimmed }.filter { !$0.isEmpty }
-        let known = Set(store.board.memories.map { $0.text.lowercased() })
-        let fresh = lines.filter { !known.contains($0.lowercased()) }
+        var known = Set(store.board.memories.map { $0.text.lowercased() })
+        let fresh = lines.filter { known.insert($0.lowercased()).inserted }
         store.board.memories += fresh.map {
-            Memory(text: $0, source: String(localized: "Quick capture · \(store.me)"), personal: personal, added: .now)
+            Memory(text: $0, source: String(localized: "Quick capture · \(store.me)"), added: .now)
         }
         savedMemories = fresh.isEmpty ? -1 : fresh.count
     }

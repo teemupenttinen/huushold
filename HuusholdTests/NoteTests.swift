@@ -70,7 +70,7 @@ final class NoteTests: XCTestCase {
     func testAskArchivesANoteAndPutsItBack() throws {
         let store = NestStore(ephemeral: true)
         let note = try XCTUnwrap(store.board.lists.first { !$0.personal && $0.linkedID == nil })
-        let run = AgentRun(store: store, personal: false)
+        let run = AgentRun(store: store)
         let ref = try XCTUnwrap(run.ref(for: AgentLog.Link(kind: .list, id: note.id)))
         XCTAssertEqual(run.perform("update_list", arguments: #"{"list":"\#(ref)","archived":true}"#), "Updated.")
         XCTAssertEqual(run.lines, ["Archived “\(note.title)”"])
@@ -129,7 +129,7 @@ final class NoteTests: XCTestCase {
 
     func testTheAssistantWritesTextAndTables() throws {
         let store = NestStore(ephemeral: true)
-        let run = AgentRun(store: store, personal: false)
+        let run = AgentRun(store: store)
         let result = run.perform(
             "create_list",
             arguments: #"{"title":"Skis","items":[{"title":"Measured in the shop","style":"text"},{"title":"","table":[["Who","Size"],["Ella",128]]},{"title":"Book the rental"}]}"#)
@@ -159,7 +159,7 @@ final class NoteTests: XCTestCase {
         CalendarFeed.shared.selected = []
         defer { CalendarFeed.shared.selected = picked }
         let store = NestStore(ephemeral: true)
-        let run = AgentRun(store: store, personal: false)
+        let run = AgentRun(store: store)
         let context = run.context(question: "", attachedList: nil, attachedTask: nil)
         func ref(_ title: String) throws -> String {
             let line = try XCTUnwrap(context.split(separator: "\n").first { $0.contains(title) })
@@ -210,6 +210,60 @@ final class NoteTests: XCTestCase {
                 .text("2 left on Groceries"), .bullet("Milk", marker: "•"), .bullet("Eggs", marker: "•"),
                 .bullet("First", marker: "1."), .table([["Who", "Size"], ["Ella", "128"]]), .text("Done"),
             ])
+    }
+
+    func testAskCanSeeCalendarEventsButNotTheirDiscussion() {
+        let picked = CalendarFeed.shared.selected
+        CalendarFeed.shared.selected = []
+        defer { CalendarFeed.shared.selected = picked }
+
+        let store = NestStore(ephemeral: true)
+        let events = CalendarFeed.shared.today(members: [store.me, store.partner], sample: store.demo)
+        XCTAssertFalse(events.isEmpty)
+        for event in events {
+            let comment = TaskComment(author: store.partner, text: "Meet me at the side door for \(event.title)")
+            store.board.eventComments.append(EventComment(event: event.commentKeys, comment: comment))
+            XCTAssertEqual(store.board.comments(on: event), [comment])
+        }
+
+        for event in events {
+            let question = event.householdQuestion()
+            let context = AgentRun(store: store).context(
+                question: question.prompt, attachedList: nil, attachedTask: nil, topic: question.topic)
+            XCTAssertTrue(context.contains(event.title))
+            XCTAssertFalse(context.contains("Meet me at the side door"))
+            XCTAssertFalse(question.prompt.contains("Meet me at the side door"))
+        }
+    }
+
+    func testAnEventCardNeedsAMatchingLocalOccurrenceToOpenTheDiscussion() throws {
+        let picked = CalendarFeed.shared.selected
+        CalendarFeed.shared.selected = []
+        defer { CalendarFeed.shared.selected = picked }
+
+        let store = NestStore(ephemeral: true)
+        let event = try XCTUnwrap(CalendarFeed.shared.today(members: [store.me, store.partner], sample: true).first)
+        guard case .card(.event(var card), _)? = ReplyBlock.parse(ReplyLink.markdown(event)).first else { return XCTFail() }
+        let comment = TaskComment(author: store.me, text: "Meet outside")
+        store.board.eventComments = [EventComment(event: event.commentKeys, comment: comment)]
+        let local = try XCTUnwrap(store.current(card))
+        XCTAssertEqual(store.board.comments(on: local), [comment])
+        XCTAssertNil(CalendarFeed.shared.occurrence(matching: card, members: [], sample: false), "The card alone isn't a calendar event")
+        card.start = card.start.addingTimeInterval(30)
+        XCTAssertNil(store.current(card), "A nearby occurrence with the same title doesn't qualify")
+    }
+
+    func testEventQuestionsStartFreshHouseholdTopicsWithOnlyTitleAndTime() {
+        let event = DayEvent(id: "event", title: "Daycare visit", start: .now, end: .now, location: "Side entrance", notes: "Door code 1234")
+        let first = event.householdQuestion()
+        XCTAssertNotNil(first.topic)
+        XCTAssertNotEqual(first.topic, event.householdQuestion().topic)
+        XCTAssertNil(first.list)
+        XCTAssertNil(first.task)
+        XCTAssertTrue(first.prompt.contains(event.title))
+        XCTAssertTrue(first.prompt.contains(event.start.formatted(.dateTime.weekday(.wide).day().month().hour().minute())))
+        XCTAssertFalse(first.prompt.contains(event.notes))
+        XCTAssertFalse(first.prompt.contains(event.location))
     }
 
     func testEventCommentsStayInHuusholdAndFindTheirEventOnBothPhones() throws {

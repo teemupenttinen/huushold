@@ -253,6 +253,16 @@
         }
       }
     },
+    "%@ starts" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ aloittaa"
+          }
+        }
+      }
+    },
     "%@ starts %@. Nobody has a plan for it yet." : {
       "localizations" : {
         "fi" : {
@@ -305,16 +315,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@, poistettu"
-          }
-        }
-      }
-    },
-    "%@Tasks, notes and events made from the chat stay." : {
-      "localizations" : {
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@Keskustelusta tehdyt tehtävät, muistiot ja tapahtumat säilyvät."
           }
         }
       }
@@ -522,6 +522,16 @@
         }
       }
     },
+    "%lld left · %lld min" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld tekemättä · %lld min"
+          }
+        }
+      }
+    },
     "%lld links" : {
       "localizations" : {
         "fi" : {
@@ -558,6 +568,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld min ennen"
+          }
+        }
+      }
+    },
+    "%lld min total" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld min yhteensä"
           }
         }
       }
@@ -641,6 +661,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld kuvaa"
+          }
+        }
+      }
+    },
+    "%lld routines today · %lld min" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld rutiinia tänään · %lld min"
           }
         }
       }
@@ -871,6 +901,16 @@
     "1 note" : {
       "shouldTranslate" : false
     },
+    "1 routine today · %lld min" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 rutiini tänään · %lld min"
+          }
+        }
+      }
+    },
     "1 thing for today." : {
       "localizations" : {
         "fi" : {
@@ -971,12 +1011,12 @@
         }
       }
     },
-    "A copy becomes your own household in your iCloud, and you can invite someone to it. Your private items stay either way." : {
+    "A copy becomes your own household in your iCloud, and you can invite someone to it." : {
       "localizations" : {
         "fi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Kopiosta tulee oma kotitaloutesi iCloudiisi, ja voit kutsua siihen toisen. Yksityiset asiasi säilyvät joka tapauksessa."
+            "value" : "Kopiosta tulee oma kotitaloutesi iCloudiin. Voit kutsua siihen toisen henkilön."
           }
         }
       }
@@ -1001,12 +1041,22 @@
         }
       }
     },
-    "A question for both of you" : {
+    "A suggestion can appear from %@." : {
       "localizations" : {
         "fi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Kysymys teille molemmille"
+            "value" : "Ehdotus voi näkyä %@ alkaen."
+          }
+        }
+      }
+    },
+    "A suggestion can appear today (from %@)." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ehdotus voi näkyä jo tänään (alkaen %@)."
           }
         }
       }
@@ -1077,6 +1127,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Lisää %lld kohdetta"
+          }
+        }
+      }
+    },
+    "Add %lld steps" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lisää %lld vaihetta"
           }
         }
       }
@@ -1207,6 +1267,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Lisää rutiini"
+          }
+        }
+      }
+    },
+    "Add a routine to this room" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lisää rutiini tähän huoneeseen"
           }
         }
       }
@@ -1381,12 +1451,32 @@
         }
       }
     },
+    "Add these steps to this task?" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lisätäänkö nämä vaiheet tähän tehtävään?"
+          }
+        }
+      }
+    },
     "Add these to %@?" : {
       "localizations" : {
         "fi" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Lisätäänkö nämä muistioon %@?"
+          }
+        }
+      }
+    },
+    "Add this step to the task?" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lisätäänkö tämä vaihe tehtävään?"
           }
         }
       }
@@ -1631,6 +1721,16 @@
         }
       }
     },
+    "All done today" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Valmis tänään"
+          }
+        }
+      }
+    },
     "All done together!" : {
       "localizations" : {
         "fi" : {
@@ -1740,6 +1840,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Vuorotelkaa"
+          }
+        }
+      }
+    },
+    "Alternating turns enabled" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vuorottelu on käytössä"
           }
         }
       }
@@ -1864,6 +1974,16 @@
         }
       }
     },
+    "As routines come due, freshness drops and dust gathers. This setting only affects this iPhone." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kun rutiinien aika lähestyy, puhtausprosentti laskee ja pölyä kertyy. Valinta koskee vain tätä iPhonea."
+          }
+        }
+      }
+    },
     "Ask" : {
       "localizations" : {
         "fi" : {
@@ -1954,12 +2074,32 @@
         }
       }
     },
-    "Ask privately…" : {
+    "Ask opens a new household chat. Only the event title and time go into the draft." : {
       "localizations" : {
         "fi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Kysy yksityisesti…"
+            "value" : "Kysy avaa uuden yhteisen keskustelun. Luonnokseen lisätään vain tapahtuman nimi ja ajankohta."
+          }
+        }
+      }
+    },
+    "Assigned to" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vastuussa"
+          }
+        }
+      }
+    },
+    "Assigned to %@" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vastuussa %@"
           }
         }
       }
@@ -2516,6 +2656,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Valitse UTF-8-tekstitiedosto, joka on alle 64 kt."
+          }
+        }
+      }
+    },
+    "Choose a future date and time." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Valitse tuleva ajankohta."
           }
         }
       }
@@ -3225,6 +3375,26 @@
         }
       }
     },
+    "Delete AI messages" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Poista tekoälyviestit"
+          }
+        }
+      }
+    },
+    "Delete all AI questions and answers?" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Poistetaanko kaikki tekoälylle esitetyt kysymykset ja niihin saadut vastaukset?"
+          }
+        }
+      }
+    },
     "Delete all messages in this chat?" : {
       "localizations" : {
         "fi" : {
@@ -3668,6 +3838,26 @@
         }
       }
     },
+    "Discussion" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keskustelu"
+          }
+        }
+      }
+    },
+    "Discussion is available when this event is on a calendar you’ve selected." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keskustelu näkyy, jos tapahtuma on valitsemassasi kalenterissa."
+          }
+        }
+      }
+    },
     "Dismiss" : {
       "localizations" : {
         "fi" : {
@@ -3784,16 +3974,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Kirjaa mitä vain: tehtäviä, ostoksia, muistettavia asioita…"
-          }
-        }
-      }
-    },
-    "Dust gathers when routines wait, and goes as they get done. This choice stays on this iPhone." : {
-      "localizations" : {
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pölyä kertyy, kun rutiinit odottavat, ja se häviää, kun ne tehdään. Valinta koskee vain tätä iPhonea."
           }
         }
       }
@@ -3994,6 +4174,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Laita Ellan opettajalle viesti molemmille sopivista ajoista."
+          }
+        }
+      }
+    },
+    "Enable alternating turns" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ota vuorottelu käyttöön"
           }
         }
       }
@@ -4374,16 +4564,6 @@
         }
       }
     },
-    "Gift ideas" : {
-      "localizations" : {
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Lahjaideat"
-          }
-        }
-      }
-    },
     "Gifts" : {
       "localizations" : {
         "fi" : {
@@ -4544,6 +4724,16 @@
         }
       }
     },
+    "Hide routines" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Piilota rutiinit"
+          }
+        }
+      }
+    },
     "History" : {
       "localizations" : {
         "fi" : {
@@ -4554,12 +4744,12 @@
         }
       }
     },
-    "History is kept for 180 days. Earlier versions can be restored for 30 days. Household changes are shared with %@. Private changes stay on your devices." : {
+    "History is kept for 180 days. Earlier versions can be restored for 30 days." : {
       "localizations" : {
         "fi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Historia säilyy 180 päivää. Aiempia versioita voi palauttaa 30 päivän ajan. Kotitalouden muutokset näkyvät molemmille (sinä ja %@). Yksityiset muutokset pysyvät omilla laitteillasi."
+            "value" : "Historia säilyy 180 päivää. Aiempia versioita voi palauttaa 30 päivän ajan."
           }
         }
       }
@@ -4794,6 +4984,16 @@
         }
       }
     },
+    "Huushold saves changes immediately. You can undo them after sorting." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Huushold tallentaa muutokset heti. Voit kumota ne järjestelyn jälkeen."
+          }
+        }
+      }
+    },
     "Huushold sends what you capture, any photos, and your tasks, notes, routines and memory to OpenAI. It then files everything right away and shows each change with Undo." : {
       "localizations" : {
         "fi" : {
@@ -4820,6 +5020,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Huushold tekee tästä tehtäviä, muistioita, rutiineja ja muistettavia asioita ja näyttää kaiken, mitä se teki. Skannaa kirje tai kutsu plussalla."
+          }
+        }
+      }
+    },
+    "Huushold · AI" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Huushold · Tekoäly"
           }
         }
       }
@@ -5601,12 +5811,82 @@
         }
       }
     },
+    "Messages are deleted for both of you. Tasks, notes and events made from the chat stay." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Viestit poistuvat teiltä molemmilta. Keskustelussa luodut tehtävät, muistiot ja tapahtumat säilyvät."
+          }
+        }
+      }
+    },
+    "Messages stay in Huushold. %@ can see them if the same event is on their calendar too." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Viestit näkyvät vain Huusholdissa. %@ näkee ne, jos sama tapahtuma on myös hänen kalenterissaan."
+          }
+        }
+      }
+    },
     "Mikko’s passport" : {
       "localizations" : {
         "fi" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mikon passi"
+          }
+        }
+      }
+    },
+    "Next up, %@" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seuraavana %@"
+          }
+        }
+      }
+    },
+    "No deadlines in the next seven days." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ei määräpäiviä seuraavan viikon aikana."
+          }
+        }
+      }
+    },
+    "Once a day and when you open the app with new tasks, Huushold sends %@ your tasks, notes, archived notes, routines, memory and dates. It also sends how often tasks were put off and groceries bought, which suggestions you took or turned down, and the next four months of the calendars you chose. Nothing changes until you tap a suggestion. You can turn this off under Dates to remember." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Huushold lähettää palveluun %@ tehtävät, muistiot, arkistoidut muistiot, rutiinit, muistin ja tärkeät päivät kerran päivässä sekä silloin, kun avaat sovelluksen uusien tehtävien lisäämisen jälkeen. Palveluun lähetetään myös tiedot siitä, kuinka usein tehtäviä on siirretty ja ruokaostoksia tehty, mitkä ehdotukset olet hyväksynyt tai hylännyt sekä valitsemiesi kalenterien tapahtumat seuraavilta neljältä kuukaudelta. Mikään ei muutu, ennen kuin napautat ehdotusta. Voit poistaa toiminnon käytöstä kohdassa Tärkeät päivät."
+          }
+        }
+      }
+    },
+    "Once a day Huushold checks your tasks, notes, memory and calendar for what’s missing, what’s stuck and what’s coming up. You get up to three suggestions a day. Nothing changes until you tap one." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Huushold tarkistaa kerran päivässä tehtävistä, muistioista, muistista ja kalenterista, mitä puuttuu, mikä on jumissa ja mitä on tulossa. Saat enintään kolme ehdotusta päivässä. Mikään ei muutu, ennen kuin napautat ehdotusta."
+          }
+        }
+      }
+    },
+    "Open Ask" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avaa Kysy-näkymä"
           }
         }
       }
@@ -5621,12 +5901,62 @@
         }
       }
     },
+    "Review %lld tasks" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tarkista %lld tehtävää"
+          }
+        }
+      }
+    },
+    "Review 1 task" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tarkista 1 tehtävä"
+          }
+        }
+      }
+    },
     "Save as a note" : {
       "localizations" : {
         "fi" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tallenna muistioksi"
+          }
+        }
+      }
+    },
+    "Save to household memory" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tallenna kodin muistiin"
+          }
+        }
+      }
+    },
+    "Show on Home" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Näytä Koti-näkymässä"
+          }
+        }
+      }
+    },
+    "Take turns from now on?" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vuorotellaanko tästä lähtien?"
           }
         }
       }
@@ -5881,16 +6211,6 @@
         }
       }
     },
-    "New private chat" : {
-      "localizations" : {
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Uusi yksityinen keskustelu"
-          }
-        }
-      }
-    },
     "New routine" : {
       "localizations" : {
         "fi" : {
@@ -5907,16 +6227,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Uusi aikataulu"
-          }
-        }
-      }
-    },
-    "New shared chat" : {
-      "localizations" : {
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Uusi yhteinen keskustelu"
           }
         }
       }
@@ -6075,6 +6385,16 @@
         }
       }
     },
+    "No open tasks" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ei avoimia tehtäviä"
+          }
+        }
+      }
+    },
     "No routines are due." : {
       "localizations" : {
         "fi" : {
@@ -6091,16 +6411,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Yksikään rutiini ei mahdu tähän aikaan. Kokeile pidempää tuokiota tai palaa huomenna."
-          }
-        }
-      }
-    },
-    "No shared deadlines in the next seven days." : {
-      "localizations" : {
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ei yhteisiä määräpäiviä seuraavan viikon aikana."
           }
         }
       }
@@ -6341,16 +6651,6 @@
         }
       }
     },
-    "Nothing to do yet. Tap + to add a task." : {
-      "localizations" : {
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ei vielä tehtävää. Lisää tehtävä napauttamalla +."
-          }
-        }
-      }
-    },
     "Nothing was heard. Hold the button while you speak, then let go." : {
       "localizations" : {
         "fi" : {
@@ -6441,26 +6741,6 @@
         }
       }
     },
-    "Once a day it looks through your shared tasks, notes, memory and calendar for what’s missing, what’s stuck and what’s coming. Up to three suggestions a day, and nothing changes until you tap one." : {
-      "localizations" : {
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Kerran päivässä se katsoo yhteisistä tehtävistänne, muistioistanne, muistista ja kalenterista, mitä puuttuu, mikä on jumissa ja mitä on tulossa. Ehdotuksia tulee enintään kolme päivässä, eikä mikään muutu, ennen kuin napautat ehdotusta."
-          }
-        }
-      }
-    },
-    "Once a day, and when you open the app with new tasks, Huushold sends your shared tasks, notes, archived notes, routines, memory and dates, how often tasks were put off and groceries bought, which suggestions you took or turned down, and the next four months of the calendars you chose, to %@. Private items aren’t sent. Nothing changes until you tap a suggestion. You can turn this off under Dates to remember." : {
-      "localizations" : {
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Kerran päivässä ja kun avaat sovelluksen uusien tehtävien jälkeen, Huushold lähettää palveluun %@ yhteiset tehtävänne, muistionne, arkistoidut muistiot, rutiinit, muistin ja tärkeät päivät, tiedon siitä, kuinka usein tehtäviä on siirretty ja ruokaostoksia tehty, hyväksytyt ja hylätyt ehdotukset sekä valitsemiesi kalenterien neljä seuraavaa kuukautta. Yksityisiä asioita ei lähetetä. Mikään ei muutu, ennen kuin napautat ehdotusta. Voit poistaa tämän käytöstä kohdassa Tärkeät päivät."
-          }
-        }
-      }
-    },
     "One item on each line" : {
       "localizations" : {
         "fi" : {
@@ -6511,16 +6791,6 @@
         }
       }
     },
-    "Only me" : {
-      "localizations" : {
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vain minä"
-          }
-        }
-      }
-    },
     "Only the %@ goes back to the version that wasn’t kept. Everything else stays as it is now. The change appears in the history too." : {
       "localizations" : {
         "fi" : {
@@ -6537,46 +6807,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Vain kotitalouden omistaja voi kutsua toisen mukaan."
-          }
-        }
-      }
-    },
-    "Only you" : {
-      "localizations" : {
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vain sinä"
-          }
-        }
-      }
-    },
-    "Only you can see this chat" : {
-      "localizations" : {
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vain sinä näet tämän keskustelun"
-          }
-        }
-      }
-    },
-    "Only you can see this memory." : {
-      "localizations" : {
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vain sinä näet tämän."
-          }
-        }
-      }
-    },
-    "Only you see this" : {
-      "localizations" : {
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vain sinä näet tämän"
           }
         }
       }
@@ -6747,6 +6977,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Muut"
+          }
+        }
+      }
+    },
+    "Other messages in the discussion will stay." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keskustelun muut viestit säilyvät."
           }
         }
       }
@@ -6991,16 +7231,6 @@
         }
       }
     },
-    "Plan a surprise gift" : {
-      "localizations" : {
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Suunnittele yllätyslahja"
-          }
-        }
-      }
-    },
     "Plan the summer trip" : {
       "localizations" : {
         "fi" : {
@@ -7077,36 +7307,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Edellinen viikko"
-          }
-        }
-      }
-    },
-    "Private" : {
-      "localizations" : {
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Yksityinen"
-          }
-        }
-      }
-    },
-    "Private memory" : {
-      "localizations" : {
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Yksityinen muisti"
-          }
-        }
-      }
-    },
-    "Private notes stay out of shared suggestions." : {
-      "localizations" : {
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Yksityisiä muistioita ei käytetä yhteisissä ehdotuksissa."
           }
         }
       }
@@ -7301,6 +7501,16 @@
         }
       }
     },
+    "Remove Huushold mention" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Poista Huushold-maininta"
+          }
+        }
+      }
+    },
     "Remove again" : {
       "localizations" : {
         "fi" : {
@@ -7447,6 +7657,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Uusi: %@"
+          }
+        }
+      }
+    },
+    "Reopen" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avaa uudelleen"
           }
         }
       }
@@ -8104,6 +8324,16 @@
         }
       }
     },
+    "Send message" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lähetä viesti"
+          }
+        }
+      }
+    },
     "Set a due date" : {
       "localizations" : {
         "fi" : {
@@ -8130,6 +8360,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Aseta aika"
+          }
+        }
+      }
+    },
+    "Set this due date?" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Asetetaanko tämä määräpäivä?"
           }
         }
       }
@@ -8176,26 +8416,6 @@
     },
     "Share with screenshots" : {
       "shouldTranslate" : false
-    },
-    "Shared" : {
-      "localizations" : {
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Yhteinen"
-          }
-        }
-      }
-    },
-    "Shared with %@" : {
-      "localizations" : {
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Yhteinen, mukana %@"
-          }
-        }
-      }
     },
     "Shared with Huushold" : {
       "localizations" : {
@@ -8247,16 +8467,6 @@
         }
       }
     },
-    "Show events from the calendars you choose on Home. They stay on this iPhone and aren’t shared with the household." : {
-      "localizations" : {
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Näytä Koti-näkymässä tapahtumat valitsemistasi kalentereista. Ne pysyvät tässä iPhonessa, eikä niitä jaeta kotitalouden kanssa."
-          }
-        }
-      }
-    },
     "Show fewer" : {
       "localizations" : {
         "fi" : {
@@ -8273,6 +8483,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Näytä vähemmän"
+          }
+        }
+      }
+    },
+    "Show routines" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Näytä rutiinit"
           }
         }
       }
@@ -8900,6 +9120,16 @@
         }
       }
     },
+    "There are no new steps to add." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ei uusia vaiheita lisättäväksi."
+          }
+        }
+      }
+    },
     "Thermals" : {
       "localizations" : {
         "fi" : {
@@ -9000,16 +9230,6 @@
         }
       }
     },
-    "This is also in your general private chat in Ask Huushold." : {
-      "localizations" : {
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tämä on myös yleisessä yksityisessä keskustelussasi Kysy-näkymässä."
-          }
-        }
-      }
-    },
     "This note is gone. Touch and hold to choose another." : {
       "localizations" : {
         "fi" : {
@@ -9030,12 +9250,12 @@
         }
       }
     },
-    "This replaces the current household on this iPhone. A local recovery copy of your own board is kept. Personal entries stay private. Sample data is discarded." : {
+    "This replaces the current household on this iPhone. A local recovery copy of your own board is kept. Sample data is discarded." : {
       "localizations" : {
         "fi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tämä korvaa tämän iPhonen nykyisen kotitalouden. Omista tiedoistasi säilyy varmuuskopio tässä laitteessa. Yksityiset asiat pysyvät yksityisinä. Esimerkkitiedot poistetaan."
+            "value" : "Tämä korvaa tämän iPhonen nykyisen kotitalouden. Omista tiedoistasi säilyy varmuuskopio tässä laitteessa. Esimerkkitiedot poistetaan."
           }
         }
       }
@@ -9046,6 +9266,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Pyyntö on liian pitkä ChatGPT:lle. Kokeile lyhyempää kysymystä tai vähemmän taustatietoa."
+          }
+        }
+      }
+    },
+    "This task has changed. Check it before trying again." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tehtävä on muuttunut. Tarkista se, ennen kuin yrität uudelleen."
           }
         }
       }
@@ -9137,6 +9367,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Jos haluat lisätä tapahtumia kalenteriin, valitse kalenteri kodin asetuksissa. Siihen asti ne lisätään tehtävinä."
+          }
+        }
+      }
+    },
+    "To do" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tekemättä"
           }
         }
       }
@@ -9344,6 +9584,16 @@
         }
       }
     },
+    "Unsent draft" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lähettämätön luonnos"
+          }
+        }
+      }
+    },
     "Up to %lld photos at a time." : {
       "localizations" : {
         "fi" : {
@@ -9437,12 +9687,12 @@
         }
       }
     },
-    "Use shared notes for suggestions" : {
+    "Use notes for suggestions" : {
       "localizations" : {
         "fi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Käytä yhteisiä muistioita ehdotuksissa"
+            "value" : "Käytä muistioita ehdotuksiin"
           }
         }
       }
@@ -9523,16 +9773,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Katso iOS-käyttöönotto-ohje"
-          }
-        }
-      }
-    },
-    "Visible to you and %@" : {
-      "localizations" : {
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sinä ja %@ näette tämän keskustelun"
           }
         }
       }
@@ -9770,12 +10010,12 @@
         }
       }
     },
-    "When you choose to use your plan, Huushold sends your question and relevant context to OpenAI. Your partner can see replies in your shared chat." : {
+    "When you choose to use your plan, Huushold sends your question and relevant context to OpenAI. Everyone in your household can see the questions and replies in Huushold." : {
       "localizations" : {
         "fi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Kun käytät tilaustasi, Huushold lähettää kysymyksesi ja siihen liittyvät tiedot OpenAI:lle. Kumppanisi näkee vastaukset yhteisessä keskustelussa."
+            "value" : "Kun käytät tilaustasi, Huushold lähettää kysymyksesi ja siihen liittyvät tiedot OpenAI:lle. Kaikki kotitalouden jäsenet näkevät kysymykset ja vastaukset Huusholdissa."
           }
         }
       }
@@ -9793,32 +10033,12 @@
         }
       }
     },
-    "Who can see it?" : {
-      "localizations" : {
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Kuka näkee tämän?"
-          }
-        }
-      }
-    },
     "Who did it?" : {
       "localizations" : {
         "fi" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Kuka teki sen?"
-          }
-        }
-      }
-    },
-    "Who sees this chat" : {
-      "localizations" : {
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Kuka näkee tämän keskustelun"
           }
         }
       }
@@ -9923,6 +10143,16 @@
         }
       }
     },
+    "Write a message…" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kirjoita viesti…"
+          }
+        }
+      }
+    },
     "Write cards for grandparents" : {
       "localizations" : {
         "fi" : {
@@ -9949,6 +10179,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Eilen"
+          }
+        }
+      }
+    },
+    "You" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sinä"
           }
         }
       }
@@ -9993,16 +10233,6 @@
         }
       }
     },
-    "You changed %@ on two devices at the same time%@. The newer change was kept; the other is in History." : {
-      "localizations" : {
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Muutit kahdella laitteella samaan aikaan: %@%@. Uudempi muutos jäi voimaan, ja toinen on historiassa."
-          }
-        }
-      }
-    },
     "You finished %lld tasks" : {
       "localizations" : {
         "fi" : {
@@ -10033,12 +10263,22 @@
         }
       }
     },
-    "You stop seeing %@’s changes and they stop seeing yours. Your private items stay." : {
+    "You stop seeing %@’s changes and they stop seeing yours." : {
       "localizations" : {
         "fi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Et enää näe toisen muutoksia (%@), eikä hän näe sinun. Yksityiset asiasi säilyvät."
+            "value" : "Et enää näe toisen muutoksia (%@), eikä hän näe sinun."
+          }
+        }
+      }
+    },
+    "You won’t get a suggestion for your own birthday." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Et saa ehdotusta omasta syntymäpäivästäsi."
           }
         }
       }
@@ -10169,16 +10409,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Kumppanisi nimi"
-          }
-        }
-      }
-    },
-    "Your personal zone is shared. Sync is paused to protect private data." : {
-      "localizations" : {
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Henkilökohtainen alueesi on jaettu. Synkronointi on tauolla yksityisten tietojen suojaamiseksi."
           }
         }
       }
@@ -10345,16 +10575,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Add "
-          }
-        }
-      }
-    },
-    "changed %@ on two devices at the same time%@, the newer change was kept" : {
-      "localizations" : {
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "muutti kahdella laitteella samaan aikaan: %@%@, uudempi muutos jäi voimaan"
           }
         }
       }
@@ -11088,22 +11308,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "aikataulu %@"
-          }
-        }
-      }
-    },
-    "scope.household" : {
-      "localizations" : {
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Yhteinen"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Household"
           }
         }
       }

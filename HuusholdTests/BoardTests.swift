@@ -3,14 +3,31 @@ import XCTest
 @testable import Huushold
 
 final class BoardTests: XCTestCase {
-    func testPrivateDestinationDoesNotGrantReadAccess() throws {
-        var board = Board.example()
-        let id = try XCTUnwrap(board.lists.first { $0.personal }?.id)
-        board.lists[id: id]?.items.append(ListItem(title: "Secret surprise"))
-        let scope = AskScope(board: board, personal: true, context: ChatContext())
-        XCTAssertEqual(scope.giftDestination, id)
-        XCTAssertFalse(scope.contextText(for: "Gift ideas").contains("Secret surprise"))
-        XCTAssertNil(AskScope(board: board, personal: false, context: ChatContext()).giftDestination)
+    func testHouseholdOnlyPreservesLegacyRowsWithoutPublishingThem() throws {
+        let board = Board.example()
+        let household = try BoardCodec.encode(board, previous: [])
+        XCTAssertTrue(household.allSatisfy(\.isHousehold))
+        let list = NestList(title: "Private note", personal: true)
+        let task = NestTask(title: "Private task", owner: "Anna", personal: true)
+        let legacy = try [
+            BoardCodec.Piece.task(task), .list(list), .item(list.id, ListItem(title: "Private item"), 0, true),
+            .memory(Memory(text: "Private memory", personal: true)),
+            .message(ChatLine(author: "Anna", text: "Private question", personal: true, taskID: task.id)),
+            .date(KeyDate(title: "Private date", kind: .other, day: "2027-01-01", personal: true)),
+            .history(HistoryEntry(at: .now, author: "Anna", record: "private-task-\(task.id)", kind: .added,
+                                  summary: "Private history", before: nil, after: nil, personal: true)),
+        ].map { try SyncRow.legacy($0) }
+        let mixed = household + legacy
+        var opened = try BoardCodec.decode(mixed)
+        XCTAssertEqual(opened, try BoardCodec.decode(household))
+        opened.messages.append(ChatLine(author: "Anna", text: "Hello"))
+        let saved = try BoardCodec.encode(opened, previous: mixed)
+        XCTAssertEqual(saved.filter(\.personal), legacy)
+        XCTAssertEqual(try BoardCodec.decode(saved).messages.map(\.text), ["Hello"])
+        XCTAssertTrue(History.record(from: mixed, to: saved, board: opened, author: "Anna").isEmpty)
+        let (copy, copiedRows) = try BoardCodec.ownCopy(of: saved, me: "Mikko", partner: "Anna")
+        XCTAssertEqual(copy.messages, opened.messages)
+        XCTAssertEqual(copiedRows.filter(\.personal), legacy)
     }
 
     func testNotesImportAndGroceryQuantities() {
@@ -47,7 +64,7 @@ final class BoardTests: XCTestCase {
         board.memories.append(Memory(text: secret, personal: true))
         board.tasks.append(NestTask(title: secret, owner: "Anna", personal: true))
         board.messages.append(ChatLine(author: "Anna", text: secret, personal: true))
-        let scope = AskScope(board: board, personal: false, context: ChatContext(list: board.lists.last?.id))
+        let scope = AskScope(board: board, context: ChatContext(list: board.lists.last?.id))
         XCTAssertNil(scope.list)
         XCTAssertFalse(scope.contextText(for: "secret tasks").contains(secret))
         let sharedRows = try BoardCodec.encode(board, previous: []).filter { !$0.personal }
@@ -62,7 +79,7 @@ final class BoardTests: XCTestCase {
         board.lists[1].useForSuggestions = false
         XCTAssertNil(ListPlanning.repeatedItem(in: board.lists, memories: []))
         board.useSuggestions = false
-        let scope = AskScope(board: board, personal: false, context: ChatContext())
+        let scope = AskScope(board: board, context: ChatContext())
         XCTAssertTrue(scope.board.memories.isEmpty)
         XCTAssertTrue(scope.board.lists.isEmpty)
     }
@@ -72,7 +89,7 @@ final class BoardTests: XCTestCase {
         let list = try XCTUnwrap(board.lists.first { $0.title == "Christmas 2026" })
         let id = try XCTUnwrap(list.linkedID)
         let before = board.lists[id: id]
-        let scope = AskScope(board: board, personal: false, context: ChatContext(list: list.id))
+        let scope = AskScope(board: board, context: ChatContext(list: list.id))
         let draft = try XCTUnwrap(LocalAssistant.answer("Check the schedule", scope: scope).suggestion)
         let msg = ChatLine(author: "Huushold", text: "", personal: false, assistant: true, suggestion: draft)
         board.messages.append(msg)
@@ -84,7 +101,7 @@ final class BoardTests: XCTestCase {
         XCTAssertEqual(before, board.lists[id: id])
     }
 
-    func testPrivateChatCannotWriteToSharedList() throws {
+    func testLegacyChatCannotWriteToSharedList() throws {
         var board = Board.example()
         let draft = Suggestion(kind: .add, title: "Groceries", lines: ["gift"], target: board.lists[0].id)
         let msg = ChatLine(author: "Huushold", text: "", personal: true, assistant: true, suggestion: draft)
@@ -103,5 +120,13 @@ final class BoardTests: XCTestCase {
             ChatGPTClient.parse(#"Review this<nest>{"kind":"list","title":"Packing","lines":["Hat"]}</nest>"#)
                 .suggestion?.lines, ["Hat"])
         XCTAssertNil(ChatGPTClient.parse(#"<nest>{"kind":"delete","title":"All","lines":["a"]}</nest>"#).suggestion)
+    }
+}
+
+extension SyncRow {
+    /// A record as written by versions with a separate personal zone.
+    static func legacy(_ piece: BoardCodec.Piece) throws -> SyncRow {
+        XCTAssertTrue(piece.identity.1)
+        return SyncRow(id: piece.key, modified: .now, personal: true, payload: try JSONEncoder().encode(piece))
     }
 }

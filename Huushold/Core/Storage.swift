@@ -13,6 +13,10 @@ struct SyncRow: Codable, Equatable, Sendable, Identifiable {
     var cloud: Data? = nil
     private enum CodingKeys: String, CodingKey { case id, modified, personal, payload }
 
+    /// Earlier releases also stored private rows. They stay untouched on disk,
+    /// outside the active board, change history and sync queue.
+    var isHousehold: Bool { !personal && id.hasPrefix("home-") }
+
     /// Whether this row has a change iCloud hasn't got yet.
     var dirty: Bool { cloud == nil ? payload != nil : payload != itemBase }
 }
@@ -40,7 +44,7 @@ final class LocalRecord {
     }
 }
 
-/// SwiftData is local only. The explicit CloudKit transport can route records to two different databases.
+/// SwiftData is local only. CloudService syncs only the active household.
 @MainActor
 final class LocalStore {
     private let container: ModelContainer
@@ -114,7 +118,7 @@ enum BoardCodec {
     }
 
     static func encode(_ board: Board, previous: [SyncRow], now: Date = .now) throws -> [SyncRow] {
-        var old = Dictionary(uniqueKeysWithValues: previous.map { ($0.id, $0) })
+        var old = Dictionary(uniqueKeysWithValues: previous.filter(\.isHousehold).map { ($0.id, $0) })
         var pieces: [Piece] = [.household(board.household)]
         pieces += board.tasks.map(Piece.task)
         pieces += board.routines.map(Piece.routine)
@@ -127,7 +131,7 @@ enum BoardCodec {
         var knownLists = Set<UUID>()
         var positions = [String: Double]()
         let reader = JSONDecoder()
-        for row in previous {
+        for row in old.values {
             guard let payload = row.payload, let piece = try? reader.decode(Piece.self, from: payload) else { continue }
             switch piece {
             case .list(let list): knownLists.insert(list.id)
@@ -135,27 +139,27 @@ enum BoardCodec {
             default: break
             }
         }
-        for var list in board.lists {
+        for var list in board.lists where !list.personal {
             // Keep each item's previous sort key where the order allows, so moving
             // or inserting one item rewrites only that item's record.
             let keys = StableOrder.keys(for: list.items.map { positions["\(list.id)/\($0.id)"] })
             for (item, key) in zip(list.items, keys) {
-                pieces.append(.item(list.id, item, key, list.personal))
+                pieces.append(.item(list.id, item, key, false))
             }
             list.items = []
             pieces.append(.list(list))
         }
         let encoder = JSONEncoder()
         encoder.outputFormatting = .sortedKeys
-        var rows: [SyncRow] = []
-        for piece in pieces {
+        var rows = previous.filter { !$0.isHousehold }
+        for piece in pieces where !piece.identity.1 {
             let data = try encoder.encode(piece)
             let existing = old.removeValue(forKey: piece.key)
             if let existing, existing.payload == data {
                 rows.append(existing)
             } else {
                 let timestamp = max(now, existing?.modified.addingTimeInterval(0.001) ?? now)
-                var row = SyncRow(id: piece.key, modified: timestamp, personal: piece.identity.1, payload: data)
+                var row = SyncRow(id: piece.key, modified: timestamp, personal: false, payload: data)
                 // The version on iCloud stays the base for a three-way merge if the
                 // partner edits the same record before this change reaches them.
                 row.cloud = existing?.cloud
@@ -190,14 +194,14 @@ enum BoardCodec {
     static func decode(_ rows: [SyncRow]) throws -> Board {
         let decoder = JSONDecoder()
         var board = Board()
-        var entries = [UUID: [(Double, ListItem, Bool)]]()
+        var entries = [UUID: [(Double, ListItem)]]()
         var hasHousehold = false
         for row in rows.sorted(by: { $0.id < $1.id }) {
             // Skip rows this version can't read instead of pausing sync for the
             // whole household. `encode` keeps them, so nothing is lost.
-            guard row.id.hasPrefix(row.personal ? "private-" : "home-"), let data = row.payload,
+            guard row.isHousehold, let data = row.payload,
                 let piece = try? decoder.decode(Piece.self, from: data),
-                piece.key == row.id, piece.identity.1 == row.personal
+                piece.key == row.id
             else { continue }
             switch piece {
             case .household(let h):
@@ -209,7 +213,7 @@ enum BoardCodec {
             case .list(var l):
                 l.items = []
                 board.lists.append(l)
-            case .item(let id, let i, let idx, let personal): entries[id, default: []].append((idx, i, personal))
+            case .item(let id, let i, let idx, _): entries[id, default: []].append((idx, i))
             case .message(let m): board.messages.append(m)
             case .history(let h): board.history.append(h)
             case .eventComment(let c): board.eventComments.append(c)
@@ -219,7 +223,7 @@ enum BoardCodec {
         guard hasHousehold else { throw CloudIssue.invalidRow }
         for i in board.lists.indices {
             let list = board.lists[i]
-            board.lists[i].items = (entries[list.id] ?? []).filter { $0.2 == list.personal }
+            board.lists[i].items = (entries[list.id] ?? [])
                 // Two items inserted at the same spot on two phones can share a key:
                 // the item ID breaks the tie the same way on every device.
                 .sorted { ($0.0, $0.1.id.uuidString) < ($1.0, $1.1.id.uuidString) }.map { $0.1 }
@@ -231,15 +235,6 @@ enum BoardCodec {
         board.dates.sort { $0.added < $1.added }
         board.tasks.sort { $0.created < $1.created }
         board.routines.sort { $0.title < $1.title }
-        // The same item can exist in both zones after it moved between private and
-        // household while a partner edited it offline. Keep the private copy:
-        // someone chose to make it private. The household copy is then deleted
-        // by the next `encode`, which ends the conflict.
-        board.tasks = privateFirst(board.tasks, \.personal)
-        board.lists = privateFirst(board.lists, \.personal)
-        board.memories = privateFirst(board.memories, \.personal)
-        board.messages = privateFirst(board.messages, \.personal)
-        board.history = privateFirst(board.history, \.personal)
         return board
     }
 
@@ -249,9 +244,9 @@ enum BoardCodec {
     /// and the leaver becomes the owner, which is the first name.
     static func ownCopy(of rows: [SyncRow], me: String, partner: String) throws -> (Board, [SyncRow]) {
         var copy = rows.compactMap { row -> SyncRow? in
-            guard row.personal || row.payload != nil else { return nil }
+            guard !row.isHousehold || row.payload != nil else { return nil }
             var row = row
-            if !row.personal {
+            if row.isHousehold {
                 row.cloud = nil
                 row.itemBase = nil
             }
@@ -262,20 +257,6 @@ enum BoardCodec {
         board.household.second = partner
         copy = try encode(board, previous: copy)
         return (board, copy)
-    }
-
-    private static func privateFirst<T: Identifiable>(_ items: [T], _ personal: KeyPath<T, Bool>) -> [T] {
-        var kept = [T.ID: Int]()
-        var result = [T]()
-        for item in items {
-            if let index = kept[item.id] {
-                if item[keyPath: personal] { result[index] = item }
-            } else {
-                kept[item.id] = result.count
-                result.append(item)
-            }
-        }
-        return result
     }
 }
 

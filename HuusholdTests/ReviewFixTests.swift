@@ -14,26 +14,26 @@ final class ReviewFixTests: XCTestCase {
 
     // MARK: Sync
 
-    func testSameListInBothZonesKeepsPrivateCopyAndDeletesHouseholdCopy() throws {
+    func testSameListIDInBothZonesNeverMixesTheirItemsOrHistory() throws {
         var board = trip(["Boots"])
-        let initial = try BoardCodec.encode(board, previous: [], now: time)
-        board.lists[0].personal = true
-        let moved = try BoardCodec.encode(board, previous: initial, now: time.addingTimeInterval(1))
-        // The partner's offline rename brought the household copy back.
-        let resurrected = initial.map { row -> SyncRow in
-            var row = row
-            row.modified = time.addingTimeInterval(5)
-            return row
-        }
-        let rows = moved.filter(\.personal) + resurrected
+        let household = try BoardCodec.encode(board, previous: [], now: time)
+        var hidden = board.lists[0]
+        hidden.items = []
+        hidden.personal = true
+        hidden.title = "Old private name"
+        let legacy = try [
+            SyncRow.legacy(.list(hidden)), SyncRow.legacy(.item(hidden.id, ListItem(title: "Secret gift"), 1, true)),
+        ]
+        let rows = legacy + household
         let decoded = try BoardCodec.decode(rows)
-        XCTAssertEqual(decoded.lists.count, 1)
-        XCTAssertTrue(decoded.lists[0].personal)
-        let next = try BoardCodec.encode(decoded, previous: rows, now: time.addingTimeInterval(6))
-        let household = next.filter { !$0.personal && $0.id != "home-settings" }
-        XCTAssertFalse(household.isEmpty)
-        XCTAssertTrue(household.allSatisfy { $0.payload == nil }, "The household copy should be deleted")
-        XCTAssertNoThrow(try BoardCodec.decode(next))
+        XCTAssertEqual(decoded.lists, board.lists)
+        board.lists = []
+        let next = try BoardCodec.encode(board, previous: rows)
+        XCTAssertEqual(next.filter(\.personal), legacy)
+        let history = History.record(from: rows, to: next, board: board, author: "Anna")
+        XCTAssertEqual(history.count, 1)
+        XCTAssertTrue(History.restore(try XCTUnwrap(history.first), in: &board))
+        XCTAssertEqual(board.lists, decoded.lists)
     }
 
     func testUnreadableRowIsSkippedAndKept() throws {

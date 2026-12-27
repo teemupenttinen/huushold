@@ -57,7 +57,10 @@ private struct DustLayer: View {
         let _ = newDays
         let dust = Dust(freshness: shown ? store.board.routines.freshness : nil)
         GeometryReader { space in
-            DustOnGlass(dust: dust, top: space.safeAreaInsets.top).ignoresSafeArea()
+            // The calendar scrolls beneath this separate window. Only real event dots belong on its grid.
+            if store.path.last != .calendar {
+                DustOnGlass(dust: dust, top: space.safeAreaInsets.top).ignoresSafeArea()
+            }
         }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in
             newDays += 1
