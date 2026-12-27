@@ -34,6 +34,17 @@ Debug builds can send Ask Huushold to Claude through the `claude` command line o
 
 Each round runs one `claude -p` with no built-in tools (only Read, for photos), from an empty folder, and uses the account `claude` is signed in to. To use it from an iPhone on the same Wi-Fi, start the bridge with `--host 0.0.0.0` and put the Mac's address, for example `http://my-mac.local:8787/v1`, in the setting. Anyone on that network can then reach the bridge. Release builds don't offer the setting. `testAskWithClaudeOnThisMac` runs only while the bridge is running.
 
+## Work on the design in HTML
+
+`html/` is the app in HTML with the sample household. Every view works, and nothing needs building.
+
+1. Run `python3 Tools/claude-bridge.py` and open `http://127.0.0.1:8787`. The page reloads when a file in `html/` changes. Opening `html/index.html` straight from the folder also works, without Claude.
+2. **App** is one working phone. **Canvas** shows every view and state side by side. Click one to open it in the app. **Full height** shows long pages whole.
+3. **Design** changes colours and sizes everywhere at once. **Copy changes** gives them as text for Claude.
+4. **Use Claude** makes Ask, Quick capture and the other AI features answer through the bridge. An OpenAI API key works too: it stays in the browser tab and is sent only to OpenAI. Otherwise the app's local replies answer. Claude uses the account `claude` is signed in to.
+
+`CLAUDE.md` says how the HTML follows the app, and `node Tools/check-html.mjs` checks that it does.
+
 ## Enable the services
 
 - **[CloudKit setup and device tests](Huushold/CloudKit.md)** cover signing, container registration, household sharing and push updates. On a provisioned iPhone, use the avatars to open household settings and enable iCloud. An existing owner can choose **Restore from iCloud** at first launch. Partners join by opening the owner’s invitation. Accepting an invitation replaces the current board with the invited household. The app writes a protected recovery JSON file in Application Support before replacing a real board. Recovery import is manual in this build.
@@ -69,4 +80,4 @@ Each round runs one `claude -p` with no built-in tools (only Read, for photos), 
 - Ask uses local logic for common list and schedule actions and can use the on-device Foundation Models framework for free-form questions on supported devices. ChatGPT uses an optional direct streaming connection with user authorization. Review cards require confirmation. This build has no hosted AI allowance, billing service or external MCP service.
 - Calendar export opens the system editor for an individual event. Automatic calendar mirroring, shared Live Activities, full Notes synchronization and the remaining roadmap features are outside this first version.
 - Run the full suite with ⌘U. Unit tests cover Notes parsing, chat and draft isolation, legacy record handling, suggestion approval, undo, local persistence, concurrent edits and authentication checks. UI tests use an isolated in-memory household. Live CloudKit sharing, provider callbacks, speech recognition and on-device model availability require separate device checks.
-- Edit `project.yml` to change targets or source membership, then run `xcodegen generate`. Preserve the ignored local configuration. The supplied HTML prototypes and editable design remain separate from the native target.
+- Edit `project.yml` to change targets or source membership, then run `xcodegen generate`. Preserve the ignored local configuration. The HTML version in `html/` follows the app (see above). The earlier HTML prototypes (`Huushold.html`, `prototype/`) and the editable design are separate and not kept up to date.

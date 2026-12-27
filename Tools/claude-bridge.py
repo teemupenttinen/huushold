@@ -16,25 +16,35 @@ and sends the results back in the next request, exactly as with OpenAI.
     python3 Tools/claude-bridge.py --host 0.0.0.0  # reachable from an iPhone on the same Wi-Fi
 
 Then turn on Settings → Developer → "Use Claude on this Mac" in the app.
+
+It also shows the HTML version of the app (html/) at http://127.0.0.1:8787, where Ask can use Claude the same way.
 """
 
 import argparse
 import base64
+import ipaddress
 import json
+import mimetypes
 import shutil
 import subprocess
 import sys
 import tempfile
 import time
 import uuid
+from email.utils import formatdate
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import unquote, urlsplit
 
 ARGS = None
 # Photos sent with a question are written here so Claude can look at them with Read.
 PHOTOS = Path(tempfile.mkdtemp(prefix="huushold-bridge-"))
 # Claude runs from an empty folder so no project instructions or settings leak in.
 WORKDIR = Path(tempfile.mkdtemp(prefix="huushold-bridge-cwd-"))
+# Only the HTML version and its fonts are served, nothing else from the project.
+PROJECT = Path(__file__).resolve().parent.parent
+HTML = PROJECT / "html"
+FONTS = PROJECT / "Huushold" / "Resources"
 
 TOOL_RULES = """
 
@@ -195,7 +205,63 @@ def respond(body):
     }
 
 
+def page_file(path):
+    """The file for a web address, or None when it isn't part of the HTML version."""
+    try:
+        file = (PROJECT / unquote(path).lstrip("/")).resolve()
+        if file.is_dir():
+            file = file / "index.html"
+        allowed = file.is_relative_to(HTML) or (file.parent == FONTS and file.match("DMSans*.ttf"))
+        return file if allowed and file.is_file() else None
+    except (OSError, ValueError):
+        return None
+
+
+def is_local(host):
+    """Whether a Host header names this computer. Another name could be a web page's own, pointed here."""
+    name = urlsplit("//" + host).hostname or ""
+    if name == "localhost" or name.endswith(".local"):
+        return True
+    try:
+        ipaddress.ip_address(name)
+        return True
+    except ValueError:
+        return False
+
+
 class Handler(BaseHTTPRequestHandler):
+    def from_elsewhere(self):
+        """True for a request some other web page makes. The app sends no Origin, the HTML version sends this address."""
+        origin = self.headers.get("Origin")
+        if origin is None:
+            return False
+        host = self.headers.get("Host", "")
+        return origin != f"http://{host}" or not is_local(host)
+
+    def send_page(self, body=True):
+        path = urlsplit(self.path).path
+        if path == "/":
+            self.send_response(302)
+            self.send_header("Location", "/html/")
+            self.send_header("Content-Length", "0")
+            return self.end_headers()
+        file = page_file(path)
+        if file is None:
+            return self.send_json(404, {"error": {"message": "Not found."}})
+        data = file.read_bytes()
+        kind = mimetypes.guess_type(file.name)[0] or "application/octet-stream"
+        self.send_response(200)
+        self.send_header("Content-Type", kind + ("; charset=utf-8" if kind.startswith("text/") else ""))
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Last-Modified", formatdate(file.stat().st_mtime, usegmt=True))
+        self.send_header("Cache-Control", "no-cache")
+        self.end_headers()
+        if body:
+            self.wfile.write(data)
+
+    def do_HEAD(self):
+        self.send_page(body=False)
+
     def send_json(self, status, payload):
         data = json.dumps(payload).encode()
         self.send_response(status)
@@ -207,10 +273,15 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.path.rstrip("/").endswith("/models"):
             self.send_json(200, {"object": "list", "data": [{"id": f"claude-{ARGS.model}", "object": "model"}]})
-        else:
+        elif self.path.startswith("/v1"):
             self.send_json(200, {"ok": True, "model": ARGS.model})
+        else:
+            self.send_page()
 
     def do_POST(self):
+        if self.from_elsewhere():
+            log("  ✗ refused a request from", self.headers.get("Origin"))
+            return self.send_json(403, {"error": {"message": "Only Huushold can use this bridge."}})
         if not self.path.rstrip("/").endswith("/responses"):
             return self.send_json(404, {"error": {"message": "Only /v1/responses is bridged."}})
         body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
@@ -244,6 +315,7 @@ def main():
         sys.exit("Couldn't find the claude command. Install Claude Code or pass --claude /path/to/claude.")
     server = ThreadingHTTPServer((ARGS.host, ARGS.port), Handler)
     log(f"Huushold ↔ Claude bridge on http://{ARGS.host}:{ARGS.port}/v1 using {ARGS.model}. Ctrl-C to stop.")
+    log(f"Huushold in HTML: http://{'127.0.0.1' if ARGS.host == '0.0.0.0' else ARGS.host}:{ARGS.port}")
     try:
         server.serve_forever()
     except KeyboardInterrupt:

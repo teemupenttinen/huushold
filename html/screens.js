@@ -1,0 +1,248 @@
+// Every view and state of the app, once. The canvas, the list at the side and Tools/check-html.mjs all read this.
+// `swift` names the SwiftUI views a screen shows. `set` brings a fresh sample household to that state.
+'use strict'
+
+const SCREENS = []
+let currentGroup = ''
+const group = (name, screens) => { currentGroup = name; screens() }
+const screen = (id, title, swift, set = () => {}) => SCREENS.push({ id, group: currentGroup, title, swift: swift.split(' '), set })
+
+// Ways to get somewhere
+const go = (tab, ...path) => (app, store) => { store.tab = tab; store.path = path }
+const sheet = (type, props = () => ({}), values) => (app, store) => { app.present(type, props(store)); if (values) seed(app, app.sheets.at(-1).id, typeof values === 'function' ? values(store) : values) }
+/// Fills in what a view keeps for itself, after it has been drawn once.
+function seed(app, key, values) { app.draw(); Object.assign(app.local[key] ??= {}, values) }
+const then = (...steps) => (app, store) => { for (const step of steps) step(app, store) }
+const tapped = (id, index = 0) => app => { app.draw(); app.tap(id, index) }
+const held = (id, index = 0) => app => { app.draw(); const target = app.el.querySelectorAll(`[data-id="${id}"]`)[index].closest('[data-ctx]'); app.anchor = target.getBoundingClientRect(); app.run(() => app.handlers[target.dataset.ctx](target)) }
+const exampleKey = () => ({ value: 'sk-example-not-a-real-key-A1b2', models: [PROMPTS.model, 'gpt-6.1-luna'], model: PROMPTS.model, busy: false, message: null })
+const withKey = (app, store) => Object.assign(store.prefs, { exampleKey: exampleKey(), source: 'key', agreed: true })
+const taskID = store => store.board.tasks[0].id
+const noteOf = (store, n) => store.board.lists[n].id // 0 groceries, 1 Lapland, 2 Christmas, 3 schedule, 4 packed before
+const emptyHousehold = (app, store) => { store.board = emptyBoard('Anna', 'Mikko'); store.demo = false }
+const fi = (finnish, english) => LANG === 'fi' ? finnish : english
+
+// Example replies
+const minutesAgo = n => new Date(now() - n * 60000)
+function talk(store, question, answer, more = {}, thread = {}, minutes = 12) {
+  const asked = newLine(more.by ?? 'Anna', question, { ...thread, created: minutesAgo(minutes) })
+  delete more.by
+  const line = newLine('Huushold', answer, { ...thread, assistant: true, via: L('Via Claude on your Mac'), replyTo: asked.id, created: minutesAgo(minutes - 1), ...more })
+  store.board.messages.push(asked, line)
+  return line
+}
+function tyres(app, store) {
+  const run = new AgentRun(store)
+  const call = (name, args) => run.perform(name, JSON.stringify(args))
+  call('create_task', { title: fi('Varaa talvirenkaiden vaihto', 'Book winter tyres'), due: dayText(addDays(now(), 4)) })
+  call('remember', { text: fi('Renkaat ovat säilytyksessä rengasliikkeessä.', 'Tyres are stored at the shop.'), topic: fi('Auto', 'Car') })
+  call('create_routine', { title: fi('Puhdista vedenkeitin', 'Descale kettle'), room: L('Kitchen'), interval_days: 60 })
+  return talk(store, fi('Hoida renkaat, ja vedenkeitin pitäisi puhdistaa välillä', 'Sort out the tyres, and the kettle needs descaling now and then'), fi('Lisäsin tehtävän renkaista ja rutiinin vedenkeittimelle. Muistan myös, missä renkaat ovat.', 'I added a task for the tyres and a routine for the kettle. I’ll also remember where the tyres are.'), { actions: run.log() })
+}
+const records = (app, store) => {
+  const event = sampleEvents()[5], task = store.board.tasks[0], { board } = store
+  talk(store, fi('Mitä tänään on?', 'What’s on today?'), [
+    fi('Kaksi menoa ja yksi tehtävä.', 'Two events and one task.'), '', `## ${fi('Tänään', 'Today')}`,
+    recordMarkdown(sampleEvents()[4].title, 'event', 'sample-dentist'), recordMarkdown(event.title, 'event', event.id), recordMarkdown(task.title, 'task', task.id), '',
+    `## ${fi('Muuta', 'Also')}`, recordMarkdown(board.lists[0].title, 'list', board.lists[0].id), recordMarkdown(board.routines[0].title, 'routine', board.routines[0].id), recordMarkdown(board.dates[0].title, 'date', board.dates[0].id), recordMarkdown(board.memories[0].text, 'memory', board.memories[0].id),
+  ].join('\n'))
+}
+const table = (app, store) => talk(store, fi('Vertaa kahta mökkiä', 'Compare the two cabins'), [
+  fi('Tässä **molemmat** rinnakkain:', 'Here are **both** side by side:'), '', fi('| Mökki | Hinta | Sauna |', '| Cabin | Price | Sauna |'), '|---|---|---|', fi('| Sysmä | 180 € / yö | Rannassa |', '| Sysmä | 180 € / night | By the lake |'), fi('| Kuhmo | 140 € / yö | Sisällä |', '| Kuhmo | 140 € / night | Indoors |'), '',
+  `### ${fi('Muista', 'Remember')}`, fi('- Liinavaatteet eivät kuulu hintaan', '- Bed linen isn’t included'), fi('- Avaimet haetaan *ennen kuutta*', '- Collect the keys *before six*'),
+].join('\n'))
+const finds = (app, store, thread = {}) => talk(store, fi('Etsi Ellalle talvikengät, koko 27', 'Find winter boots for Ella, size 27'), [fi('Kaksi hyvää vaihtoehtoa:', 'Two good options:'), ...sampleLinks().map(linkMarkdown)].join('\n'), {}, thread)
+const ideas = (app, store) => {
+  const { board } = store, change = (kind, ref, more) => ideaChange({ change: kind, ref: '', title: '', owner: '', due: '', items: [], days: 0, ...more }, ref, store), soon = addDays(startOf(now()), 2)
+  const base = { by: soon, timed: false, steps: [], notes: '', owner: null, anyDay: false }
+  Object.assign(store.prefs, { tailored: true })
+  store.ahead.today = []
+  store.ahead.ideas = [
+    { ...base, id: 'ai|cottage', kind: 'other', title: L('Cottage weekend'), date: addDays(startOf(now()), 4), message: fi('Mökkiviikonloppuun on neljä päivää, eikä ostoslistalla ole vielä eväitä.', 'The cottage weekend is in four days and the shopping note has no food for it yet.'), origin: 'From your calendar', link: { kind: 'event', id: 'sample-cottage' }, options: [[change('add_items', { kind: 'list', id: board.lists[0].id }, { items: [fi('Makkaraa', 'Sausages'), fi('Leipää', 'Bread')] })]] },
+    { ...base, id: 'ai|daycare', kind: 'other', title: board.tasks[0].title, date: soon, message: fi('Päiväkodin tapaaminen on siirtynyt jo kolmesti. Hoitaisiko Mikko sen?', 'The daycare meeting has been put off three times. Could Mikko take it?'), link: { kind: 'task', id: board.tasks[0].id }, options: [[change('give_task', { kind: 'task', id: board.tasks[0].id }, { owner: 'Mikko' })], [change('move_task', { kind: 'task', id: board.tasks[0].id }, { due: dayText(soon) })]] },
+  ]
+}
+const steps = store => ({ kind: 'steps', title: store.board.tasks[0].title, lines: [fi('Ehdota kahta aikaa', 'Suggest two times'), fi('Lisää tapaaminen kalenteriin', 'Add the meeting to the calendar')], target: taskID(store), applied: null })
+const plans = store => ({ kind: 'tasks', title: fi('Joulun valmistelut', 'Getting ready for Christmas'), lines: [fi('Osta kynttilöitä', 'Buy candles'), fi('Paista piparit', 'Bake gingerbread')], applied: null })
+/// A chat with a request under way.
+const waiting = (key, lines = []) => app => seed(app, key, { work: { lines, stop: new AbortController() } })
+
+group('Home', () => {
+  screen('home', 'Home', 'TodayView TodayCalendarSection EventRow AheadSection NestDock CaptureButton TaskRow AddRow DockItem ProfileButton PageHeader NestHeading')
+  screen('home-new-task', 'Writing a new task', 'NewTaskRow NewTaskField', app => seed(app, 'home', { line: 'new', draft: fi('Osta kynttilöitä huomenna', 'Buy candles tomorrow') }))
+  screen('home-done', 'Done today, unfolded', 'FoldedDone DoneBy ThanksHeart', (app, store) => { store.credit(store.board.tasks[1], 'Mikko'); store.board.tasks[1].completedBy = 'Mikko'; store.complete(store.board.tasks[0]); store.finished = null; seed(app, 'home', { done: true, tasks: true, routines: true }) })
+  screen('home-finished', 'A task just finished, with Undo', 'UndoBar', (app, store) => store.complete(store.board.tasks[0]))
+  screen('home-removed', 'A task just deleted, with Undo', 'UndoTaskBar SwipeToDelete', (app, store) => store.deleteTask(taskID(store)))
+  screen('home-dust', 'Dust when cleaning waits', 'DustLayer DustOnGlass DustOnBar DustPile DustBunny', (app, store) => { for (const r of store.board.routines) Object.assign(r, { lastDone: addDays(now(), -60), started: addDays(now(), -90) }) })
+  screen('home-empty', 'A new household', 'AheadSection', emptyHousehold)
+  screen('home-shared', 'Something shared is waiting', 'SharedWaiting', (app, store) => store.shared.push(sharedLetter()))
+  screen('home-speaking', 'Holding the middle button to speak', 'RecordingCard HoldStyle', app => { app.held = { words: fi('Osta maitoa ja muistuta huomenna', 'Buy milk and remind me tomorrow') } })
+  screen('home-listening', 'Before any words', 'RecordingCard', app => { app.held = { words: '' } })
+  screen('home-notice', 'A message from the app', 'NoticeBanner', (app, store) => { store.notice = L('You and %@ both changed %@%@. Your version was kept; %@’s is in History.', 'Mikko', L('the task %@', `“${store.board.tasks[0].title}”`), '', 'Mikko') })
+})
+
+group('Suggestions and dates', () => {
+  screen('suggestions-none', 'No suggestions', 'AheadSection', then((app, store) => { store.board.dates = []; store.introduced = true }, scrolled))
+  screen('suggestions-date', 'A suggestion from a date', 'AheadCard', scrolled)
+  screen('suggestions-ai', 'Ready changes from the AI', 'AheadCard', then(withKey, ideas, scrolled))
+  screen('suggestions-looking', 'Looking for suggestions', 'AheadSection SuggestionRunner', then(withKey, (app, store) => { store.board.dates = []; store.prefs.tailored = true; store.ahead.writing = true }, scrolled))
+  screen('suggestions-failed', 'The last look failed', 'AheadSection', then(withKey, (app, store) => { store.prefs.tailored = true; store.ahead.problem = L('No connection to ChatGPT. Check your connection and try again.').replaceAll('ChatGPT', 'OpenAI'); seed(app, 'ahead', { refreshed: true }) }, scrolled))
+  screen('suggestions-taken', 'Taken, with Undo', 'AheadDone', then((app, store) => store.take(store.suggestions[0], 'Anna'), scrolled))
+  screen('suggestions-consent', 'Letting the AI look daily', 'AheadConsent', then(withKey, tapped('ahead.ai')))
+  screen('dates', 'Dates to remember', 'DatesView', go('household', { name: 'dates' }))
+  screen('dates-empty', 'No dates yet', 'DatesView', then(emptyHousehold, go('household', { name: 'dates' })))
+  screen('date-new', 'New date', 'DateEditor', sheet('date'))
+  screen('date-edit', 'Edit a date', 'DateEditor', sheet('date', s => ({ id: s.board.dates[2].id })))
+})
+
+group('Tasks', () => {
+  screen('tasks', 'All tasks', 'TasksView TaskRow ChoiceButton', go('home', { name: 'tasks' }))
+  screen('tasks-empty', 'No tasks', 'TasksView', then(emptyHousehold, go('home', { name: 'tasks' })))
+  screen('task', 'A task', 'TaskDetailView TaskDescription CommentRow MessageText TaskAddRow ActionLink', (app, store) => { store.path = [{ name: 'task', id: taskID(store) }] })
+  screen('task-links', 'A task with saved web pages', 'WebCard CardIcon LinkMenuItems', (app, store) => { store.board.tasks[0].links = sampleLinks(); store.path = [{ name: 'task', id: taskID(store) }] })
+  screen('task-describe', 'Writing details and a step', 'TaskDescription TaskAddRow', (app, store) => { store.path = [{ name: 'task', id: taskID(store) }]; seed(app, 'task' + taskID(store), { describing: true, adding: true }) })
+  screen('task-done', 'A finished task', 'TaskCredit ThanksHeart', (app, store) => { store.path = [{ name: 'task', id: store.board.tasks[1].id }]; Object.assign(store.board.tasks[1], { completedBy: 'Mikko', thankedBy: 'Anna' }) })
+  screen('task-discussion', 'Discussion with Huushold', 'ChatView ReviewCard MessageText', (app, store) => { const thread = { taskID: taskID(store) }; talk(store, fi('Mitä tästä puuttuu?', 'What’s missing here?'), fi('Kaksi vaihetta voisi auttaa.', 'Two more steps could help.'), { suggestion: steps(store) }, thread); store.path = [{ name: 'task', id: taskID(store) }]; app.scrollEnd = true; toEnd(app) })
+  screen('task-edit', 'Edit a task', 'TaskEditor RepeatPicker', sheet('task', s => ({ id: taskID(s) })))
+})
+
+group('Calendar', () => {
+  screen('calendar', 'Month', 'CalendarMonthView DayCell EventRow', go('home', { name: 'calendar' }))
+  screen('event', 'An event', 'EventDetailView EventDiscussion', go('home', { name: 'event', id: 'sample-concert' }))
+  screen('event-comments', 'An event with comments', 'EventDiscussion CommentRow', then((app, store) => store.board.eventComments.push({ event: 'sample-concert', comment: { id: uid(), author: 'Mikko', text: fi('Minä haen Ellan harjoituksista.', 'I’ll pick Ella up from practice.'), created: minutesAgo(50) } }), go('home', { name: 'event', id: 'sample-concert' })))
+  screen('event-new', 'New event (iOS editor)', 'CalendarMonthView', sheet('event'))
+  screen('calendars', 'Choosing calendars', 'CalendarPickerView', (app, store) => { Object.assign(store.prefs, { calendarAccess: 'granted', calendars: ['Family', 'Perhe'] }); app.present('calendars') })
+  screen('calendars-ask', 'Before calendar access', 'CalendarPickerView', sheet('calendars'))
+  screen('calendars-denied', 'Calendar access denied', 'CalendarPickerView', (app, store) => { store.prefs.calendarAccess = 'denied'; app.present('calendars') })
+})
+
+group('Capture and sharing', () => {
+  screen('capture', 'Quick capture', 'CaptureView SheetTop DictationButton TextAttachmentButton', sheet('capture'))
+  const thoughts = () => fi('Osta maitoa\nVaraa kampaaja\nAuton laturi on keltaisessa kassissa', 'Buy milk\nBook a haircut\nThe car charger is in the yellow bag')
+  screen('capture-review', 'Tasks to review', 'CaptureView', (app, store) => sheet('capture', undefined, { note: thoughts(), drafts: thoughts().split('\n').slice(0, 2).map(t => newTask(t, 'Anna')) })(app, store))
+  screen('capture-ai', 'With an AI', 'CaptureView PhotoTray', then(withKey, (app, store) => sheet('capture', undefined, { note: thoughts() })(app, store)))
+  screen('capture-sorting', 'The AI is sorting', 'CaptureView', then(withKey, (app, store) => sheet('capture', undefined, { note: thoughts(), working: { progress: [L('Added task “%@”', fi('Varaa kampaaja', 'Book a haircut'))], stop: new AbortController() } })(app, store)))
+  screen('capture-sorted', 'Sorted, with Undo', 'ActionsCard ReplyText', then(withKey, (app, store) => { const result = tyres(app, store); sheet('capture', undefined, { result })(app, store) }))
+  screen('capture-consent', 'Letting OpenAI sort', 'CaptureView', then(withKey, (app, store) => { store.prefs.agreed = false; sheet('capture', undefined, { note: thoughts() })(app, store) }, tapped('capture.sort')))
+  screen('review-shared', 'Reviewing something shared', 'ReviewSheet SharedReviewView SuggestedRow', sheet('review', () => ({ item: sharedLetter() })))
+  screen('review-reading', 'The AI is reading it', 'SharedReviewView', sheet('review', () => ({ item: sharedLetter() }), { reading: true }))
+  screen('review-spoken', 'Reviewing what was said', 'SharedReviewView SuggestedRow', sheet('review', () => ({ item: { id: uid(), title: '', link: null, spoken: true, text: fi('Osta maitoa ja leipää. Muistuta minua huomenna klo 9.00 soittamaan hammaslääkärille.', 'Buy milk and bread. Remind me to call the dentist tomorrow at 9:00.') } })))
+  screen('share', 'Share to Huushold, from another app', 'ShareView', app => { app.special = SPECIAL.share })
+  screen('share-unreadable', 'Nothing readable to share', 'ShareView', app => { app.special = SPECIAL.share; seed(app, 'share', { unreadable: true }) })
+})
+
+group('Notes', () => {
+  const note = n => (app, store) => { store.tab = 'lists'; store.path = [{ name: 'list', id: noteOf(store, n) }] }
+  screen('notes', 'Notes', 'ListsView LibraryRow', go('lists'))
+  screen('notes-search', 'Searching notes', 'ListsView', then(go('lists'), app => seed(app, 'lists', { searching: true, search: fi('jou', 'chr') })))
+  screen('notes-empty', 'No notes', 'ListsView', then(emptyHousehold, go('lists')))
+  screen('notes-removed', 'A note just deleted, with Undo', 'RemovedNoteBar', then(go('lists'), (app, store) => { store.deleteNote(noteOf(store, 4)) }))
+  screen('note-groceries', 'Groceries', 'ListDetailView CommitField NoteTool', note(0))
+  screen('note-packing', 'Packing', 'ListDetailView', note(1))
+  screen('note-checklist', 'A checklist with a linked schedule', 'ListDetailView', note(2))
+  screen('note-schedule', 'A schedule', 'ListDetailView', note(3))
+  screen('note-options', 'Note options', 'ListDetailView', then(note(0), tapped('note.options')))
+  screen('note-mixed', 'Text, a table and a web page', 'ListDetailView TableBlock WebCard', (app, store) => {
+    const list = newList(fi('Mökin vuokraus', 'Renting a cabin'), 'checklist', { items: [newItem(fi('Kysytään ensin Liisalta, onko Sysmän mökki vapaana.', 'Ask Liisa first if the Sysmä cabin is free.'), '', '', { style: 'text' }), newItem('', '', '', { style: 'table', table: fi([['Mökki', 'Hinta'], ['Sysmä', '180 €'], ['Kuhmo', '140 €']], [['Cabin', 'Price'], ['Sysmä', '180 €'], ['Kuhmo', '140 €']]) }), newItem(fi('Varaa viikonloppu', 'Book the weekend')), newItem(sampleLinks()[0].title, '', '', { style: 'link', link: sampleLinks()[0] })] })
+    store.board.lists.unshift(list); store.tab = 'lists'; store.path = [{ name: 'list', id: list.id }]
+  })
+  screen('note-chat', 'Asking about a note', 'ChatView ReplyText', (app, store) => { talk(store, fi('Mitä puuttuu puurosta?', 'What do we need for porridge?'), fi('Riisi ja kaneli. Lisäänkö ne?', 'Rice and cinnamon. Shall I add them?'), {}, { listID: noteOf(store, 0) }); note(0)(app, store); toEnd(app) })
+  screen('note-item', 'Edit an entry', 'ListItemEditor LibrarySheetFrame', sheet('item', s => ({ list: noteOf(s, 0), item: s.board.lists[0].items[0] })))
+  screen('note-paste', 'Paste from Apple Notes', 'ListPasteSheet', sheet('paste', s => ({ id: noteOf(s, 0) }), () => ({ text: fi('- [ ] Riisi\n- [ ] Kaneli\n- [x] Voi', '- [ ] Rice\n- [ ] Cinnamon\n- [x] Butter') })))
+  screen('note-rename', 'Rename a note', 'ListRenameSheet', then(note(0), sheet('rename', s => ({ id: noteOf(s, 0) }))))
+  screen('note-link', 'Link a schedule', 'ListLinkSheet LibraryChoice', sheet('link', s => ({ id: noteOf(s, 1) })))
+  screen('note-copy', 'Use again', 'ListCopySheet LibraryChoice', sheet('copy', s => ({ id: noteOf(s, 2) })))
+  screen('archive', 'Archive', 'ArchiveView ArchivedRow', then((app, store) => { store.board.lists[4].archived = addDays(now(), -12) }, go('lists', { name: 'archive' })))
+  screen('archive-empty', 'Nothing archived', 'ArchiveView', go('lists', { name: 'archive' }))
+})
+
+group('Household', () => {
+  screen('household', 'Household', 'HouseholdView MemberPair LinkRow NestAvatar', go('household'))
+  screen('household-all', 'All routines', 'HouseholdView', then(go('household'), app => seed(app, 'household', { all: true })))
+  screen('household-empty', 'No routines yet', 'HouseholdView', then(emptyHousehold, go('household')))
+  screen('routine-new', 'New routine', 'RoutineEditor', sheet('routine'))
+  screen('routine-edit', 'Edit a routine', 'RoutineEditor', sheet('routine', s => ({ id: s.board.routines[2].id })))
+  screen('reset', 'Home reset, choosing time', 'CleaningSession', sheet('reset'))
+  screen('reset-on', 'Home reset, cleaning', 'CleaningSession TickButton', sheet('reset', undefined, s => ({ ids: s.board.routines.slice(0, 2).map(r => r.id), done: [s.board.routines[0].id] })))
+  screen('weekly', 'Weekly check-in', 'WeeklyView', sheet('weekly'))
+  screen('memory', 'Memory', 'MemoryView', (app, store) => { store.board.memories.push(newMemory(fi('Wifi-salasana on jääkaapin kyljessä.', 'The wifi password is on the side of the fridge.'), 'Anna', { topic: fi('Koti', 'Home'), added: now() })); go('household', { name: 'memory' })(app, store) })
+  screen('memory-empty', 'Nothing remembered yet', 'MemoryView', then(emptyHousehold, go('household', { name: 'memory' })))
+  screen('memory-new', 'New memory', 'MemoryEditor', sheet('memory'))
+  screen('memory-edit', 'Edit a memory', 'MemoryEditor', sheet('memory', s => ({ id: s.board.memories[0].id })))
+})
+
+group('Ask', () => {
+  const ask = go('ask')
+  screen('ask', 'Ask, before the first question', 'ChatView', ask)
+  screen('ask-records', 'A reply with things from Huushold', 'ReplyText ReplyCard', then(records, ask))
+  screen('ask-table', 'A reply with a table', 'ReplyText', then(table, ask))
+  screen('ask-actions', 'Changes made, with Undo', 'ActionsCard', then(tyres, ask))
+  screen('ask-undone', 'Changes undone', 'ActionsCard', then((app, store) => AgentRun.undo(store, tyres(app, store)), ask))
+  screen('ask-web', 'Finds from the web', 'WebCard SaveLinkButton', then((app, store) => finds(app, store), ask))
+  screen('ask-review', 'A draft to approve', 'ReviewCard', then((app, store) => talk(store, fi('Mitä jouluun pitää tehdä?', 'What’s left for Christmas?'), fi('Tässä kaksi tehtävää.', 'Here are two tasks.'), { suggestion: plans(store) }), ask))
+  screen('ask-saved', 'A draft approved', 'ReviewCard', then((app, store) => store.review(talk(store, fi('Mitä jouluun pitää tehdä?', 'What’s left for Christmas?'), fi('Tässä kaksi tehtävää.', 'Here are two tasks.'), { suggestion: plans(store) })), ask))
+  screen('ask-suggestion', 'Editing a draft', 'ReviewCard', then(ask, (app, store) => sheet('suggestion', () => ({ line: talk(store, '?', '!', { suggestion: plans(store) }) }))(app, store)))
+  screen('ask-partner', 'A question from the partner', 'ChatView', then((app, store) => talk(store, fi('Milloin konsertti alkaa?', 'When does the concert start?'), fi('Tänään klo 17.00 koulun salissa.', 'Today at 17:00 in the school hall.'), { by: 'Mikko' }), ask))
+  screen('ask-working', 'Working on it', 'ChatView', then(withKey, (app, store) => store.board.messages.push(newLine('Anna', fi('Suunnittele mökkiviikonloppu', 'Plan the cottage weekend'))), ask, waiting('chat-tab', [L('Created note “%@”', fi('Mökkiviikonloppu', 'Cottage weekend'))])))
+  screen('ask-failed', 'It didn’t work', 'ChatView', then(withKey, ask, (app, store) => { seed(app, 'chat-tab', { error: L('No connection to ChatGPT. Check your connection and try again.').replaceAll('ChatGPT', 'OpenAI') }); store.draft('general').text = fi('Mitä tänään on?', 'What’s on today?') }))
+  screen('ask-deleted', 'Messages deleted, with Undo', 'ChatView', then(ask, (app, store) => { const line = talk(store, '?', '!'); app.draw(); const gone = store.exchange(line); store.board.messages = []; seed(app, 'chat-tab', { deleted: gone }) }))
+  screen('ask-consent', 'Letting the AI manage the household', 'ChatView', then(withKey, (app, store) => { store.prefs.agreed = false; store.draft('general').text = fi('Mitä tänään on?', 'What’s on today?') }, ask, tapped('chat.send')))
+  screen('ask-answers', 'Answers from', 'ChatView', then(withKey, (app, store) => { store.prefs.claude = true }, ask, tapped('chat.options'), tapped('menu.item', 0)))
+  screen('chats', 'Chats', 'ChatsList', then((app, store) => { finds(app, store, { topic: 'shoes' }); talk(store, fi('Mitä puuttuu puurosta?', 'What do we need for porridge?'), fi('Riisi ja kaneli.', 'Rice and cinnamon.'), {}, { listID: noteOf(store, 0) }, 90); talk(store, fi('Mitä tänään on?', 'What’s on today?'), fi('Kaksi menoa ja yksi tehtävä.', 'Two events and one task.')) }, ask, app => seed(app, 'chat-tab', { browsing: true })))
+  screen('chat-sheet', 'A chat over a note', 'ChatView', (app, store) => { store.tab = 'lists'; store.path = [{ name: 'list', id: noteOf(store, 1) }]; app.present('chat', { thread: { list: noteOf(store, 1) } }) })
+  screen('peek', 'A task opened over the chat', 'RoutePage PeekPage LinksOnTop', then(records, ask, (app, store) => store.open({ kind: 'task', id: taskID(store) })))
+})
+
+group('Settings', () => {
+  const page = name => app => { app.present('settings'); app.sheets.at(-1).path.push({ name }) }
+  screen('settings', 'Household settings', 'SettingsView LocalClaudeRow', sheet('settings'))
+  screen('settings-developer', 'With the developer rows on', 'LocalClaudeRow', (app, store) => { Object.assign(store.prefs, { claude: true, devnotes: true }); app.present('settings'); toEnd(app) })
+  screen('history', 'History', 'HistoryView', (app, store) => { store.complete(store.board.tasks[0]); store.finished = null; store.board.lists[0].items[0].checked = true; store.record(); store.deleteTask(store.board.tasks[1].id); store.removedTask = null; store.record('Mikko'); page('history')(app) })
+  screen('history-one', 'History of one task', 'HistoryView', (app, store) => { store.board.tasks[0].owner = 'Mikko'; store.record(); app.present('history', { title: L('History'), key: 'task' + taskID(store) }) })
+  screen('history-empty', 'No history yet', 'HistoryView', page('history'))
+  screen('settings-calendars', 'Calendars, from settings', 'CalendarPickerView', then((app, store) => Object.assign(store.prefs, { calendarAccess: 'granted', calendars: ['Family', 'Perhe'] }), page('calendars')))
+  screen('chatgpt', 'Sign in with ChatGPT', 'ChatGPTConnectionView', sheet('connection'))
+  screen('chatgpt-settings', 'ChatGPT, from settings', 'ChatGPTConnectionView', page('chatgpt'))
+  screen('chatgpt-on', 'ChatGPT connected', 'ChatGPTConnectionView', (app, store) => { Object.assign(store.prefs, { account: 'connected', plan: true }); app.present('connection') })
+  screen('key', 'Adding an OpenAI key', 'OpenAIKeyView', page('apikey'))
+  screen('key-ask', 'Adding a key from Ask', 'OpenAIKeyView', sheet('key'))
+  screen('key-saved', 'OpenAI key saved', 'OpenAIKeyView', then(withKey, page('apikey')))
+  const notes = store => store.devNotes.push({ id: uid(), kind: 'Bug', text: 'The heading jumps when a task is ticked.', screen: 'Home', at: now() }, { id: uid(), kind: 'Idea', text: 'Show the weather next to the calendar.', screen: 'Home', at: now() })
+  screen('devnotes', 'Feedback notes', 'DevNotesView DevNoteRow', (app, store) => { notes(store); page('devnotes')(app) })
+  screen('devnotes-empty', 'No feedback notes', 'DevNotesView', page('devnotes'))
+  screen('devnote', 'Writing a feedback note', 'DevNoteEditor', (app, store) => { store.prefs.devnotes = true; app.present('devnote', { screen: 'Home' }) })
+})
+
+group('Starting', () => {
+  screen('welcome', 'Welcome', 'WelcomeView', (app, store) => { store.started = false })
+  screen('welcome-names', 'Welcome, names filled in', 'WelcomeView PrimaryButton', (app, store) => { store.started = false; seed(app, 'welcome', { first: 'Anna', second: 'Mikko' }) })
+  screen('joining', 'Joining a household', 'AppRoot', (app, store) => { store.joining = { status: L('Syncing with iCloud…'), working: true } })
+  screen('join', 'An invitation opened', 'AppRoot', () => joinAlert())
+  screen('load-error', 'The household couldn’t be opened', 'AppRoot', (app, store) => { store.loadError = L('Huushold couldn’t open the local household. Your stored data hasn’t been replaced. %@', fi('Tiedoston muoto on virheellinen.', 'The data isn’t in the correct format.')) })
+})
+
+group('Outside the app', () => {
+  const special = name => app => { app.special = SPECIAL[name] }
+  screen('widgets', 'Home Screen widgets', 'TodoView NoteView Panel PanelRow', special('widgets'))
+  screen('widgets-large', 'Large, and nothing to show', 'TodoView Setup', special('widgetsLarge'))
+  screen('lock', 'Lock Screen widgets', 'LockList', special('lock'))
+})
+
+/// Brings what is at the end of a page into view.
+function toEnd(app) { app.draw(); app.drawnEnd = true }
+function scrolled(app) { toEnd(app) }
+
+/// SwiftUI views that are parts of others, and what draws them here.
+const PARTS = {
+  InitialDisc: 'avatar', Tick: 'tickMark', CapsuleActionStyle: 'primary', LittleButton: 'little', SectionLinkLabel: 'heading', LinkHeading: 'linkHeading', RowText: 'rowText',
+}
+/// Swift types that show nothing of their own.
+const NOT_SCREENS = ['HuusholdWidgets', 'TodoWidget', 'NoteWidget', 'NoteWidgetIntent']
+
+/// Puts an app into a screen.
+function show(app, { set }) {
+  app.reset()
+  app.drawnEnd = false
+  app.run(() => { app.draw(); set(app, app.store) })
+  if (app.drawnEnd) { app.scrollEnd = false; for (const s of app.el.querySelectorAll('.scroll')) s.scrollTop = s.scrollHeight }
+}

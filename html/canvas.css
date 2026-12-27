@@ -1,0 +1,32 @@
+/* The page around the phone. Nothing here is part of the app. */
+:root { color-scheme: dark; --shell: #0B0B0A; --shell-2: #181817; --shell-line: #2C2C29; --shell-ink: #E9E6DF; --shell-muted: #96938B }
+* { box-sizing: border-box }
+html, body { height: 100%; margin: 0; background: var(--shell); color: var(--shell-ink); font: 13px/1.4 -apple-system, system-ui, "DM Sans", sans-serif; overflow: hidden }
+body { display: flex; flex-direction: column }
+.tools { display: flex; align-items: center; gap: 12px; padding: 8px 14px; border-bottom: 1px solid var(--shell-line); flex: none }
+.tools > b { font: 400 18px var(--serif) } .spacer { flex: 1 }
+.tools button, #side button, #side select, #side input, .tools input { font: inherit; color: inherit; background: var(--shell-2); border: 1px solid var(--shell-line); border-radius: 8px; padding: 5px 10px }
+.tools button, #side button { cursor: pointer } .tools button:hover, #side button:hover { border-color: var(--shell-muted) } .tools [aria-pressed=true], .switch .on { background: var(--shell-ink) !important; color: var(--shell) !important }
+.switch, .zoom { display: inline-flex; gap: 4px } #zoom { min-width: 62px } .tools input { width: 190px }
+main { flex: 1; min-height: 0; display: flex }
+#list { width: 252px; flex: none; overflow-y: auto; border-right: 1px solid var(--shell-line); padding: 6px 8px 30px; scrollbar-width: thin }
+#list h2 { font-size: 11px; font-weight: 600; color: var(--shell-muted); margin: 14px 8px 4px } #list button { display: block; width: 100%; text-align: left; font: inherit; color: inherit; background: none; border: 0; border-radius: 7px; padding: 4px 8px; cursor: pointer } #list button:hover { background: var(--shell-2) } #list .on { background: var(--shell-line) }
+#app { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center; overflow: auto; padding: 18px }
+.device { width: calc(430px * var(--fit, 1)); height: calc(932px * var(--fit, 1)); flex: none } .device .phone { transform: scale(var(--fit, 1)); transform-origin: 0 0; border-radius: 55px; box-shadow: 0 0 0 9px #000, 0 0 0 11px #3a3a38 }
+#canvas { flex: 1; min-width: 0; position: relative; overflow: hidden; cursor: grab; touch-action: none } #canvas.moving { cursor: grabbing }
+#stage { position: absolute; transform-origin: 0 0; padding: 70px; width: max-content } 
+.row-of { margin-bottom: 96px } .row-of > h2 { font: 400 64px/1.1 var(--serif); margin: 0 0 34px } .row-of > div { display: flex; gap: 64px; align-items: flex-start }
+.still { width: 430px; flex: none; cursor: pointer; text-align: left } .still > p { margin: 0 0 14px; font-size: 21px; line-height: 1.25; height: 80px; display: flex; flex-direction: column; justify-content: flex-end } .still small { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; color: var(--shell-muted); font-size: 15px; overflow-wrap: anywhere }
+.still .phone { border-radius: 44px; box-shadow: 0 0 0 1px var(--shell-line) } .still .phone * { pointer-events: none } .still:hover .phone, .still:focus-visible .phone { box-shadow: 0 0 0 5px var(--violet) } .still.on .phone { box-shadow: 0 0 0 5px var(--shell-ink) } .still:focus { outline: none }
+/* A page as long as what is on it */
+.full .phone { height: auto; min-height: 932px } .full .screen { position: relative; min-height: 932px } .full .scroll { overflow: visible; flex: none } .full .phone:has(> .sheet-wrap) > .screen { display: none } .full .sheet-wrap { display: none } .full .sheet-wrap:not(:has(~ .sheet-wrap)) { display: flex; position: relative; inset: auto; min-height: 932px; padding-top: 66px } .full .sheet { height: auto; min-height: 866px }
+#side { width: 292px; flex: none; overflow-y: auto; border-left: 1px solid var(--shell-line); padding: 14px; scrollbar-width: thin; display: flex; flex-direction: column; gap: 22px }
+#side h2 { font-size: 13px; margin: 0 0 6px } #side p { margin: 0 0 8px; color: var(--shell-muted) } #side code { font-size: 11.5px; overflow-wrap: anywhere; color: var(--shell-ink) } #side .actions { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px } #side input[type=password] { width: 100%; margin-bottom: 6px } #side .bad { color: #ff8f80 } #side .good { color: #8fd0a5 }
+#design { display: none } .designing #design { display: block } #design label { display: flex; align-items: center; gap: 8px; padding: 3px 0 } #design label span { flex: 1 } #design input[type=color] { width: 34px; height: 24px; padding: 1px } #design input[type=text] { width: 78px; font-family: ui-monospace, monospace; font-size: 11.5px } #design input[type=range] { width: 92px; padding: 0 } #design output { width: 36px; text-align: right } #design .changed span { color: var(--violet) }
+body[data-view=app] #canvas, body[data-view=app] .only-canvas, body[data-view=canvas] #app { display: none }
+#toast { position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%); background: var(--shell-ink); color: var(--shell); padding: 8px 14px; border-radius: 10px; opacity: 0; transition: opacity .2s; pointer-events: none } #toast.on { opacity: 1 }
+@media (max-width: 980px) { #list { display: none } body:not(.designing) #side { display: none } }
+@media (max-width: 760px) {
+  .tools { flex-wrap: wrap } .tools input { flex: 1; width: 90px } .spacer { display: none }
+  #app { padding: 0; align-items: flex-start } .device .phone { border-radius: 0; box-shadow: none } .designing #side { position: absolute; right: 0; bottom: 0; max-height: 45%; background: var(--shell); z-index: 5 } main { position: relative }
+}

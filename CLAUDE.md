@@ -1,0 +1,55 @@
+# Huushold
+
+A native iOS app (SwiftUI) for two people running a home, with a widget and a share extension. `README.md` covers setup, features and tests.
+
+## The HTML version always follows the app
+
+`html/` is a 1:1 working copy of the app in HTML, used to look at and try out the design. **Any change to a view, its behaviour, its texts, its colours, its sample data or the AI's instructions and tools is finished only when `html/` has the same change.** Do both in the same commit, without being asked.
+
+1. Change the Swift code and the matching HTML:
+
+   | In the app | In `html/` |
+   |---|---|
+   | `UI/Palette.swift`, `UI/Style.swift` | the values at the top of `app.css`, shared parts in `ui.js` |
+   | Home, tasks, calendar, dates, Quick capture | `views-home.js` |
+   | `Lists/` | `views-notes.js` |
+   | Household, settings, history, `Identity/`, `Dev/`, sharing, welcome, widgets, share extension | `views-household.js` |
+   | Ask, replies, cards, chats | `views-ask.js` |
+   | `Ask/Agent.swift` (what each tool does), `AgentClient`, `AheadWriter`, web search | `ai.js` |
+   | `Core/` (what things do, dates, suggestions, local replies) | `store.js`, `core.js` |
+   | `Core/Examples.swift` and other sample data | `data.js` |
+
+2. For a new or removed view or state, add it to or remove it from `html/screens.js`. The canvas and the list are made from that file, so **every view and every state worth seeing (empty, loading, failed, long, asking permission) must be there**, with the names of its SwiftUI views.
+3. After changing `Localizable.xcstrings`, the AI's instructions or its tools, run:
+
+   ```bash
+   node Tools/html-strings.mjs
+   ```
+
+   It writes `html/strings.js` and `html/prompts.js`. Never edit those two by hand.
+4. Always finish with:
+
+   ```bash
+   node Tools/check-html.mjs
+   ```
+
+   It needs only Node. It fails when a SwiftUI view is missing from the canvas, when texts, instructions or colours differ, or when a view doesn't draw in Finnish and English. It can't see layout or behaviour, so compare those yourself, in the browser when you can.
+
+### Trying a design first in HTML
+
+When asked to try something out, change only `html/` and say that the app doesn't have it yet. Once it's approved, write the same into SwiftUI. Text pasted from **Copy changes** in the page lists design values to change in both `Palette.swift` or `Style.swift` and `html/app.css`.
+
+### Looking at it
+
+`python3 Tools/claude-bridge.py` serves the page at `http://127.0.0.1:8787` and lets it use Claude. It reloads by itself when a file changes. `html/#/<id>` opens one view and `html/#canvas/<id>` shows it on the canvas, with ids from `screens.js`. `?lang=en` or `?lang=fi` sets the language.
+
+### How the HTML is written
+
+- Plain scripts, no build step and no packages. It must also open straight from the folder.
+- Every text of the app goes through `L('key')`, or `T('key')` inside markup, with the same key as in Swift. `S('English', 'Finnish')` is only for words that belong to iOS.
+- Escape anything typed by a person or an AI with `esc()`.
+- Colours and shared sizes come from the variables in `app.css`, never from a value written in a view.
+- Taps have names (`tap(…, 'task.open')`) for tests and for `screens.js`. Use the app's accessibility identifier where it has one.
+- Sample data only. Never put a real household, an API key or another secret in these files.
+
+`Huushold.html`, `prototype/` and `design.pen` are earlier designs. Leave them as they are.
