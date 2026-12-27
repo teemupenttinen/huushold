@@ -28,17 +28,19 @@ const AI = {
   keyOf(store) { const { app, prefs } = store; return (app.frame || !this.key.value) && prefs.exampleKey ? prefs.exampleKey : app.frame ? { value: '', models: [], model: this.suggested, busy: false, message: null } : this.key },
   get address() { return (location.protocol.startsWith('http') ? location.origin : 'http://127.0.0.1:8787') + '/v1' },
 
-  /// 'key', 'claude' or null, as chosen under Answers from.
-  remote(store) { const { source, claude } = store.prefs; return source === 'claude' && claude ? 'claude' : source === 'key' && this.keyOf(store).value ? 'key' : null },
+  /// 'mock', 'key', 'claude' or null, as chosen under Answers from.
+  remote(store) { const { source, claude } = store.prefs; return source === 'mock' ? 'mock' : source === 'claude' && claude ? 'claude' : source === 'key' && this.keyOf(store).value ? 'key' : null },
   /// For the rest of the app a key counts even when questions are answered on this iPhone.
   route(store) {
     const key = this.keyOf(store)
+    if (this.remote(store) === 'mock') return { mock: true, store, via: LANG === 'fi' ? 'Esimerkkitekoäly' : 'Mock AI', model: 'mock' }
     if (this.remote(store) === 'claude') return { local: true, via: L('Via Claude on your Mac'), model: 'claude', base: this.address, token: 'local' }
     return key.value ? { via: L('Via your OpenAI key · %@', key.model), model: key.model, base: OPENAI, token: key.value, example: key === store.prefs.exampleKey } : null
   },
   service(store) { return this.route(store)?.local ? 'Claude' : 'OpenAI' },
 
   async checkBridge(app) {
+    if (PUBLISHED) { this.bridge = false; return false }
     this.bridge = null
     app?.update()
     try { this.bridge = location.protocol.startsWith('http') && (await (await fetch(this.address + '/models', { signal: AbortSignal.timeout(3000) })).json()).object === 'list' } catch { this.bridge = false }
@@ -47,6 +49,7 @@ const AI = {
   },
   async saveKey(app, typed) {
     const { key } = this, value = typed.trim()
+    if (PUBLISHED) { key.message = 'This published copy can’t connect to OpenAI. Don’t type a real key here.'; app.update(); return }
     if (!value.startsWith('sk-') || value.length <= 20 || /\s/.test(value)) { key.message = L('That doesn’t look like an OpenAI API key. It starts with “sk-”.'); app.update(); return }
     Object.assign(key, { busy: true, message: null })
     app.update()
@@ -69,6 +72,7 @@ const AI = {
   /// One Responses API call.
   async respond(body, route, signal, seconds = 90) {
     if (route.example) throw new Error('This screen shows an example key. Connect an AI in the side panel to try it.')
+    if (route.mock) return Mock.respond(body, route, signal)
     const limit = AbortSignal.timeout(seconds * 1000)
     let response
     try {

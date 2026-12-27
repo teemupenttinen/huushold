@@ -41,7 +41,10 @@ Each round runs one `claude -p` with no built-in tools (only Read, for photos), 
 1. Run `python3 Tools/claude-bridge.py` and open `http://127.0.0.1:8787`. The page reloads when a file in `html/` changes. Opening `html/index.html` straight from the folder also works, without Claude.
 2. **App** is one working phone. **Canvas** shows every view and state side by side. Click one to open it in the app. **Full height** shows long pages whole.
 3. **Design** changes colours and sizes everywhere at once. **Copy changes** gives them as text for Claude.
-4. **Use Claude** makes Ask, Quick capture and the other AI features answer through the bridge. An OpenAI API key works too: it stays in the browser tab and is sent only to OpenAI. Otherwise the app's local replies answer. Claude uses the account `claude` is signed in to.
+4. **Use mock AI** gives ready-made replies in place of an AI, with questions to try: changes with Undo, cards, tables, web finds, a slow answer and errors.
+5. **Use Claude** makes Ask, Quick capture and the other AI features answer through the bridge. An OpenAI API key works too: it stays in the browser tab and is sent only to OpenAI. Otherwise the app's local replies answer. Claude uses the account `claude` is signed in to.
+
+`node Tools/html-artifact.mjs` gathers the page into `.build/html-artifact` for use as a Claude artifact, where the mock AI answers.
 
 `CLAUDE.md` says how the HTML follows the app, and `node Tools/check-html.mjs` checks that it does.
 

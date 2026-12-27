@@ -7,14 +7,14 @@ const byID = id => SCREENS.find(s => s.id === id)
 let current = SCREENS[0], view = 'app', stills = new Map()
 
 function toast(text) { const el = $('#toast'); el.textContent = text; el.classList.add('on'); clearTimeout(toast.timer); toast.timer = setTimeout(() => el.classList.remove('on'), 2200) }
-const copy = (text, told) => navigator.clipboard.writeText(text).then(() => toast(told), () => prompt('Copy:', text))
+const copy = (text, told) => navigator.clipboard.writeText(text).then(() => toast(told), () => toast('Couldn’t copy'))
 
 // MARK: Which view
 
-/// The address keeps the place: #/task is the app on that view, #canvas and #canvas/task the canvas.
+/// The address keeps the place: #view-task is the app on that view, #canvas and #canvas-task the canvas. A published page allows only plain names.
 function read() {
-  const [, kind, id] = /^#(canvas)?\/?(.*)$/.exec(location.hash) ?? []
-  view = kind ? 'canvas' : 'app'
+  const [, kind, id] = /^#(canvas|view)?[/-]?(.*)$/.exec(location.hash) ?? []
+  view = kind === 'canvas' ? 'canvas' : 'app'
   document.body.dataset.view = view
   for (const b of document.querySelectorAll('[data-view]')) if (b !== document.body) b.classList.toggle('on', b.dataset.view === view)
   const next = byID(id) ?? (id ? SCREENS[0] : current)
@@ -25,7 +25,7 @@ function read() {
   mark()
   fitPhone()
 }
-const open = (id, where = view) => { const to = where === 'canvas' ? `#canvas/${id}` : `#/${id}`; if (location.hash === to) { read.shown = false; read() } else location.hash = to }
+const open = (id, where = view) => { const to = where === 'canvas' ? `#canvas-${id}` : `#view-${id}`; if (location.hash === to) { read.shown = false; read() } else location.hash = to }
 
 function mark() {
   for (const b of document.querySelectorAll('#list button')) b.classList.toggle('on', b.dataset.id === current.id)
@@ -158,19 +158,27 @@ $('#design').addEventListener('input', ({ target }) => {
 // MARK: Who answers
 
 function connect() {
-  const { prefs } = live.store, http = location.protocol.startsWith('http'), { key, bridge } = AI
+  const http = location.protocol.startsWith('http'), { key, bridge } = AI
   const now = AI.remote(live.store)
-  $('#connect').innerHTML = `<h2>Who answers in Ask</h2><p>${now === 'claude' ? '<span class="good">Claude on this computer</span>, through the bridge.' : now === 'key' ? `<span class="good">OpenAI</span>, with your key (${esc(key.model)}).` : 'The app’s own replies, without an AI.'} The household is made up.</p>
-    <div class="actions">${bridge ? `<button data-do="claude">${now === 'claude' ? 'Stop using Claude' : 'Use Claude'}</button>` : ''}${key.value ? `<button data-do="use-key">${now === 'key' ? 'Stop using OpenAI' : 'Use OpenAI'}</button><button data-do="forget">Remove key</button>` : ''}</div>
-    ${bridge ? '' : `<p>${bridge === null && http ? 'Looking for Claude…' : `To use Claude, run <code>python3 Tools/claude-bridge.py</code> and open <code>http://127.0.0.1:8787</code>.`}</p>`}
-    ${key.value ? '' : `<form><input type="password" name="key" autocomplete="off" placeholder="OpenAI API key (sk-…)" aria-label="OpenAI API key"><button ${key.busy ? 'disabled' : ''}>${key.busy ? 'Checking…' : 'Use this key'}</button></form><p>The key stays in this tab and is sent only to OpenAI.</p>`}
+  $('#connect').innerHTML = `<h2>Who answers in Ask</h2><p>${now === 'mock' ? '<span class="good">Mock AI</span>, with ready-made replies. They work like real ones: changes, cards and Undo. Quick capture, shared texts and daily suggestions use it too.' : now === 'claude' ? '<span class="good">Claude on this computer</span>, through the bridge.' : now === 'key' ? `<span class="good">OpenAI</span>, with your key (${esc(key.model)}).` : 'The app’s own replies, without an AI.'} The household is made up.</p>
+    <div class="actions"><button data-do="mock">${now === 'mock' ? 'Stop using mock AI' : 'Use mock AI'}</button>${bridge ? `<button data-do="claude">${now === 'claude' ? 'Stop using Claude' : 'Use Claude'}</button>` : ''}${key.value ? `<button data-do="use-key">${now === 'key' ? 'Stop using OpenAI' : 'Use OpenAI'}</button><button data-do="forget">Remove key</button>` : ''}</div>
+    ${now === 'mock' ? `<h2>Try asking</h2>${Mock.examples().map(([kind, text]) => `<button class="try" data-ask="${esc(text)}"><small>${esc(kind)}</small>${esc(text)}</button>`).join('')}` : ''}
+    ${bridge || PUBLISHED ? '' : `<p>${bridge === null && http ? 'Looking for Claude…' : `To use Claude, run <code>python3 Tools/claude-bridge.py</code> and open <code>http://127.0.0.1:8787</code>.`}</p>`}
+    ${key.value || PUBLISHED ? '' : `<form><input type="password" name="key" autocomplete="off" placeholder="OpenAI API key (sk-…)" aria-label="OpenAI API key"><button ${key.busy ? 'disabled' : ''}>${key.busy ? 'Checking…' : 'Use this key'}</button></form><p>The key stays in this tab and is sent only to OpenAI.</p>`}
     ${key.message ? `<p class="bad">${esc(key.message)}</p>` : ''}`
-  if (prefs.source !== 'key') saved.set('claude', prefs.source === 'claude' || null)
 }
-const answers = source => { Object.assign(live.store.prefs, { source, claude: live.store.prefs.claude || source === 'claude' }); live.draw() }
+const answers = source => { Object.assign(live.store.prefs, { source, claude: live.store.prefs.claude || source === 'claude' }); if (source !== 'key') saved.set('answers', source); live.draw() }
+/// Asks one of the mock questions on the Ask page.
+function ask(text) {
+  document.body.classList.remove('trying')
+  $('[data-do=ai]').setAttribute('aria-pressed', false)
+  if (view !== 'app' || live.store.tab !== 'ask' || live.sheets.length || live.local['chat-tab']?.work) { read.shown = false; location.hash = '#view-ask'; read() }
+  live.run(() => { live.store.draft(threadKey(live.local['chat-tab']?.thread ?? {})).text = text })
+  live.el.querySelector('[data-id="chat.send"]')?.click()
+}
 $('#connect').addEventListener('submit', event => { event.preventDefault(); const typed = new FormData(event.target).get('key'); AI.saveKey(live, typed) })
 let connection = ''
-live.drawn = () => { const { key, bridge } = AI, is = JSON.stringify([key.value.length, key.busy, key.message, key.model, bridge, AI.remote(live.store)]); if (is !== connection) { connection = is; connect() } }
+live.drawn = () => { const { key, bridge } = AI, is = JSON.stringify([key.value.length, key.busy, key.message, key.model, bridge, AI.remote(live.store), LANG]); if (is !== connection) { connection = is; connect() } }
 
 // MARK: Buttons
 
@@ -182,6 +190,7 @@ const DO = {
   name: () => copy(`“${current.title}” (html/screens.js: ${current.id}, SwiftUI: ${current.swift.join(', ')})`, 'Copied. Paste it to Claude.'),
   'copy-design': () => { const names = Object.keys(changed); if (!names.length) { toast('Nothing changed yet'); return } copy(`Change these design values in the app and in html/app.css:\n${names.map(n => `- ${n}: ${original[n]} → ${changed[n]}`).join('\n')}`, 'Copied. Paste it to Claude.') },
   'undo-design': () => { for (const name of Object.keys(changed)) setValue(name, original[name]); design() },
+  ai: button => button.setAttribute('aria-pressed', document.body.classList.toggle('trying')), mock: () => answers(AI.remote(live.store) === 'mock' ? 'local' : 'mock'),
   claude: () => answers(AI.remote(live.store) === 'claude' ? 'local' : 'claude'), 'use-key': () => answers(AI.remote(live.store) === 'key' ? 'local' : 'key'),
   forget: () => { AI.removeKey(live); live.draw() },
 }
@@ -189,8 +198,9 @@ document.addEventListener('click', event => {
   if (event.target.closest('.phone')) return
   const button = event.target.closest('button')
   if (!button) return
-  const { view: to, lang, do: work, id } = button.dataset
-  if (to) location.hash = to === 'canvas' ? '#canvas' : `#/${current.id}`
+  const { view: to, lang, do: work, id, ask: question } = button.dataset
+  if (question) ask(question)
+  if (to) location.hash = to === 'canvas' ? '#canvas' : `#view-${current.id}`
   if (lang) { LANG = lang; saved.set('lang', lang); language(); show(live, current); if (stills.size) drawStills() }
   if (work) DO[work](button)
   if (id && button.closest('#list')) open(id)
@@ -198,7 +208,7 @@ document.addEventListener('click', event => {
 $('#search').addEventListener('input', list)
 $('#search').addEventListener('keydown', event => { const [first] = found(); if (event.key === 'Enter' && first) open(first.id) })
 function language() { for (const b of document.querySelectorAll('[data-lang]')) b.classList.toggle('on', b.dataset.lang === LANG) }
-function fitPhone() { const box = $('#app'), small = innerWidth <= 760; $('.device').style.setProperty('--fit', small ? Math.min(1, box.clientWidth / 430) : Math.min(1, Math.max(0.5, (box.clientHeight - 44) / 932))) }
+function fitPhone() { const box = $('#app'), small = innerWidth <= 760; $('.device').style.setProperty('--fit', small ? Math.min(1, box.clientWidth / 430) : Math.min(1, Math.max(0.5, (box.clientHeight - 44) / 932))); $('.device').style.setProperty('--tall', small ? Math.max(560, box.clientHeight / Math.min(1, box.clientWidth / 430)) + 'px' : '932px') }
 
 // MARK: Reload when a file changes
 
@@ -216,7 +226,7 @@ async function watch() {
 
 for (const name in changed) setValue(name, changed[name])
 if (saved.get('designing')) DO.design($('[data-do=design]'))
-if (saved.get('claude')) Object.assign(live.store.prefs, { source: 'claude', claude: true })
+{ const source = saved.get('answers', PUBLISHED ? 'mock' : 'local'); Object.assign(live.store.prefs, { source: PUBLISHED && source === 'claude' ? 'mock' : source, claude: source === 'claude' && !PUBLISHED }) }
 language()
 list()
 addEventListener('hashchange', read)

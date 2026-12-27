@@ -170,7 +170,7 @@ function drawDust(canvas) {
 /// Speech to text where the browser has it (Chrome, Safari).
 function dictate(on, end = () => {}) {
   const Speech = window.SpeechRecognition ?? window.webkitSpeechRecognition
-  if (!Speech) return null
+  if (!Speech || PUBLISHED) return null
   const speech = new Speech(), app = A
   let before = ''
   speech.lang = LANG === 'fi' ? 'fi-FI' : 'en-US'; speech.interimResults = speech.continuous = true
@@ -188,7 +188,7 @@ function micButton(k, value, set) {
     const app = A
     if (on) { app.dictating.speech.stop(); app.dictating = null; return }
     const start = value.trim(), speech = dictate(text => set([start, text].filter(Boolean).join(' ')), () => { if (app.dictating?.k === k) app.dictating = null })
-    if (speech) app.dictating = { k, speech }; else note('Dictation needs Chrome or Safari.')
+    if (speech) app.dictating = { k, speech }; else note(PUBLISHED ? 'This published copy can’t use the microphone. Hold the middle button for an example.' : 'Dictation needs Chrome or Safari.')
   }, 'dictate')}>${icon(on ? 'stop.fill' : 'mic', 17)}</button>`
 }
 /// Holding the middle button: speak, then let go.

@@ -4,6 +4,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <title>Huushold in HTML</title>
+<meta name="claude:search" content="Huushold, a household app for two, as a working phone and a canvas of every screen. Try the tasks, calendar, notes, cleaning routines and Ask with a sample household and mock AI replies, change design values, and switch between Finnish and English. A dark, clickable app prototype and design review page.">
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="app.css">
 <link rel="stylesheet" href="canvas.css">
@@ -15,6 +16,7 @@
   <span class="spacer"></span>
   <span class="only-canvas zoom"><button data-do="out" aria-label="Zoom out">−</button><button data-do="actual" id="zoom" aria-label="Actual size">100 %</button><button data-do="in" aria-label="Zoom in">+</button><button data-do="fit">Fit all</button><button data-do="full" aria-pressed="false">Full height</button></span>
   <span class="switch" role="group" aria-label="Language"><button data-lang="fi">Suomi</button><button data-lang="en">English</button></span>
+  <button data-do="ai" class="only-small" aria-pressed="false">AI</button>
   <button data-do="design" aria-pressed="false">Design</button>
 </header>
 <main>
@@ -40,6 +42,7 @@
 <script src="views-household.js"></script>
 <script src="views-ask.js"></script>
 <script src="ai.js"></script>
+<script src="mock.js"></script>
 <script src="screens.js"></script>
 <script src="canvas.js"></script>
 </body>

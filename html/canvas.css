@@ -12,7 +12,7 @@ main { flex: 1; min-height: 0; display: flex }
 #list { width: 252px; flex: none; overflow-y: auto; border-right: 1px solid var(--shell-line); padding: 6px 8px 30px; scrollbar-width: thin }
 #list h2 { font-size: 11px; font-weight: 600; color: var(--shell-muted); margin: 14px 8px 4px } #list button { display: block; width: 100%; text-align: left; font: inherit; color: inherit; background: none; border: 0; border-radius: 7px; padding: 4px 8px; cursor: pointer } #list button:hover { background: var(--shell-2) } #list .on { background: var(--shell-line) }
 #app { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center; overflow: auto; padding: 18px }
-.device { width: calc(430px * var(--fit, 1)); height: calc(932px * var(--fit, 1)); flex: none } .device .phone { transform: scale(var(--fit, 1)); transform-origin: 0 0; border-radius: 55px; box-shadow: 0 0 0 9px #000, 0 0 0 11px #3a3a38 }
+.device { width: calc(430px * var(--fit, 1)); height: calc(var(--tall, 932px) * var(--fit, 1)); flex: none } .device .phone { height: var(--tall, 932px); transform: scale(var(--fit, 1)); transform-origin: 0 0; border-radius: 55px; box-shadow: 0 0 0 9px #000, 0 0 0 11px #3a3a38 }
 #canvas { flex: 1; min-width: 0; position: relative; overflow: hidden; cursor: grab; touch-action: none } #canvas.moving { cursor: grabbing }
 #stage { position: absolute; transform-origin: 0 0; padding: 70px; width: max-content } 
 .row-of { margin-bottom: 96px } .row-of > h2 { font: 400 64px/1.1 var(--serif); margin: 0 0 34px } .row-of > div { display: flex; gap: 64px; align-items: flex-start }
@@ -23,10 +23,11 @@ main { flex: 1; min-height: 0; display: flex }
 #side { width: 292px; flex: none; overflow-y: auto; border-left: 1px solid var(--shell-line); padding: 14px; scrollbar-width: thin; display: flex; flex-direction: column; gap: 22px }
 #side h2 { font-size: 13px; margin: 0 0 6px } #side p { margin: 0 0 8px; color: var(--shell-muted) } #side code { font-size: 11.5px; overflow-wrap: anywhere; color: var(--shell-ink) } #side .actions { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px } #side input[type=password] { width: 100%; margin-bottom: 6px } #side .bad { color: #ff8f80 } #side .good { color: #8fd0a5 }
 #design { display: none } .designing #design { display: block } #design label { display: flex; align-items: center; gap: 8px; padding: 3px 0 } #design label span { flex: 1 } #design input[type=color] { width: 34px; height: 24px; padding: 1px } #design input[type=text] { width: 78px; font-family: ui-monospace, monospace; font-size: 11.5px } #design input[type=range] { width: 92px; padding: 0 } #design output { width: 36px; text-align: right } #design .changed span { color: var(--violet) }
+.only-small { display: none } #connect .try { display: block; width: 100%; text-align: left; margin-bottom: 6px } #connect .try small { display: block; color: var(--shell-muted) }
 body[data-view=app] #canvas, body[data-view=app] .only-canvas, body[data-view=canvas] #app { display: none }
 #toast { position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%); background: var(--shell-ink); color: var(--shell); padding: 8px 14px; border-radius: 10px; opacity: 0; transition: opacity .2s; pointer-events: none } #toast.on { opacity: 1 }
-@media (max-width: 980px) { #list { display: none } body:not(.designing) #side { display: none } }
+@media (max-width: 980px) { #list { display: none } body:not(.designing, .trying) #side { display: none } .only-small { display: inline-block } }
 @media (max-width: 760px) {
   .tools { flex-wrap: wrap } .tools input { flex: 1; width: 90px } .spacer { display: none }
-  #app { padding: 0; align-items: flex-start } .device .phone { border-radius: 0; box-shadow: none } .designing #side { position: absolute; right: 0; bottom: 0; max-height: 45%; background: var(--shell); z-index: 5 } main { position: relative }
+  #app { padding: 0; align-items: flex-start } .device .phone { border-radius: 0; box-shadow: none } .designing #side, .trying #side { position: absolute; right: 0; bottom: 0; left: 0; width: auto; max-height: 60%; border-top: 1px solid var(--shell-line); background: var(--shell); z-index: 5 } .trying:not(.designing) #about { display: none } main { position: relative }
 }

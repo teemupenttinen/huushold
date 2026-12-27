@@ -4,6 +4,8 @@
 
 // MARK: Settings of this page
 
+/// Set in the published copy, which Tools/html-artifact.mjs makes. It can't reach another server or the microphone.
+const PUBLISHED = 'published' in document.documentElement.dataset
 const query = new URLSearchParams(location.search)
 const saved = {
   get: (key, fallback = null) => { try { return JSON.parse(localStorage.getItem('huushold.' + key)) ?? fallback } catch { return fallback } },

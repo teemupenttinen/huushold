@@ -16,6 +16,7 @@ A native iOS app (SwiftUI) for two people running a home, with a widget and a sh
    | Household, settings, history, `Identity/`, `Dev/`, sharing, welcome, widgets, share extension | `views-household.js` |
    | Ask, replies, cards, chats | `views-ask.js` |
    | `Ask/Agent.swift` (what each tool does), `AgentClient`, `AheadWriter`, web search | `ai.js` |
+   | New AI tools, reply cards or errors worth trying without an AI | `mock.js`, the made-up AI and its example questions |
    | `Core/` (what things do, dates, suggestions, local replies) | `store.js`, `core.js` |
    | `Core/Examples.swift` and other sample data | `data.js` |
 
@@ -41,7 +42,16 @@ When asked to try something out, change only `html/` and say that the app doesn'
 
 ### Looking at it
 
-`python3 Tools/claude-bridge.py` serves the page at `http://127.0.0.1:8787` and lets it use Claude. It reloads by itself when a file changes. `html/#/<id>` opens one view and `html/#canvas/<id>` shows it on the canvas, with ids from `screens.js`. `?lang=en` or `?lang=fi` sets the language.
+`python3 Tools/claude-bridge.py` serves the page at `http://127.0.0.1:8787` and lets it use Claude. It reloads by itself when a file changes. `html/#view-<id>` opens one view and `html/#canvas-<id>` shows it on the canvas, with ids from `screens.js`. `?lang=en` or `?lang=fi` sets the language.
+
+### The copy on claude.ai
+
+The page is also a private artifact, `https://claude.ai/artifact/1LwewPqGPQSg5kCuAeELgW` (slug `02c8d03c-0968-4aea-893a-7fbf28a67c17`). It answers with the mock AI and doesn't update by itself. After a change to `html/`, when the artifact tools are there:
+
+1. Run `node Tools/html-artifact.mjs`. It writes `.build/html-artifact` and lists its files.
+2. Update the same artifact with the changed files, by their paths in that folder. Never make a new artifact, and never change who can see it.
+
+If the tools aren't there or the artifact isn't yours to update, say that it's still the older version.
 
 ### How the HTML is written
 
