@@ -243,19 +243,61 @@ enum Signs {
         return Array(lines.prefix(6))
     }
 
-    /// Archived notes started about this time in an earlier year: Christmas food, a ski trip, the summer cabin.
-    private static func season(_ store: NestStore, _ run: AgentRun, _ now: Date) -> [String] {
-        guard store.board.useSuggestions else { return [] }
-        var lines: [String] = []
-        for list in store.board.archivedLists where !list.personal && list.useForSuggestions && list.kind != .groceries {
-            for years in 1...5 {
-                guard let again = Day.calendar.date(byAdding: .year, value: years, to: list.created) else { continue }
-                // From a little late to a month ahead.
-                guard (-7...30).contains(Day.between(now, again)), let ref = run.ref(for: AgentLog.Link(kind: .list, id: list.id)) else { continue }
-                lines.append("The archived note \(ref) “\(list.title)” was started about this time \(years == 1 ? "last year" : "\(years) years ago")")
-            }
+    /// How many days before an occasion what was done for it in an earlier year is brought up.
+    static let lead = 60
+
+    /// The name without its year: "Christmas 2026" and "Christmas 2027" are for the same thing.
+    private static func occasion(_ title: String) -> String {
+        title.replacingOccurrences(of: #"\b20\d\d\b"#, with: "", options: .regularExpression).trimmed.lowercased()
+    }
+
+    /// How many years ago this was, when its day comes round within these days from now.
+    private static func years(since date: Date, _ now: Date, within days: ClosedRange<Int>) -> Int? {
+        (1...5).first { years in
+            Day.calendar.date(byAdding: .year, value: years, to: date).map { days.contains(Day.between(now, $0)) } ?? false
         }
-        return Array(lines.prefix(6))
+    }
+
+    /// What was noted and done about this time in an earlier year: Christmas food, a ski trip, ordering the ham.
+    private static func season(_ store: NestStore, _ run: AgentRun, _ now: Date) -> [String] {
+        let board = store.board
+        guard board.useSuggestions else { return [] }
+        // This year's has been started already.
+        let begun = Set(board.openLists.filter { !$0.personal && Day.between($0.created, now) < 90 }.map { occasion($0.title) })
+        var notes: [(years: Int, line: String)] = []
+        for list in board.lists where !list.personal && list.useForSuggestions && ![.groceries, .template].contains(list.kind) {
+            // A note is started before what it's for, so it's of use for as long as it was in use then.
+            let used = min(90, max(14, list.archived.map { Day.between(list.created, $0) } ?? 90))
+            guard !begun.contains(occasion(list.title)), let years = years(since: list.created, now, within: -used...lead),
+                let ref = run.ref(for: AgentLog.Link(kind: .list, id: list.id))
+            else { continue }
+            let name = list.archived == nil ? "The note \(ref) “\(list.title)”, still open," : "The archived note \(ref) “\(list.title)”"
+            notes.append((years, "\(name) was started about this time \(years == 1 ? "last year" : "\(years) years ago"), on \(Day.text(list.created))"))
+        }
+        var tasks: [(day: Date, line: String)] = []
+        for task in board.tasks where !task.personal && task.repeats == .never && task.previous == nil {
+            guard let done = task.completed else { continue }
+            let day = task.due ?? done
+            guard years(since: day, now, within: -7...lead) != nil, let ref = run.ref(for: AgentLog.Link(kind: .task, id: task.id)) else { continue }
+            tasks.append((day, "\(ref) “\(task.title.prefix(80))” \(Day.text(day))"))
+        }
+        var lines = notes.sorted { $0.years < $1.years }.prefix(8).map(\.line)
+        // The latest year first, when there are too many.
+        let latest = tasks.sorted { $0.day > $1.day }.prefix(40).map(\.line)
+        if !latest.isEmpty { lines.append("Tasks done about this time in earlier years: " + latest.joined(separator: "; ")) }
+        return lines
+    }
+
+    /// Whether a suggestion from this is for doing something again that was last done in an earlier year.
+    static func isAgain(_ link: AgentLog.Link, newNote: Bool, in store: NestStore, now: Date) -> Bool {
+        func old(_ date: Date) -> Bool { Day.between(date, now) > 270 }
+        switch link.kind {
+        case .list:
+            // A note still in use can also give something to do now.
+            return store.board.lists[id: link.id].map { old($0.created) && ($0.archived != nil || newNote) } ?? false
+        case .task: return store.board.tasks[id: link.id].map { task in task.completed.map { old(task.due ?? $0) } ?? false } ?? false
+        default: return false
+        }
     }
 
     /// Things ticked off a shopping note on at least three days, and by now due again. Finished shopping notes in the

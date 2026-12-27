@@ -132,32 +132,27 @@ struct ListLinkSheet: View {
 struct ListCopySheet: View {
     @Environment(NestStore.self) private var store
     let sources: [NestList]
-    let year: Int?
     var open: (UUID) -> Void
     @State private var keep: Set<UUID>
     @State private var title: String
-    @State private var paired: Bool
+    @State private var paired = false
 
     init(source: NestList, linked: NestList?, open: @escaping (UUID) -> Void) {
         let lists = [source, linked].compactMap { $0 }
         sources = lists
         self.open = open
-        let target = source.isChristmas ? ListPlanning.nextYear(source.title) : nil
-        year = target
-        _paired = State(initialValue: source.isChristmas && linked != nil)
-        _title = State(
-            initialValue: target == nil ? "\(source.title) copy" : ListPlanning.redated(source.title, year: target))
+        _title = State(initialValue: String(localized: "\(source.title) copy"))
         _keep = State(initialValue: Set(lists.flatMap(\.items).map(\.id)))
     }
 
     var body: some View {
         let included = paired ? sources : [sources[0]]
         LibrarySheetFrame(
-            heading: year == nil ? "Reuse a note" : "Next Christmas",
+            heading: "Reuse a note",
             action: paired ? "Create two notes" : "Create note", icon: "square.on.square",
             disabled: title.listTrimmed.isEmpty
         ) {
-            let copies = ListPlanning.copies(of: included, keeping: keep, title: title.listTrimmed, year: year)
+            let copies = ListPlanning.copies(of: included, keeping: keep, title: title.listTrimmed)
             store.board.lists.insert(contentsOf: copies, at: 0)
             open(copies[0].id)
         } content: {
@@ -167,12 +162,12 @@ struct ListCopySheet: View {
             if sources.count == 2 { Toggle("Copy the linked note too", isOn: $paired) }
             ForEach(included) { list in
                 VStack(alignment: .leading, spacing: 4) {
-                    Label(ListPlanning.redated(list.title, year: year), systemImage: list.kind.nestIcon)
+                    Label(list.title, systemImage: list.kind.nestIcon)
                         .font(.nest(18, .medium))
                     ForEach(list.items) { row in
                         let detail = [row.section, row.detail].filter { !$0.isEmpty }.joined(separator: " · ")
                         LibraryChoice(
-                            title: row.label, note: ListPlanning.redated(detail, year: year),
+                            title: row.label, note: detail,
                             selected: keep.contains(row.id)
                         ) {
                             if !keep.insert(row.id).inserted { keep.remove(row.id) }

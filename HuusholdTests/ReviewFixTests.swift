@@ -91,25 +91,6 @@ final class ReviewFixTests: XCTestCase {
         XCTAssertEqual(position, 1, "Boots keeps its sort key")
     }
 
-    // MARK: Dates
-
-    func testNextYearCopyRecalculatesDecemberAndJanuaryWeekdays() {
-        XCTAssertEqual(ListPlanning.redated("Thu 24 Dec", year: 2027), "Fri 24 Dec")
-        XCTAssertEqual(ListPlanning.redated("Fri 1 Jan", year: 2027), "Sat 1 Jan")
-        XCTAssertEqual(ListPlanning.redated("Thursday 24 December", year: 2027), "Friday 24 December")
-        XCTAssertEqual(ListPlanning.redated("Christmas 2026", year: 2027), "Christmas 2027")
-        XCTAssertEqual(ListPlanning.redated("Fri 1 Jan 2027", year: 2027), "Sat 1 Jan 2028")
-        XCTAssertEqual(ListPlanning.redated("Wed 23 Dec – Thu 24 Dec", year: 2027), "Thu 23 Dec – Fri 24 Dec")
-    }
-
-    func testDatesWithUnusualSpacesDoNotCrash() {
-        XCTAssertEqual(ListPlanning.redated("Thu\u{00A0}24\u{00A0}Dec", year: 2027), "Fri 24 Dec")
-        XCTAssertEqual(ListPlanning.redated("Thu\t24 Dec", year: 2027), "Fri 24 Dec")
-        XCTAssertEqual(ListPlanning.redated("Wed 9 Sept", year: 2027), "Thu 9 Sep")
-        // 29 Feb has no date in 2027: left as it is rather than given a wrong weekday.
-        XCTAssertEqual(ListPlanning.redated("Mon 29 Feb", year: 2027), "Mon 29 Feb")
-    }
-
     // MARK: Tasks
 
     @MainActor

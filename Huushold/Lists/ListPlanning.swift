@@ -24,7 +24,6 @@ extension ListKind {
 
 extension NestList {
     var checkedCount: Int { items.filter(\.checked).count }
-    var isChristmas: Bool { ["christmas", "joulu"].contains { title.localizedCaseInsensitiveContains($0) } }
     var listSubtitle: String {
         if archived != nil { return String(localized: "Archived") }
         if personal { return String(localized: "Private") }
@@ -166,108 +165,17 @@ enum ListPlanning {
         return Int(detail.filter(\.isNumber))
     }
 
-    static func nextYear(_ name: String) -> Int? {
-        guard let value = name.listMatch(#"\b20\d\d\b"#), let year = Int(value) else { return nil }
-        return year + 1
-    }
-
     static func scheduleName(_ name: String) -> String {
-        guard let year = nextYear(name) else { return String(localized: "\(name) schedule") }
-        return name.replacingOccurrences(of: "\(year - 1)", with: String(localized: "schedule \(String(year - 1))"))
-    }
-
-    /// Move dates one year on: keep the day and month, recalculate the weekday.
-    /// `year` is the year of the copy. A date in the original belongs to the
-    /// year before or to `year` itself (a Christmas list runs into January), so
-    /// its own weekday tells which one, and the copy moves it one year on.
-    static func redated(_ text: String, year: Int?) -> String {
-        guard let year else { return text }
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_GB")
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(identifier: "UTC")!
-        formatter.calendar = calendar
-        formatter.timeZone = calendar.timeZone
-        let weekdayNames = formatter.weekdaySymbols.map { $0.lowercased() }
-        let monthNames = formatter.monthSymbols.map { $0.lowercased() }
-
-        var result = text
-        let pattern = #"\b(mon|tue|wed|thu|fri|sat|sun)[a-z]*\.?\s+(\d{1,2})\s+([a-z]{3,9})\b"#
-        guard let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]) else { return text }
-        let source = text as NSString
-        // Replace from the end so earlier ranges stay valid.
-        for match in regex.matches(in: text, range: NSRange(location: 0, length: source.length)).reversed() {
-            let weekdayToken = source.substring(with: match.range(at: 0)).split(whereSeparator: \.isWhitespace)[0]
-            let day = source.substring(with: match.range(at: 2))
-            let monthToken = source.substring(with: match.range(at: 3))
-            guard let month = monthNames.firstIndex(where: { $0.hasPrefix(monthToken.prefix(3).lowercased()) }),
-                let dayNumber = Int(day)
-            else { continue }
-            let oldWeekday = String(weekdayToken.prefix(3)).lowercased()
-            func date(_ y: Int) -> Date? {
-                let parts = DateComponents(year: y, month: month + 1, day: dayNumber)
-                guard parts.isValidDate(in: calendar), let value = calendar.date(from: parts)
-                else { return nil }
-                return value
-            }
-            func weekday(_ value: Date) -> String {
-                weekdayNames[calendar.component(.weekday, from: value) - 1]
-            }
-            let oldYear = [year - 1, year].first { y in date(y).map { weekday($0).hasPrefix(oldWeekday) } ?? false }
-            // An unknown original year keeps the previous behaviour: the target year.
-            guard let moved = date(oldYear.map { $0 + 1 } ?? year) else { continue }  // 29 Feb in a non-leap year
-            let longWeekday = weekdayToken.trimmingCharacters(in: .punctuationCharacters).count > 3
-            let longMonth = monthNames.contains(monthToken.lowercased())
-            formatter.dateFormat = (longWeekday ? "EEEE" : "EEE") + " d " + (longMonth ? "MMMM" : "MMM")
-            result = (result as NSString).replacingCharacters(in: match.range, with: formatter.string(from: moved))
-        }
-        result = redatedFinnish(result, year: year, calendar: calendar)
-        // Plain years: both years a list can span move on by one ("1 Jan 2027" → "1 Jan 2028").
-        if let years = try? NSRegularExpression(pattern: "\\b(\(year - 1)|\(year))\\b") {
-            let current = result as NSString
-            for match in years.matches(in: result, range: NSRange(location: 0, length: current.length)).reversed() {
-                let value = Int(current.substring(with: match.range))! + 1
-                result = (result as NSString).replacingCharacters(in: match.range, with: String(value))
-            }
-        }
-        return result
+        guard let year = name.listMatch(#"\b20\d\d\b"#) else { return String(localized: "\(name) schedule") }
+        return name.replacingOccurrences(of: year, with: String(localized: "schedule \(year)"))
     }
 
     private static let finnishMonths = [
         "tammi", "helmi", "maalis", "huhti", "touko", "kesä", "heinä", "elo", "syys", "loka", "marras", "joulu",
     ]
 
-    /// The same for "to 24.12." and "torstai 24. joulukuuta".
-    private static func redatedFinnish(_ text: String, year: Int, calendar: Calendar) -> String {
-        let weekdays = ["sunnuntai", "maanantai", "tiistai", "keskiviikko", "torstai", "perjantai", "lauantai"]
-        let pattern = #"\b(ma|ti|ke|to|pe|la|su|(?:maanan|tiis|tors|perjan|lauan|sunnun)tai|keskiviikko)(na)?(\s+(\d{1,2})\.\s*(?:(\d{1,2})\.|([a-zä]+)kuuta))"#
-        guard let regex = try? NSRegularExpression(pattern: pattern, options: .caseInsensitive) else { return text }
-        var result = text
-        let source = text as NSString
-        for match in regex.matches(in: text, range: NSRange(location: 0, length: source.length)).reversed() {
-            func part(_ index: Int) -> String? {
-                let range = match.range(at: index)
-                return range.location == NSNotFound ? nil : source.substring(with: range)
-            }
-            guard let old = part(1), let day = part(4).flatMap({ Int($0) }),
-                let month = part(5).flatMap({ Int($0) }) ?? part(6).flatMap({ finnishMonths.firstIndex(of: $0.lowercased()) }).map({ $0 + 1 })
-            else { continue }
-            func weekday(_ y: Int) -> String? {
-                let parts = DateComponents(year: y, month: month, day: day)
-                guard parts.isValidDate(in: calendar), let date = calendar.date(from: parts) else { return nil }
-                return weekdays[calendar.component(.weekday, from: date) - 1]
-            }
-            let oldYear = [year - 1, year].first { weekday($0)?.hasPrefix(old.lowercased()) ?? false }
-            guard var moved = weekday(oldYear.map { $0 + 1 } ?? year) else { continue }
-            if old.count == 2 { moved = String(moved.prefix(2)) }
-            if old.first?.isUppercase == true { moved = moved.sentenceCased }
-            result = (result as NSString).replacingCharacters(in: match.range, with: moved + (part(2) ?? "") + (part(3) ?? ""))
-        }
-        return result
-    }
-
     /// Duplicate with fresh identities, remapping cross-list references within the copy only.
-    static func copies(of sources: [NestList], keeping selected: Set<UUID>, title: String, year: Int?) -> [NestList] {
+    static func copies(of sources: [NestList], keeping selected: Set<UUID>, title: String) -> [NestList] {
         let listIDs = Dictionary(uniqueKeysWithValues: sources.map { ($0.id, UUID()) })
         // Only items that are actually copied get new IDs. A link to an item in a
         // list that isn't copied is dropped instead of pointing nowhere.
@@ -278,8 +186,7 @@ enum ListPlanning {
             copy.id = listIDs[original.id]!
             copy.created = Date()
             copy.linkedID = original.linkedID.flatMap { listIDs[$0] }
-            copy.title =
-                index == 0 ? title : (year == nil ? String(localized: "\(original.title) copy") : redated(original.title, year: year))
+            copy.title = index == 0 ? title : String(localized: "\(original.title) copy")
             if copy.kind == .template { copy.kind = .checklist }
             copy.pinned = false
             copy.archived = nil
@@ -289,8 +196,6 @@ enum ListPlanning {
                 item.id = newID
                 item.checked = false
                 item.linkedItemID = row.linkedItemID.flatMap { itemIDs[$0] }
-                item.section = redated(row.section, year: year)
-                item.detail = redated(row.detail, year: year)
                 item.source = ""
                 return item
             }

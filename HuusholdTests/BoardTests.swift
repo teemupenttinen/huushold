@@ -26,18 +26,18 @@ final class BoardTests: XCTestCase {
         XCTAssertEqual(days.last?.section, "Friday 25 Dec")
     }
 
-    func testChristmasRolloverRemapsItemsAndDates() throws {
+    func testCopyRemapsLinkedNotesAndItems() throws {
         let board = Board.example()
         let list = try XCTUnwrap(board.lists.first { $0.title == "Christmas 2026" })
         var schedule = try XCTUnwrap(board.lists.first { $0.id == list.linkedID })
         schedule.items[1].linkedItemID = list.items[2].id
         let rows = Set((list.items + schedule.items).map(\.id))
-        let copies = ListPlanning.copies(of: [list, schedule], keeping: rows, title: "Christmas 2027", year: 2027)
-        XCTAssertEqual(copies[1].title, "Christmas schedule 2027")
+        let copies = ListPlanning.copies(of: [list, schedule], keeping: rows, title: "Christmas 2027")
+        XCTAssertEqual(copies[0].title, "Christmas 2027")
         XCTAssertEqual(copies[0].linkedID, copies[1].id)
         XCTAssertTrue(copies[0].items.allSatisfy { !$0.checked && !rows.contains($0.id) })
         XCTAssertEqual(copies[1].items[1].linkedItemID, copies[0].items[2].id)
-        XCTAssertEqual(copies[0].items[2].detail, "Thu 23 Dec · 14:00")
+        XCTAssertEqual(copies[0].items[2].detail, list.items[2].detail)
     }
 
     func testSharedContextNeverContainsPrivateRows() throws {

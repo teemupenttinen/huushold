@@ -481,7 +481,7 @@ final class LookingAheadTests: XCTestCase {
             let ref = run.ref(for: self.link(.list, food.id))!
             return [
                 Said(ref: ref, options: [[self.change("add_items", ref, items: ["Rosolli"])]]),
-                Said(ref: ref, options: [[self.change("new_note", title: "Christmas food", items: ["Ham"])]]),
+                Said(ref: ref, date: self.day(1), options: [[self.change("new_note", title: "Christmas food", items: ["Ham"])]]),
             ]
         }
         XCTAssertEqual(store.ahead.suggestions.count, 1)
@@ -491,6 +491,60 @@ final class LookingAheadTests: XCTestCase {
         XCTAssertEqual(store.ahead.state.accepted, ["Christmas food: Makes a note “Christmas food” with Ham"])
         store.ahead.undo(in: store)
         XCTAssertEqual(store.ahead.state.accepted, [], "Taken back, it says nothing")
+    }
+
+    func testAnEarlierYearComesUpWhenTheOccasionIsNear() async throws {
+        let store = store()
+        store.board.lists = [
+            NestList(title: "Ski trip 2026", items: [ListItem(title: "Skis", checked: true)], created: later(55 - 365), archived: later(80 - 365)),
+            NestList(title: "Too early", items: [ListItem(title: "Tent", checked: true)], created: later(70 - 365), archived: later(90 - 365)),
+            NestList(title: "Easter 2026", items: [ListItem(title: "Eggs")], created: later(40 - 365)),
+            NestList(title: "New Year 2026", items: [ListItem(title: "Tin")], created: later(-365), archived: later(-350)),
+            NestList(title: "New Year 2027", items: [ListItem(title: "Tin")], created: later(-3)),
+        ]
+        func done(_ title: String, _ days: Int, personal: Bool = false, repeats: Int = 0) -> NestTask {
+            NestTask(title: title, owner: "Anna", personal: personal, due: later(days), completed: later(days), repeatDays: repeats)
+        }
+        store.board.tasks = [
+            done("Book the cabin", 30 - 365), done("Mow the lawn", -180), done("Hide the gift", 30 - 365, personal: true),
+            done("Take out the bins", 30 - 365, repeats: 7), done("Yesterday’s", -1),
+        ]
+        let run = AgentRun(store: store, personal: false)
+        let text = Signs.lines(store, events: [], run: run, now: now).joined(separator: "\n")
+        XCTAssertTrue(text.contains("“Ski trip 2026” was started about this time last year"), text)
+        XCTAssertTrue(text.contains("“Easter 2026”, still open, was started about this time last year"), text)
+        XCTAssertTrue(text.contains("“Book the cabin”"), text)
+        for title in ["Too early", "New Year", "Mow the lawn", "Hide the gift", "Take out the bins", "Yesterday’s"] {
+            XCTAssertFalse(text.contains(title), "\(title) in: \(text)")
+        }
+
+        let trip = store.board.lists[0].id
+        func suggest(_ date: String, at time: Date? = nil) async {
+            store.ahead.again()
+            await ask(store, at: time) { run in
+                [Said(ref: run.ref(for: self.link(.list, trip))!, date: date, options: [[self.change("new_note", title: "Ski trip 2027", items: ["Skis"])]])]
+            }
+        }
+        await suggest(day(61))
+        XCTAssertEqual(titles(store), [], "Too early")
+        await suggest("")
+        XCTAssertEqual(titles(store), [], "Without a day there’s no telling")
+        await suggest(day(58))
+        XCTAssertEqual(titles(store), ["Ski trip 2026"])
+        store.ahead.decline(try XCTUnwrap(store.ahead.suggestions.first), in: store)
+        await suggest(day(57), at: later(1))
+        XCTAssertEqual(titles(store), [], "Turned down, it isn’t asked about again this year")
+    }
+
+    func testRefsStayOutOfWhatIsShown() async throws {
+        let store = store()
+        let list = try XCTUnwrap(store.board.lists.first { $0.kind == .groceries })
+        var ref = ""
+        await ask(store) { run in
+            ref = run.ref(for: self.link(.list, list.id))!
+            return [Said(ref: ref, message: "The list \(ref) (\(ref).1) is short, and l999 and 20 m2 stay.", options: [[self.change("add_items", ref, items: ["Tortillas"])]])]
+        }
+        XCTAssertEqual(store.ahead.suggestions.first?.message, "The list is short, and l999 and 20 m2 stay.")
     }
 
     func testSuggestionsSavedBeforeChangesStillLoad() throws {

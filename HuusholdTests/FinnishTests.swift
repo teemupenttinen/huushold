@@ -101,13 +101,6 @@ final class FinnishTests: XCTestCase {
         XCTAssertTrue(concert.timed)
     }
 
-    func testFinnishDatesMoveToTheNextChristmas() {
-        XCTAssertEqual(ListPlanning.redated("Torstai 24. joulukuuta", year: 2027), "Perjantai 24. joulukuuta")
-        XCTAssertEqual(ListPlanning.redated("ke 23.12. · klo 14.00", year: 2027), "to 23.12. · klo 14.00")
-        XCTAssertEqual(ListPlanning.redated("perjantaina 25.12.", year: 2027), "lauantaina 25.12.")
-        XCTAssertEqual(ListPlanning.redated("Joulu 2026", year: 2027), "Joulu 2027")
-    }
-
     func testFinnishDaysMatchTheSchedule() {
         let cake = ListItem(title: "Hae kakku", detail: "ke 23.12. · klo 14.00")
         XCTAssertTrue(ListPlanning.matches(day: "Keskiviikko 23. joulukuuta", item: cake))

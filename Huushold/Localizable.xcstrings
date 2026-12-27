@@ -5941,16 +5941,6 @@
         }
       }
     },
-    "Next Christmas" : {
-      "localizations" : {
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Seuraava joulu"
-          }
-        }
-      }
-    },
     "Next month" : {
       "localizations" : {
         "fi" : {
@@ -7007,16 +6997,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Suunnittele yllätyslahja"
-          }
-        }
-      }
-    },
-    "Plan next Christmas" : {
-      "localizations" : {
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Suunnittele seuraava joulu"
           }
         }
       }

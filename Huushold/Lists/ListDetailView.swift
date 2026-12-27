@@ -506,8 +506,8 @@ struct ListDetailView: View {
     }
 
     @ViewBuilder private func suggestions(_ list: NestList) -> some View {
-        if list.isChristmas || list.kind == .template {
-            ActionLink(list.isChristmas ? "Plan next Christmas" : "Use template", icon: "sparkles") { editor = .copy }
+        if list.kind == .template {
+            ActionLink("Use template", icon: "sparkles") { editor = .copy }
         }
         if list.kind == .packing && store.board.useSuggestions,
             let suggestion = ListPlanning.repeatedItem(

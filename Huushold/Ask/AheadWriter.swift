@@ -62,10 +62,14 @@ enum AheadWriter {
         2. The next 7 days: what an event still needs that no task or note covers, such as something to pack, buy, bring or book, or who takes a child when events overlap. \
         Things a planned meal, trip or party needs that are missing from the shopping or packing note.
         3. "Worth noticing": something put off again and again could get a new date, be split into steps, or be dropped. Something usually bought by now could go on the list. A routine that never keeps its rhythm could come round less often.
-        4. Further ahead, up to \(Horizon.days) days: a trip without bookings, a visit, a party, an expiry date. A trip or a holiday like an earlier one could reuse its note.
+        4. Further ahead, up to \(Horizon.days) days: a trip without bookings, a visit, a party, an expiry date. A trip like an earlier one could reuse its note.
+        5. What comes round each year, like Christmas, Midsummer or a yearly trip, when "Worth noticing" shows notes or tasks from an earlier year. \
+        Bring it up once the occasion itself is at most \(Signs.lead) days away, not before, and early enough to get things done. Use the ref of the old note or task, and always give the day of the occasion this time as date. \
+        One card for the whole occasion: a new_note drawn from the old note, those tasks and the household memory, or a task when a single thing needs doing. \
+        Leave out old notes and tasks that aren't for something that comes round.
 
         Archived notes show how things went before. For a similar occasion, make a new_note from what was ticked then and leave out what was left undone, unless it's still needed. \
-        Say what it's based on, like "Last year’s Christmas food note is in the archive." An archived note itself can't be changed.
+        Say what it's based on, like "Last year’s Christmas food note is in the archive." An archived note itself can't be changed. Give the new note a name of its own, with this time's year if the old one had a year.
 
         Suggest only what the notes give a reason for, and give the ref of what it comes from. Never invent an event, a date, a plan or a need, and don't guess what people eat or like. \
         Leave out what's already a task or on a note, routines and tasks that are simply due (the Home page shows them), and generic advice. \
@@ -74,7 +78,7 @@ enum AheadWriter {
         message: at most two short sentences and 25 words in all, plain and concrete: what you noticed and what's missing, like \
         "Ella turns 8 in three weeks and there’s no task for a gift yet. She’d like something for skating." or "Tacos are planned for Friday, but there are no tortillas on the list." \
         Don't ask a question or describe the change: the app shows what each button does.
-        Say when in words, like "on Thursday" or "in three weeks", never as YYYY-MM-DD. Use what the notes tell, such as an age, a wish or what was done last time.
+        Say when in words, like "on Thursday" or "in three weeks", never as YYYY-MM-DD. Refs like l3 or t5 go only in ref, never in a text. Use what the notes tell, such as an age, a wish or what was done last time.
         date: the day of the event or deadline it's about, YYYY-MM-DD, or "" when it has none, such as a stuck task.
 
         Then either a new task or options, never both:
@@ -143,6 +147,13 @@ enum AheadWriter {
         func short(_ texts: [String], _ count: Int) -> [String] {
             texts.map(\.trimmed).filter { !$0.isEmpty }.prefix(count).map { String($0.prefix(100)) }
         }
+        /// Without the refs that slipped into it, which mean nothing to a reader. Not a memory's: "20 m2" is an area.
+        func readable(_ text: String) -> String {
+            text.replacing(/\s*[(\[]*\b([tlredx]\d+)(?:\.\d+)?\b[)\]]*/) { match in
+                let ref = String(match.1)
+                return run.link(for: ref) != nil || run.event(for: ref) != nil || known[ref] != nil ? "" : String(match.0)
+            }.trimmed
+        }
 
         func read(_ entry: Raw.Change) -> IdeaChange? {
             guard let kind = IdeaChange.Kind(rawValue: entry.change) else { return nil }
@@ -194,6 +205,9 @@ enum AheadWriter {
                 let stuck = !makesTask && event == nil && options.contains { $0.contains { ![.addItems, .newNote].contains($0.kind) } }
                 let given = stuck ? nil : event.map { Day.calendar.startOfDay(for: $0.start) } ?? Day.date(entry.date.trimmed)
                 if let given, given < today || Day.between(today, given) > Horizon.days { continue }
+                // What was done in an earlier year waits until the occasion is near, so it needs a day.
+                let again = event == nil && link.map { Signs.isAgain($0, newNote: options.first?.first?.kind == .newNote, in: store, now: input.now) } ?? false
+                if again, given.map({ Day.between(today, $0) > Signs.lead }) ?? true { continue }
                 let date = given ?? Day.calendar.date(byAdding: .day, value: 14, to: today)!
                 let kind = KeyDate.Kind.named(in: entry.message) ?? .other
                 let soon = Day.calendar.date(byAdding: .day, value: 3, to: today)!
@@ -207,7 +221,8 @@ enum AheadWriter {
                     suggestion.title = event.title
                     suggestion.origin = "From your calendar"
                 } else if let link, let title = run.title(of: link) {
-                    suggestion.id = "ai|\(link.id)|\(day)"
+                    // Asked about once a year, even if the AI gives another day the next time.
+                    suggestion.id = "ai|\(link.id)|\(again ? "again \(day.prefix(4))" : day)"
                     suggestion.title = String(title.prefix(80))
                     suggestion.origin = "From “\(title.prefix(40))”"
                     suggestion.link = link
@@ -215,14 +230,14 @@ enum AheadWriter {
                     continue
                 }
                 // A note can give both something to do and something to add.
-                if !makesTask, let first = options.first?.first { suggestion.id += "|\(first.kind.rawValue)" }
+                if !again, !makesTask, let first = options.first?.first { suggestion.id += "|\(first.kind.rawValue)" }
                 // One's own birthday is still not one's own to plan.
                 if kind == .birthday, "\(suggestion.title) \(entry.message)".localizedCaseInsensitiveContains(store.me) { continue }
             }
             guard !found.contains(where: { $0.id == suggestion.id }) else { continue }
-            suggestion.message = String(entry.message.trimmed.prefix(260))
+            suggestion.message = String(readable(entry.message).prefix(260))
             if makesTask {
-                suggestion.task = String(entry.task.trimmed.prefix(120))
+                suggestion.task = String(readable(entry.task).prefix(120))
                 suggestion.steps = short(entry.steps, 4)
                 if let (by, timed) = moment(entry.by), by >= (timed ? input.now : today), Day.between(by, suggestion.date) >= 0 {
                     (suggestion.by, suggestion.timed) = (by, timed)
