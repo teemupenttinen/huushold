@@ -84,3 +84,7 @@ Each round runs one `claude -p` with no built-in tools (only Read, for photos), 
 - Calendar export opens the system editor for an individual event. Automatic calendar mirroring, shared Live Activities, full Notes synchronization and the remaining roadmap features are outside this first version.
 - Run the full suite with ⌘U. Unit tests cover Notes parsing, chat and draft isolation, legacy record handling, suggestion approval, undo, local persistence, concurrent edits and authentication checks. UI tests use an isolated in-memory household. Live CloudKit sharing, provider callbacks, speech recognition and on-device model availability require separate device checks.
 - Edit `project.yml` to change targets or source membership, then run `xcodegen generate`. Preserve the ignored local configuration. The HTML version in `html/` follows the app (see above). The earlier HTML prototypes (`Huushold.html`, `prototype/`) and the editable design are separate and not kept up to date.
+
+## License
+
+The code is under the [MIT License](LICENSE). The bundled fonts (Bricolage Grotesque, DM Sans and Source Serif 4) and the Lucide icons keep their own licenses, which are next to them in `Huushold/Resources`, `html/fonts` and `prototype/assets`.

@@ -6,3 +6,4 @@ xcuserdata/
 .build/
 *.xcresult
 .env
+CLAUDE.local.md
