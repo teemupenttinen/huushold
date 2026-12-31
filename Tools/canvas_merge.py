@@ -2,7 +2,7 @@
 
 Two ways in: a branch that isn't merged yet, which is only looked at until "Merge" is pressed, and a merge, rebase or
 stash that git has already stopped in the middle of. Conflicts in html/ and in the Swift code about the same change are
-picked together. Nothing is ever committed here.
+picked together. A conflict is picked whole or part by part (Tools/canvas_parts.py). Nothing is ever committed here.
 """
 
 import hashlib
@@ -12,11 +12,15 @@ import subprocess
 import tempfile
 from pathlib import Path
 
+from canvas_parts import VALUES, same_value, split, value
+
 SYNCED = "Tools/html-synced.json"
 # Written by scripts from other files, so nobody has to pick between versions of these.
 GENERATED = {"html/strings.js", "html/prompts.js", SYNCED}
 START, BASE, MIDDLE, END = (re.compile(mark + r"( .*)?\r?\n?") for mark in (r"<{7}", r"\|{7}", r"={7}", r">{7}"))
-PICKS = {"o": "ours", "t": "theirs", "b": "both"}
+# One pick for each part, with "-" between: ours, theirs, both, or a value of one's own as UTF-8 in hex.
+PICK = r"[otb]|v(?:[0-9a-f]{2}){1,800}"
+PICKED = re.compile(rf"(?:(?:{PICK})(?:-(?:{PICK}))*)?")
 
 
 def parse(text):
@@ -56,7 +60,8 @@ def finer(hunk):
 def words(text):
     """Numbers, colours and words, the same way for Swift and CSS: sectionGap and --section-gap are section and gap."""
     text = re.sub(r"([a-z])([A-Z])", r"\1 \2", re.sub(r"#|0x", " ", text))
-    return {w.upper() for w in re.findall(r"\b[0-9A-Fa-f]{6}\b|\d+(?:\.\d+)?|[^\W\d_]{2,}", text)}
+    found = re.findall(r"\b[0-9A-Fa-f]{6}\b|\d+(?:\.\d+)?|\.\d+|[^\W\d_]{2,}", text)
+    return {f"{float(w):g}" if re.fullmatch(r"\d{0,5}\.?\d{1,5}", w) else w.upper() for w in found}
 
 
 class Merge:
@@ -130,18 +135,13 @@ class Merge:
                 if isinstance(part, dict):
                     part["file"], part["n"] = name, len(hunks)
                     hunks.append(part)
-        groups = self.grouped(hunks)
-        for n, group in enumerate(groups):
-            for hunk in group:
-                hunk["group"] = n
+        groups = [group for group in self.grouped(hunks) if any(h["file"] not in GENERATED for h in group)]
+        parts = [found for group in groups for found in self.parts(group)]
+        for n, found in enumerate(parts):
+            for piece in found["pieces"]:
+                piece["part"] = n
         key = hashlib.sha256(repr((branch, tree, [(h["file"], h["ours"], h["theirs"]) for h in hunks])).encode("utf-8", "surrogateescape")).hexdigest()[:16]
-        shown = [group for group in groups if any(h["file"] not in GENERATED for h in group)]
-        # The ones nobody picks come last, so a pick's place is its conflict's number.
-        order = {id(group): n for n, group in enumerate(shown + [g for g in groups if g not in shown])}
-        for group in groups:
-            for hunk in group:
-                hunk["group"] = order[id(group)]
-        plan = {"key": key, "branch": branch, "tree": tree, "files": files, "count": len(shown), "names": names, "groups": shown}
+        plan = {"key": key, "branch": branch, "tree": tree, "files": files, "names": names, "groups": groups, "parts": parts}
         self.plans[key] = plan
         while len(self.plans) > 4:
             self.plans.pop(next(iter(self.plans)))
@@ -207,7 +207,7 @@ class Merge:
                 continue
             best, score = None, 0
             for other, (o2, t2, both2) in zip(hunks, only):
-                if not other["file"].startswith("html/") and o & o2 and t & t2 and len(both & both2) > score:
+                if not other["file"].startswith("html/") and (o & o2 and (t & t2 or not t | t2) or t & t2 and not o | o2) and len(both & both2) > score:
                     best, score = other, len(both & both2)
             if best:
                 home[id(best)].append(h)
@@ -215,39 +215,105 @@ class Merge:
                 alone.append([h])
         return sorted(groups + alone, key=lambda g: min(h["n"] for h in g))
 
+    def parts(self, group):
+        """What can be picked on its own in a conflict, with the same change in html/ and in the app as one."""
+        units = []
+        for hunk in (h for h in group if h["file"] not in GENERATED):
+            whole = hunk.get("whole")
+            hunk["pieces"] = [{"ours": "", "theirs": "", "whole": whole, "link": 0, "by": None}] if whole else split(hunk["file"], hunk["ours"], hunk["theirs"], hunk["base"])
+            links = {}
+            for piece in hunk["pieces"]:
+                if isinstance(piece, dict):
+                    links.setdefault(piece["link"], []).append(piece)
+            for pieces in links.values():
+                units.append({"file": hunk["file"], "n": len(units), "pieces": pieces, **{side: " ".join(p[side] for p in pieces) for side in ("ours", "theirs")}})
+        found = []
+        for same in self.grouped(units):
+            pieces = [piece for unit in same for piece in unit["pieces"]]
+            by = {piece["by"] for piece in pieces}
+            values = [None if piece.get("whole") else value(piece["ours"], piece["theirs"]) for piece in pieces]
+            own = values[0] if all(values) and all(same_value(v, values[0]) for v in values) else None
+            for piece, v in zip(pieces, values):
+                piece["own"] = (v["before"], v["after"]) if own else None
+            lines = all(p["ours"].endswith("\n") and p["theirs"].endswith("\n") and p["link"] >= 0 for p in pieces)
+            found.append({"pieces": pieces, "files": {unit["file"] for unit in same}, "by": by.pop() if len(by) == 1 else None,
+                          "own": own and {side: own[side] for side in ("kind", "ours", "theirs")}, "both": lines and not own})
+        return found
+
     def described(self, plan):
         """The plan as the page needs it."""
-        shown = []
+        shown, web = [], lambda names: any(n.startswith("html/") for n in names)
+        app = lambda names: any(n.endswith((".swift", ".xcstrings")) for n in names)
+        cut = lambda text: text if len(text) <= 4000 else text[:2000] + "\n…\n" + text[-2000:]
         for group in plan["groups"]:
-            hunks = [h for h in group if h["file"] not in GENERATED]
-            shown.append({
-                "canvas": any(h["file"].startswith("html/") for h in hunks), "app": any(h["file"].endswith((".swift", ".xcstrings")) for h in hunks),
-                "both": not any(h.get("whole") or h["file"].endswith(".css") and ";" not in h["ours"] for h in hunks),
-                "hunks": [{"file": h["file"], **{side: ("Deleted" if h["whole"][side] is None else "The whole file") if h.get("whole") else h[side].strip("\n")[:4000] for side in ("ours", "theirs")}} for h in hunks]})
+            hunks, numbers = [], set()
+            for h in group:
+                if h["file"] in GENERATED:
+                    continue
+                pieces = []
+                for piece in h["pieces"]:
+                    if isinstance(piece, str):
+                        pieces.append(cut(piece))
+                        continue
+                    numbers.add(piece["part"])
+                    text = {side: ("Deleted" if piece["whole"][side] is None else "The whole file") if piece.get("whole") else cut(piece[side]) for side in ("ours", "theirs")}
+                    pieces.append({"part": piece["part"], **text})
+                hunks.append({"file": h["file"], "pieces": pieces})
+            names = {h["file"] for h in hunks}
+            parts = [{"n": n, "canvas": web(p["files"]), "app": app(p["files"]), **{k: p[k] for k in ("by", "own", "both")}} for n in sorted(numbers) for p in [plan["parts"][n]]]
+            shown.append({"canvas": web(names), "app": app(names), "hunks": hunks, "parts": parts})
         files = len(self.out("diff", "--name-only", "HEAD", plan["tree"]).splitlines()) if plan["tree"] else None
         return {"key": plan["key"], "branch": plan["branch"], "names": plan["names"], "conflicts": shown, "files": files}
 
     # MARK: With the picks in
 
     @staticmethod
+    def picked(plan, picks):
+        """The picks as a list, one for each part."""
+        if not isinstance(picks, str) or not PICKED.fullmatch(picks):
+            raise ValueError("Those picks can’t be read.")
+        found = []
+        for pick, part in zip(picks.split("-") if picks else [], plan["parts"]):
+            if pick == "b" and not part["both"]:
+                raise ValueError("Both can’t be kept there.")
+            if pick[0] == "v":
+                try:
+                    pick = "v" + bytes.fromhex(pick[1:]).decode()
+                except UnicodeDecodeError:
+                    pick = "v"
+                if not part["own"] or not re.fullmatch(VALUES[part["own"]["kind"]], pick[1:]):
+                    raise ValueError("That value can’t be written there.")
+            found.append(pick)
+        return found
+
+    @staticmethod
     def solved(file, picks):
-        """The bytes of a file with every conflict picked, or None when the pick is that it's deleted."""
+        """The bytes of a file with every part picked, or None when the pick is that it's deleted. Yours where nothing is picked."""
         text = ""
-        for part in file["parts"]:
-            if isinstance(part, str):
-                text += part
+        for hunk in file["parts"]:
+            if isinstance(hunk, str):
+                text += hunk
                 continue
-            pick = PICKS[picks[part["group"]] if part["group"] < len(picks) else "o"]
-            if part.get("whole"):
-                return part["whole"]["theirs" if pick == "theirs" else "ours"]
-            text += part["ours"] + part["theirs"] if pick == "both" else part[pick]
+            if hunk.get("whole"):
+                piece = next(iter(hunk.get("pieces", [])), {})
+                return hunk["whole"]["theirs" if piece and picks[piece["part"]:][:1] == ["t"] else "ours"]
+            for piece in hunk.get("pieces", [hunk["ours"]]):
+                if isinstance(piece, str):
+                    text += piece
+                    continue
+                pick = picks[piece["part"]] if piece["part"] < len(picks) else "o"
+                if pick[0] == "v":
+                    text += piece["own"][0] + pick[1:] + piece["own"][1]
+                else:
+                    text += {"o": piece["ours"], "t": piece["theirs"], "b": piece["ours"] + piece["theirs"]}[pick]
         return text.encode()
 
     def page(self, key, picks, name):
         """A file of html/ as it would be with these picks. None when it's the one in the folder."""
         plan = self.plans.get(key)
-        if not plan or not re.fullmatch("[otb]*", picks) or ".." in name.split("/") or not name.startswith("html/"):
+        if not plan or ".." in name.split("/") or not name.startswith("html/"):
             raise ValueError
+        picks = self.picked(plan, picks)
         if name in plan["files"]:
             return self.solved(plan["files"][name], picks) or b""
         return self.blob(plan["tree"], name) if plan["tree"] else None
@@ -266,9 +332,10 @@ class Merge:
         plan = self.plans.get(key)
         if not plan or self.plan(plan["branch"])["key"] != key:
             raise ValueError("The files or the branch have changed since. Open the conflicts again.")
-        if not isinstance(picks, str) or not re.fullmatch("[otb]*", picks) or len(picks) != plan["count"]:
-            raise ValueError("Pick every conflict first.")
         plan, began = self.plans[key], False
+        if not isinstance(picks, str) or len(picks.split("-") if picks else []) != len(plan["parts"]):
+            raise ValueError("Pick every conflict first.")
+        picks = self.picked(plan, picks)
         head = self.out("rev-parse", "HEAD").strip()
         if plan["branch"]:
             if self.out("status", "--porcelain", "--untracked-files=no").strip():
@@ -282,8 +349,7 @@ class Merge:
         try:
             for name, file in plan["files"].items():
                 self.write(name, self.solved(file, picks))
-            alone = {h["file"] for group in plan["groups"] for h in group if not any(x["file"].startswith("html/") for x in group)}
-            self.synced(head, plan, alone)
+            self.synced(head, plan, self.alone(plan, picks))
             strings = self.node("html-strings.mjs")
             self.git("add", "-A", "--", *sorted({*plan["files"], *(name for name in GENERATED if self.read(name) is not None)}))
             check = self.node("check-html.mjs", "--ignore-synced")
@@ -297,6 +363,19 @@ class Merge:
         self.plans.clear()
         failed = strings if strings.returncode else check if check.returncode else None
         return (failed.stderr or failed.stdout).strip()[-1500:] if failed else None
+
+    @staticmethod
+    def alone(plan, picks):
+        """Files whose pick html/ may not have: conflicts only in the app, and mixes with a part that isn't in both."""
+        found = set()
+        for group in plan["groups"]:
+            names = {h["file"] for h in group if h["file"] not in GENERATED}
+            web = {name for name in names if name.startswith("html/")}
+            parts = {p["part"] for h in group for p in h.get("pieces", []) if isinstance(p, dict)}
+            mixed = {picks[n] for n in parts} not in ({"o"}, {"t"})
+            if not web or mixed and any(not files & web or not files - web for files in (plan["parts"][n]["files"] for n in parts)):
+                found |= names - web
+        return found
 
     def synced(self, head, plan, alone):
         """html/ is in step with a Swift file when it was in both versions, and the pick was made for both at once."""

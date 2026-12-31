@@ -228,9 +228,10 @@ function fitPhone() { const box = $('#app'), small = innerWidth <= 760; $('.devi
 
 const files = [...document.querySelectorAll('script[src], link[rel=stylesheet]')].map(el => ({ el, path: el.getAttribute(el.src ? 'src' : 'href') }))
 async function watch() {
-  if (!document.hidden && !Notes.state?.writing) for (const file of files) {
+  if (!document.hidden && !Notes.state?.writing && !Merge.busy) for (const file of files) {
     try {
       const response = await fetch(file.path, { method: 'HEAD', cache: 'no-store' }), stamp = response.ok && response.headers.get('Last-Modified')
+      if (Merge.busy) break
       if (stamp && file.stamp && stamp !== file.stamp) { if (file.el.href) file.el.href = `${file.path}?${Date.now()}`; else { location.reload(); return } }
       if (stamp) file.stamp = stamp
     } catch { /* the server is away for a moment */ }

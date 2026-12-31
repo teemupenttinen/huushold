@@ -22,11 +22,11 @@ const Compare = {
     document.body.classList.add('comparing')
     $('#compare').innerHTML = `<header><b></b><span class="switch" role="group" aria-label="How to compare">${[['onion', 'Onion skin'], ['difference', 'Differences'], ['side', 'Side by side']].map(([mode, title]) => `<button data-mode="${mode}">${title}</button>`).join('')}</span>
       <label class="mix">${esc(before)} <input type="range" min="0" max="100" value="${this.mix}" aria-label="${esc(before)} to ${esc(after)}"> ${esc(after)}</label><span class="spacer"></span><button data-close>Close</button></header>
-      <div class="pair"><figure><div class="before"></div><figcaption>${esc(before)}</figcaption></figure><figure><div class="after"><div class="phone" inert></div></div><figcaption>${esc(after)}</figcaption></figure></div>${merge ? '<div class="conflict"></div>' : ''}`
+      <div class="pair"><figure><div class="before"></div><figcaption>${esc(before)}</figcaption></figure>${merge ? '<figure class="mixed"><div class="now"></div><figcaption>Your mix</figcaption></figure>' : ''}<figure><div class="after"><div class="phone" inert></div></div><figcaption>${esc(after)}</figcaption></figure></div>${merge ? '<div class="conflict"></div>' : ''}`
     this.after = merge ? null : new App($('#compare .after .phone'), { frame: true })
     this.show()
   },
-  close() { this.on = false; this.after = this.before = this.merge = null; document.body.classList.remove('comparing'); $('#compare').innerHTML = ''; if (view === 'canvas') { reveal(current); Notes.measure() } },
+  close() { this.on = false; $('#compare').classList.remove('mixing'); this.after = this.before = this.merge = null; document.body.classList.remove('comparing'); $('#compare').innerHTML = ''; if (view === 'canvas') { reveal(current); Notes.measure() } },
   /// Draws the current view in both versions.
   show() {
     if (!this.on) return
@@ -37,8 +37,7 @@ const Compare = {
         box.innerHTML = `<iframe src="${esc(this.merge.address(side))}#view-${current.id}"></iframe>`
         box.firstChild.onload = () => this.merge?.outline()
       }
-      this.merge.draw()
-      this.look()
+      this.mixed()
       return
     }
     show(this.after, current)
@@ -53,12 +52,25 @@ const Compare = {
     }
     this.look()
   },
+  /// The two versions of a merge conflict put together from parts, between them.
+  mixed() {
+    const box = $('#compare .now'), on = this.merge.mixed()
+    if (on && !$('#compare').classList.contains('mixing')) this.mode = 'side'
+    $('#compare').classList.toggle('mixing', on)
+    const src = on ? `${this.merge.address()}#view-${current.id}` : ''
+    if ((box.firstChild?.getAttribute('src') ?? '') !== src) {
+      box.innerHTML = on ? `<iframe src="${esc(src)}"></iframe>` : ''
+      if (on) box.firstChild.onload = () => this.merge?.outline()
+    }
+    this.merge.draw()
+    this.look()
+  },
   look() {
     const box = $('#compare'), { mode } = this
     if (!this.on) return
     box.dataset.mode = mode
     for (const b of box.querySelectorAll('[data-mode]')) b.classList.toggle('on', b.dataset.mode === mode)
-    const room = box.querySelector('.pair'), size = Math.min(1, (room.clientHeight - 46) / 932, (room.clientWidth - 40) / (mode === 'side' ? 900 : 430))
+    const room = box.querySelector('.pair'), size = Math.min(1, (room.clientHeight - 46) / 932, (room.clientWidth - 40) / (mode !== 'side' ? 430 : box.classList.contains('mixing') ? 1370 : 900))
     box.style.setProperty('--size', size)
     box.querySelector('.after').style.opacity = mode === 'onion' ? this.mix / 100 : 1
   },
