@@ -49,7 +49,7 @@ function list() {
 }
 
 function about() {
-  $('#about').innerHTML = `<h2>${esc(current.title)}</h2><p>SwiftUI: <code>${esc(current.swift.join(', '))}</code></p><div class="actions">${inSystem(current) ? '' : `<button data-do="reset">${view === 'app' ? 'Start this view again' : 'Open in the app'}</button>`}<button data-do="name">Copy its name</button></div>${inSystem(current) && stills.size ? `<h2>Where it’s used</h2><div class="used">${Links.about() || 'Colours are linked from the parts that use them: pick a part of any view with Notes.'}</div>` : ''}`
+  $('#about').innerHTML = `<h2>${esc(current.title)}</h2><p>SwiftUI: <code>${esc(current.swift.join(', '))}</code></p><div class="actions">${inSystem(current) ? '' : `<button data-do="reset">${view === 'app' ? 'Start this view again' : 'Open in the app'}</button>`}<button data-do="name">Copy its name</button></div>${inSystem(current) && stills.size ? `<h2>Where it’s used</h2><div class="used">${Links.about() || 'To see which colours a part uses, pick it in any view with Notes.'}</div>` : ''}`
 }
 
 // MARK: The canvas

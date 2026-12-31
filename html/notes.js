@@ -321,7 +321,7 @@ const Notes = {
     if (!state) return
     const seen = saved.get('sync-seen'), news = job && job.state !== 'running' && seen !== state.sync ? job : null
     $('#sync').innerHTML = `<h2>App and canvas</h2>` + (job?.state === 'running' ? `<p class="busy">Updating the canvas from the app. ${esc(job.doing)}</p><div class="actions"><button data-do="sync-stop">Stop</button></div>`
-      : `<p>${names.length ? `Changed in the app: ${esc(some)}. ${state.auto && job?.state !== 'failed' && job?.state !== 'stopped' ? 'The canvas follows after a minute without changes.' : ''}` : '<span class="good">In step.</span> Changes in the Swift code come here by themselves.'}</p>
+      : `<p>${names.length ? `Changed in the app: ${esc(some)}. ${state.auto && job?.state !== 'failed' && job?.state !== 'stopped' ? 'The canvas follows after a minute without changes.' : ''}` : `<span class="good">In step.</span> ${state.auto ? 'Changes in the Swift code come here by themselves.' : 'When the Swift code changes, sync it from here.'}`}</p>
         ${news && news.state !== 'stopped' && (news.files.length || news.state === 'failed') ? `<p class="${news.state === 'failed' ? 'bad' : 'said'}">${this.rich(news.text)}</p>` : ''}
         <div class="actions">${names.length ? '<button data-do="sync-now">Sync now</button>' : ''}${news?.undo ? '<button data-do="sync-undo">Undo sync</button>' : ''}${news ? '<button data-do="sync-seen">OK</button>' : ''}</div>`)
   },
