@@ -18,6 +18,8 @@ and sends the results back in the next request, exactly as with OpenAI.
 Then turn on Settings → Developer → "Use Claude on this Mac" in the app.
 
 It also shows the HTML version of the app (html/) at http://127.0.0.1:8787, where Ask can use Claude the same way.
+Notes on its canvas can ask Claude about the code and have it change both html/ and the app. When the app's Swift code is
+edited, html/ is brought in step after a minute without changes. --no-sync leaves that to a button. See canvas_jobs.py.
 """
 
 import argparse
@@ -29,6 +31,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import uuid
 from email.utils import formatdate
@@ -36,7 +39,11 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
+sys.dont_write_bytecode = True
+from canvas_jobs import Canvas  # noqa: E402
+
 ARGS = None
+CANVAS = None
 # Photos sent with a question are written here so Claude can look at them with Read.
 PHOTOS = Path(tempfile.mkdtemp(prefix="huushold-bridge-"))
 # Claude runs from an empty folder so no project instructions or settings leak in.
@@ -238,6 +245,27 @@ class Handler(BaseHTTPRequestHandler):
         host = self.headers.get("Host", "")
         return origin != f"http://{host}" or not is_local(host)
 
+    def on_this_computer(self):
+        """Notes read and change the project, so they work only here, also with --host 0.0.0.0."""
+        name = urlsplit("//" + self.headers.get("Host", "")).hostname or ""
+        return ipaddress.ip_address(self.client_address[0]).is_loopback and name in ("localhost", "127.0.0.1", "::1")
+
+    def canvas(self, body):
+        if not self.on_this_computer() or self.headers.get("Origin") is None:
+            return self.send_json(403, {"error": {"message": "Notes can use Claude only on the computer that runs the bridge."}})
+        what, id = body.get("do"), body.get("id")
+        if what in ("ask", "change", "sync"):
+            return self.send_json(200, {"id": CANVAS.start(what, body.get("input"))})
+        if what == "stop":
+            CANVAS.stop(id)
+        elif what == "undo":
+            problem = CANVAS.undo(id)
+            if problem:
+                return self.send_json(409, {"error": {"message": problem}})
+        else:
+            return self.send_json(400, {"error": {"message": "Unknown request."}})
+        self.send_json(200, {"ok": True})
+
     def send_page(self, body=True):
         path = urlsplit(self.path).path
         if path == "/":
@@ -273,6 +301,8 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.path.rstrip("/").endswith("/models"):
             self.send_json(200, {"object": "list", "data": [{"id": f"claude-{ARGS.model}", "object": "model"}]})
+        elif self.path == "/v1/canvas":
+            self.send_json(200, CANVAS.state() if self.on_this_computer() else {"elsewhere": True})
         elif self.path.startswith("/v1"):
             self.send_json(200, {"ok": True, "model": ARGS.model})
         else:
@@ -282,6 +312,8 @@ class Handler(BaseHTTPRequestHandler):
         if self.from_elsewhere():
             log("  ✗ refused a request from", self.headers.get("Origin"))
             return self.send_json(403, {"error": {"message": "Only Huushold can use this bridge."}})
+        if self.path == "/v1/canvas":
+            return self.canvas(json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}"))
         if not self.path.rstrip("/").endswith("/responses"):
             return self.send_json(404, {"error": {"message": "Only /v1/responses is bridged."}})
         body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
@@ -303,24 +335,32 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def main():
-    global ARGS
+    global ARGS, CANVAS
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8787)
     parser.add_argument("--model", default="sonnet", help="A claude model alias or name (default: sonnet).")
     parser.add_argument("--timeout", type=int, default=120, help="Seconds to wait for one claude run.")
     parser.add_argument("--claude", default=shutil.which("claude") or "claude", help="Path to the claude command.")
+    parser.add_argument("--no-sync", action="store_true", help="Don't update html/ by itself when the app's Swift code changes.")
     ARGS = parser.parse_args()
     if not Path(ARGS.claude).exists() and not shutil.which(ARGS.claude):
         sys.exit("Couldn't find the claude command. Install Claude Code or pass --claude /path/to/claude.")
+    CANVAS = Canvas(ARGS, transcript, log, auto=not ARGS.no_sync)
+    threading.Thread(target=CANVAS.watch, daemon=True).start()
     server = ThreadingHTTPServer((ARGS.host, ARGS.port), Handler)
     log(f"Huushold ↔ Claude bridge on http://{ARGS.host}:{ARGS.port}/v1 using {ARGS.model}. Ctrl-C to stop.")
     log(f"Huushold in HTML: http://{'127.0.0.1' if ARGS.host == '0.0.0.0' else ARGS.host}:{ARGS.port}")
+    log("The canvas follows the app's Swift code." if CANVAS.auto else "The canvas is synced only from its button.")
     try:
         server.serve_forever()
     except KeyboardInterrupt:
         pass
     finally:
+        for id in list(CANVAS.jobs):
+            CANVAS.stop(id)
+        while CANVAS.writing.locked():  # Half-made changes are put back first.
+            time.sleep(0.1)
         shutil.rmtree(PHOTOS, ignore_errors=True)
         shutil.rmtree(WORKDIR, ignore_errors=True)
 

@@ -28,13 +28,16 @@ A native iOS app (SwiftUI) for two people running a home, with a widget and a sh
    ```
 
    It writes `html/strings.js` and `html/prompts.js`. Never edit those two by hand.
-4. Always finish with:
+4. Always finish with these. The first says that `html/` now has every change made in Swift, or doesn't need it:
 
    ```bash
+   node Tools/html-synced.mjs --done
    node Tools/check-html.mjs
    ```
 
-   It needs only Node. It fails when a SwiftUI view is missing from the canvas, when texts, instructions or colours differ, or when a view doesn't draw in Finnish and English. It can't see layout or behaviour, so compare those yourself, in the browser when you can.
+   They need only Node. The check fails when a Swift file has changed since `--done`, when a SwiftUI view is missing from the canvas, when texts, instructions or colours differ, or when a view doesn't draw in Finnish and English. It can't see layout or behaviour, so compare those yourself, in the browser when you can.
+
+The `sync-canvas` skill (`.claude/skills/sync-canvas/SKILL.md`) has the steps for both directions. `Tools/claude-bridge.py` gives the same skill to Claude when someone presses **Make the change** in a note on the canvas, and when Swift code is edited while it runs. If the bridge is running with its own syncing while you change Swift code, it may update `html/` at the same time, so look at the files again before you edit them.
 
 ### Trying a design first in HTML
 

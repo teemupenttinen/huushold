@@ -4,12 +4,13 @@
 //     node Tools/check-html.mjs
 //
 // It fails when a SwiftUI view has no place in html/screens.js, when texts, AI instructions or colours differ from
-// the Swift sources, when a page or sheet isn't on the canvas, or when a view doesn't draw in Finnish or English.
+// the Swift sources, when Swift files have changed since html/ was last in step, when a page or sheet isn't on the canvas, or when a view doesn't draw in Finnish or English.
 import { readFileSync, readdirSync, statSync } from 'node:fs'
 import { dirname, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import vm from 'node:vm'
 import { buildPrompts, buildStrings } from './html-strings.mjs'
+import { pending } from './html-synced.mjs'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..'), read = path => readFileSync(join(root, path), 'utf8')
 const problems = new Set(), fail = text => problems.add(text)
@@ -19,6 +20,12 @@ const scripts = [...read('html/index.html').matchAll(/<script src="([^"]+)"/g)].
 // Texts and AI instructions come from the Swift sources.
 for (const [file, build] of [['strings.js', buildStrings], ['prompts.js', buildPrompts]])
   if (read('html/' + file) !== build()) fail(`html/${file} is out of date. Run: node Tools/html-strings.mjs`)
+
+// Swift files changed since html/ was last brought in step. The bridge leaves this out while it is doing just that.
+if (!process.argv.includes('--ignore-synced')) {
+  const behind = pending()
+  if (behind.length) fail(`html/ may be behind the app: ${behind.join(', ')}. See the change with node Tools/html-synced.mjs, make it in html/, then run node Tools/html-synced.mjs --done`)
+}
 
 // Colours, as in Palette.swift.
 const css = read('html/app.css')
@@ -65,7 +72,7 @@ for (const lang of ['fi', 'en']) {
     localStorage: { getItem: () => null, setItem() {}, removeItem() {} }, sessionStorage: { getItem: () => null, setItem() {}, removeItem() {} }, navigator: {}, CSS: { escape: text => text, supports: () => true },
     console: { ...console, error: error => errors.push(error) }, URL, URLSearchParams, AbortController, AbortSignal, DOMException, structuredClone, setTimeout: () => 0, clearTimeout() {}, fetch: () => Promise.reject(new Error('offline')), Element,
   }))
-  for (const name of scripts.filter(n => n !== 'canvas.js')) vm.runInContext(read('html/' + name), context, { filename: 'html/' + name })
+  for (const name of scripts.filter(n => !['notes.js', 'canvas.js'].includes(n))) vm.runInContext(read('html/' + name), context, { filename: 'html/' + name })
   const { SCREENS, PARTS, NOT_SCREENS, PAGES, SHEETS, SPECIAL, STRINGS } = vm.runInContext('({ SCREENS, PARTS, NOT_SCREENS, PAGES, SHEETS, SPECIAL, STRINGS })', context)
 
   const shown = new Set()

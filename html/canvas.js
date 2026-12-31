@@ -37,6 +37,7 @@ function list() {
   $('#list').innerHTML = [...new Set(shown.map(s => s.group))].map(g => `<h2>${esc(g)}</h2>${shown.filter(s => s.group === g).map(s => `<button data-id="${s.id}">${esc(s.title)}</button>`).join('')}`).join('') || '<h2>No such view</h2>'
   for (const [id, still] of stills) still.el.hidden = !shown.some(s => s.id === id)
   for (const row of document.querySelectorAll('.row-of')) row.hidden = !row.querySelector('.still:not([hidden])')
+  Notes.measure()
   mark()
 }
 
@@ -51,6 +52,7 @@ let placed = !!sessionStorage.getItem('huushold.camera')
 function move() {
   $('#stage').style.transform = `translate(${camera.x}px, ${camera.y}px) scale(${camera.z})`
   $('#zoom').textContent = Math.round(camera.z * 100) + ' %'
+  Notes.follow()
   clearTimeout(move.timer); move.timer = setTimeout(() => { try { sessionStorage.setItem('huushold.camera', JSON.stringify(camera)) } catch { /* private window */ } }, 200)
 }
 function zoom(factor, x = $('#canvas').clientWidth / 2, y = $('#canvas').clientHeight / 2) {
@@ -93,7 +95,7 @@ function drawStills() {
       still.app ??= new App(still.el.querySelector('.phone'), { frame: true })
       show(still.app, byID(id))
     }
-    if (waiting.length) setTimeout(next); else document.body.dataset.drawn = 'yes'
+    if (waiting.length) setTimeout(next); else { document.body.dataset.drawn = 'yes'; Notes.measure(); Notes.draw(); if (round === 1 && Notes.open) Notes.bring(Notes.open) }
   }
   delete document.body.dataset.drawn
   next()
@@ -120,7 +122,7 @@ function drawStills() {
     pointers.set(event.pointerId, is)
   })
   for (const end of ['pointerup', 'pointercancel']) addEventListener(end, event => { pointers.delete(event.pointerId); canvas.classList.remove('moving') })
-  canvas.addEventListener('click', event => { const still = event.target.closest('.still'); if (still && moved <= 5) open(still.dataset.id, 'app') })
+  canvas.addEventListener('click', event => { if (moved > 5 || Notes.click(event)) return; const still = event.target.closest('.still'); if (still) open(still.dataset.id, 'app') })
   canvas.addEventListener('keydown', event => { const still = event.target.closest('.still'); if (still && event.key === 'Enter') open(still.dataset.id, 'app') })
 }
 
@@ -138,6 +140,7 @@ function setValue(name, value) {
   if (value === original[name]) delete changed[name]; else changed[name] = value
   name in changed ? root.style.setProperty('--' + name, value) : root.style.removeProperty('--' + name)
   saved.set('design', Object.keys(changed).length ? changed : null)
+  Notes.measure()
 }
 function design() {
   const row = (name, label) => {
@@ -190,6 +193,10 @@ const DO = {
   name: () => copy(`“${current.title}” (html/screens.js: ${current.id}, SwiftUI: ${current.swift.join(', ')})`, 'Copied. Paste it to Claude.'),
   'copy-design': () => { const names = Object.keys(changed); if (!names.length) { toast('Nothing changed yet'); return } copy(`Change these design values in the app and in html/app.css:\n${names.map(n => `- ${n}: ${original[n]} → ${changed[n]}`).join('\n')}`, 'Copied. Paste it to Claude.') },
   'undo-design': () => { for (const name of Object.keys(changed)) setValue(name, original[name]); design() },
+  notes: () => { Notes.pick(!Notes.picking || view !== 'canvas'); if (Notes.picking && view !== 'canvas') location.hash = `#canvas-${current.id}` },
+  'copy-notes': () => copy(Notes.copied(), 'Copied. Paste it to Claude.'), 'undo-note': () => Notes.undo(),
+  'sync-now': () => Notes.call({ do: 'sync' }).catch(error => toast(error.message)).then(() => Notes.poll()), 'sync-stop': () => Notes.call({ do: 'stop', id: Notes.state.sync }).then(() => Notes.poll()),
+  'sync-undo': () => Notes.undoChange(Notes.state.sync), 'sync-seen': () => { saved.set('sync-seen', Notes.state.sync); Notes.sync() },
   ai: button => button.setAttribute('aria-pressed', document.body.classList.toggle('trying')), mock: () => answers(AI.remote(live.store) === 'mock' ? 'local' : 'mock'),
   claude: () => answers(AI.remote(live.store) === 'claude' ? 'local' : 'claude'), 'use-key': () => answers(AI.remote(live.store) === 'key' ? 'local' : 'key'),
   forget: () => { AI.removeKey(live); live.draw() },
@@ -214,7 +221,7 @@ function fitPhone() { const box = $('#app'), small = innerWidth <= 760; $('.devi
 
 const files = [...document.querySelectorAll('script[src], link[rel=stylesheet]')].map(el => ({ el, path: el.getAttribute(el.src ? 'src' : 'href') }))
 async function watch() {
-  if (!document.hidden) for (const file of files) {
+  if (!document.hidden && !Notes.state?.writing) for (const file of files) {
     try {
       const response = await fetch(file.path, { method: 'HEAD', cache: 'no-store' }), stamp = response.ok && response.headers.get('Last-Modified')
       if (stamp && file.stamp && stamp !== file.stamp) { if (file.el.href) file.el.href = `${file.path}?${Date.now()}`; else { location.reload(); return } }
@@ -224,6 +231,7 @@ async function watch() {
   setTimeout(watch, 1200)
 }
 
+Notes.start()
 for (const name in changed) setValue(name, changed[name])
 if (saved.get('designing')) DO.design($('[data-do=design]'))
 { const source = saved.get('answers', PUBLISHED ? 'mock' : 'local'); Object.assign(live.store.prefs, { source: PUBLISHED && source === 'claude' ? 'mock' : source, claude: source === 'claude' && !PUBLISHED }) }
