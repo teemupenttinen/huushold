@@ -423,7 +423,7 @@ const Notes = {
       else if (job?.state !== 'stopped') this.errors.set(note.id, job?.text || 'The bridge was restarted before Claude finished.')
       delete note.job
     }
-    if (JSON.stringify(state) !== before) this.refresh()
+    if (JSON.stringify(state) !== before) { this.refresh(); Merge.side() }
     // Files written, changed or deleted by someone else, or not saved yet.
     if (this.filed) {
       const known = Object.fromEntries(this.all.filter(n => n.version).map(n => [n.id, n.version])), ids = Object.keys(state.notes).filter(id => !this.unread.includes(id + '.md') || known[id])

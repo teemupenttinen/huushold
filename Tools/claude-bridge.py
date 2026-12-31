@@ -42,6 +42,7 @@ from urllib.parse import unquote, urlsplit
 
 sys.dont_write_bytecode = True
 from canvas_jobs import Canvas  # noqa: E402
+from canvas_merge import Merge  # noqa: E402
 
 ARGS = None
 CANVAS = None
@@ -257,6 +258,11 @@ class Handler(BaseHTTPRequestHandler):
         what, id = body.get("do"), body.get("id")
         if what in ("ask", "preview", "change", "sync"):
             return self.send_json(200, {"id": CANVAS.start(what, body.get("input"))})
+        if what in ("branches", "merge-plan", "merge", "merge-undo"):
+            try:
+                return self.send_json(200, CANVAS.merging(what, body))
+            except (OSError, ValueError, subprocess.SubprocessError) as error:
+                return self.send_json(409, {"error": {"message": str(error)}})
         if what == "notes":
             return self.send_json(200, {"notes": CANVAS.notes()})
         if what == "note":
@@ -287,15 +293,26 @@ class Handler(BaseHTTPRequestHandler):
             _, _, job, path = path.split("/", 3) if path.count("/") > 2 else (*path.split("/"), "")
             path = "/" + path
             earlier = CANVAS.before(job, unquote(path).lstrip("/"))
+        if path.startswith("/merge/") and self.on_this_computer() and path.count("/") > 3:
+            # The page with one version of each merge conflict.
+            _, _, key, picks, path = path.split("/", 4)
+            try:
+                earlier = CANVAS.merge.page(key, picks, unquote(path))
+            except ValueError:
+                return self.send_json(404, {"error": {"message": "Not found."}})
+            path = "/" + path
         file = page_file(path)
+        if file is None and earlier is not None:
+            file = HTML / "index.html" if path.endswith("/") else PROJECT / unquote(path).lstrip("/")
         if file is None:
             return self.send_json(404, {"error": {"message": "Not found."}})
-        data = file.read_bytes() if earlier is None else earlier
+        data = Merge.readable(file.read_bytes()) if earlier is None else earlier
         kind = mimetypes.guess_type(file.name)[0] or "application/octet-stream"
         self.send_response(200)
         self.send_header("Content-Type", kind + ("; charset=utf-8" if kind.startswith("text/") else ""))
         self.send_header("Content-Length", str(len(data)))
-        self.send_header("Last-Modified", formatdate(file.stat().st_mtime, usegmt=True))
+        if file.exists():
+            self.send_header("Last-Modified", formatdate(file.stat().st_mtime, usegmt=True))
         self.send_header("Cache-Control", "no-cache")
         self.end_headers()
         if body:

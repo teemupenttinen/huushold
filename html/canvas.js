@@ -23,7 +23,7 @@ function read() {
   const switched = inSystem(current) !== inSystem(next)
   current = next
   if (switched) list()
-  if (view === 'canvas') { build(); if (id && !Links.using) reveal(next) }
+  if (view === 'canvas') { build(); if (id && !Links.using && !Compare.on) reveal(next) }
   about()
   mark()
   fitPhone()
@@ -238,7 +238,7 @@ async function watch() {
   setTimeout(watch, 1200)
 }
 
-if (!BARE) { Notes.start(); Compare.start(); Links.start() }
+if (!BARE) { Notes.start(); Compare.start(); Merge.begin(); Links.start() }
 for (const name in changed) setValue(name, changed[name])
 if (saved.get('designing') && !BARE) DO.design($('[data-do=design]'))
 { const source = saved.get('answers', PUBLISHED ? 'mock' : 'local'); Object.assign(live.store.prefs, { source: PUBLISHED && source === 'claude' ? 'mock' : source, claude: source === 'claude' && !PUBLISHED }) }

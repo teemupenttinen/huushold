@@ -43,6 +43,10 @@ The `sync-canvas` skill (`.claude/skills/sync-canvas/SKILL.md`) has the steps fo
 
 `canvas-notes/` has the notes written on the canvas, one Markdown file each. Read them when asked about notes or feedback on the design. The skill says how to answer in them. The canvas shows changes to the files by itself.
 
+### Merge conflicts
+
+Pick the same version in Swift and in `html/`. The canvas does both at once (`Tools/canvas_merge.py`, `html/merge.js`). By hand, never merge `strings.js`, `prompts.js` or `Tools/html-synced.json`: take either version, then run the three scripts above.
+
 ### Trying a design first in HTML
 
 When asked to try something out, change only `html/` and say that the app doesn't have it yet. Once it's approved, write the same into SwiftUI. Text pasted from **Copy changes** in the page lists design values to change in both `Palette.swift` or `Style.swift` and `html/app.css`.

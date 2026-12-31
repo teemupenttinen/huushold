@@ -54,6 +54,7 @@ Each round runs one `claude -p` with no built-in tools (only Read, for photos), 
 
 ### The app and the canvas follow each other
 
+- **Merge conflicts:** under **Merge** at the side, choose a branch to see what conflicts before anything is merged, or open the conflicts git has already stopped on. Each one shows both versions of the views it touches, side by side, as an onion skin or as differences, with what differs outlined. **Keep this** picks a version for the canvas and the SwiftUI code together. The merge is written to your files and never committed, and **Undo the merge** takes it back until you commit or change something. Changes to different values on the same line of CSS don't count as conflicts.
 - **From the canvas to the app:** **Make the change** in a note, as above.
 - **From the app to the canvas:** while the bridge runs, it notices when Swift code is edited, in Xcode or anywhere else. After a minute without changes, Claude brings `html/` in step, and the canvas shows what changed with **Undo sync**. **Sync now** doesn't wait. Start the bridge with `--no-sync` to sync only from the button. Each sync uses the account `claude` is signed in to.
 - **In Claude Code,** the `sync-canvas` skill does the same in both directions.

@@ -21,6 +21,8 @@ import time
 import uuid
 from pathlib import Path
 
+from canvas_merge import Merge
+
 PROJECT = Path(__file__).resolve().parent.parent
 HTML = PROJECT / "html"
 APP = [PROJECT / name for name in ("Huushold", "HuusholdWidget", "HuusholdShare")]
@@ -64,6 +66,7 @@ class Canvas:
         self.behind = []  # Swift files changed since html/ was last in step
         self.sync_id = None
         self.saving = threading.Lock()
+        self.merge = Merge(PROJECT, self.node)
         self.failed = None  # The state of the files a sync already failed with, so it isn't tried over and over
 
     # MARK: Asked by the page
@@ -72,7 +75,26 @@ class Canvas:
         now = {id: {k: job[k] for k in ("kind", "state", "text", "doing", "files", "undo")} for id, job in list(self.jobs.items())}
         writing = any(job["kind"] != "ask" and job["state"] == "running" for job in now.values())
         return {"jobs": now, "writing": writing, "behind": self.behind, "auto": self.auto, "sync": self.sync_id,
+                "merge": self.merge.state(),
                 "notes": {id: note["version"] for id, note in self.notes().items()}}
+
+    def merging(self, what, body):
+        """Merge conflicts. Writing waits for no one: while Claude is changing files it's refused."""
+        if what == "branches":
+            return {"branches": self.merge.branches()}
+        if what == "merge-plan":
+            return self.merge.described(self.merge.plan(body.get("branch")))
+        if not self.writing.acquire(blocking=False):
+            raise ValueError("Wait until Claude has finished the change it is making.")
+        try:
+            if what == "merge":
+                self.log("canvas: merge")
+                return {"problem": self.merge.apply(body.get("key"), body.get("picks"))}
+            self.merge.undo()
+            return {"ok": True}
+        finally:
+            self.look()
+            self.writing.release()
 
     # MARK: Notes
 
@@ -185,6 +207,8 @@ class Canvas:
         self.log(f"  canvas {job['kind']} {job['state']}:", job["text"][:160].replace("\n", " "))
 
     def write(self, job, input):
+        if self.merge.unmerged():
+            raise RuntimeError("Some files have merge conflicts. Pick those first.")
         listed = self.listed()
         old = {file["name"] for file in listed["files"]}
         if job["stop"].is_set():
@@ -355,6 +379,8 @@ class Canvas:
         SYNCED.write_text(json.dumps(dict(sorted(versions.items())), indent=1) + "\n")
 
     def look(self):
+        if self.merge.unmerged():
+            return  # Compared once the conflicts are picked.
         try:
             self.behind = [file["name"] for file in self.listed()["files"]]
         except Exception as error:
@@ -381,7 +407,7 @@ class Canvas:
                 seen, since = is_, time.time()
                 if not self.writing.locked():
                     self.look()
-            elif self.auto and self.behind and is_ != self.failed and time.time() - since >= QUIET and not self.writing.locked():
+            elif self.auto and self.behind and is_ != self.failed and time.time() - since >= QUIET and not self.writing.locked() and not self.merge.unmerged():
                 self.log("canvas: the app changed:", ", ".join(self.behind))
                 self.start("sync")
                 since = time.time()

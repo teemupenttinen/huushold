@@ -74,7 +74,7 @@ for (const lang of ['fi', 'en']) {
     localStorage: { getItem: () => null, setItem() {}, removeItem() {} }, sessionStorage: { getItem: () => null, setItem() {}, removeItem() {} }, navigator: {}, CSS: { escape: text => text, supports: () => true },
     console: { ...console, error: error => errors.push(error) }, URL, URLSearchParams, AbortController, AbortSignal, DOMException, structuredClone, setTimeout: () => 0, clearTimeout() {}, fetch: () => Promise.reject(new Error('offline')), Element,
   }))
-  for (const name of scripts.filter(n => !['compare.js', 'notes.js', 'canvas.js'].includes(n))) vm.runInContext(read('html/' + name), context, { filename: 'html/' + name })
+  for (const name of scripts.filter(n => !['compare.js', 'merge.js', 'notes.js', 'canvas.js'].includes(n))) vm.runInContext(read('html/' + name), context, { filename: 'html/' + name })
   const { SYSTEM, SCREENS, PARTS, NOT_SCREENS, PAGES, SHEETS, SPECIAL, STRINGS } = vm.runInContext('({ SYSTEM, SCREENS, PARTS, NOT_SCREENS, PAGES, SHEETS, SPECIAL, STRINGS })', context)
 
   const shown = new Set(), drawn = new Map()

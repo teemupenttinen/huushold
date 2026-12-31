@@ -13,22 +13,34 @@ const Compare = {
   mode: saved.get('compare', 'onion'),
   mix: 50,
 
-  open(job = null) {
-    if (!job && !Object.keys(changed).length) { toast('Change a value first'); return }
-    Object.assign(this, { on: true, job })
+  /// The merge conflicts being picked, when it's those that are compared.
+  merge: null,
+  open(job = null, merge = null) {
+    if (!job && !merge && !Object.keys(changed).length) { toast('Change a value first'); return }
+    Object.assign(this, { on: true, job, merge })
+    const { ours: before, theirs: after } = merge?.names() ?? { ours: 'Before', theirs: 'After' }
     document.body.classList.add('comparing')
     $('#compare').innerHTML = `<header><b></b><span class="switch" role="group" aria-label="How to compare">${[['onion', 'Onion skin'], ['difference', 'Differences'], ['side', 'Side by side']].map(([mode, title]) => `<button data-mode="${mode}">${title}</button>`).join('')}</span>
-      <label class="mix">Before <input type="range" min="0" max="100" value="${this.mix}" aria-label="Before to after"> After</label><span class="spacer"></span><button data-close>Close</button></header>
-      <div class="pair"><figure><div class="before"></div><figcaption>Before</figcaption></figure><figure><div class="after"><div class="phone" inert></div></div><figcaption>After</figcaption></figure></div>`
-    this.after = new App($('#compare .after .phone'), { frame: true })
+      <label class="mix">${esc(before)} <input type="range" min="0" max="100" value="${this.mix}" aria-label="${esc(before)} to ${esc(after)}"> ${esc(after)}</label><span class="spacer"></span><button data-close>Close</button></header>
+      <div class="pair"><figure><div class="before"></div><figcaption>${esc(before)}</figcaption></figure><figure><div class="after"><div class="phone" inert></div></div><figcaption>${esc(after)}</figcaption></figure></div>${merge ? '<div class="conflict"></div>' : ''}`
+    this.after = merge ? null : new App($('#compare .after .phone'), { frame: true })
     this.show()
   },
-  close() { this.on = false; this.after = this.before = null; document.body.classList.remove('comparing'); $('#compare').innerHTML = ''; if (view === 'canvas') Notes.measure() },
+  close() { this.on = false; this.after = this.before = this.merge = null; document.body.classList.remove('comparing'); $('#compare').innerHTML = ''; if (view === 'canvas') { reveal(current); Notes.measure() } },
   /// Draws the current view in both versions.
   show() {
     if (!this.on) return
     $('#compare header b').textContent = current.title
     const holder = $('#compare .before')
+    if (this.merge) {
+      for (const [box, side] of [[holder, 'o'], [$('#compare .after'), 't']]) {
+        box.innerHTML = `<iframe src="${esc(this.merge.address(side))}#view-${current.id}"></iframe>`
+        box.firstChild.onload = () => this.merge?.outline()
+      }
+      this.merge.draw()
+      this.look()
+      return
+    }
     show(this.after, current)
     if (this.job) {
       // The earlier files are served by the bridge, at the same minute as here.
@@ -51,7 +63,7 @@ const Compare = {
     box.querySelector('.after').style.opacity = mode === 'onion' ? this.mix / 100 : 1
   },
   /// Scrolls both versions the same way.
-  scroll(by) { for (const page of [$('#compare .after'), this.job ? $('#compare iframe')?.contentDocument : $('#compare .before')]) for (const s of page?.querySelectorAll('.scroll') ?? []) s.scrollTop += by },
+  scroll(by) { for (const page of this.merge ? [...document.querySelectorAll('#compare iframe')].map(f => f.contentDocument) : [$('#compare .after'), this.job ? $('#compare iframe')?.contentDocument : $('#compare .before')]) for (const s of page?.querySelectorAll('.scroll') ?? []) s.scrollTop += by },
   start() {
     const box = $('#compare')
     box.addEventListener('click', event => {
@@ -59,8 +71,8 @@ const Compare = {
       if (button?.dataset.mode) { this.mode = button.dataset.mode; saved.set('compare', this.mode); this.look() }
       if (button && 'close' in button.dataset) this.close()
     })
-    box.addEventListener('input', ({ target }) => { this.mix = +target.value; this.look() })
-    box.addEventListener('wheel', event => { event.preventDefault(); this.scroll(event.deltaY) }, { passive: false })
+    box.addEventListener('input', ({ target }) => { if (!target.matches('.mix input')) return; this.mix = +target.value; this.look() })
+    box.addEventListener('wheel', event => { if (event.target.closest('.conflict')) return; event.preventDefault(); this.scroll(event.deltaY) }, { passive: false })
     addEventListener('keydown', event => { if (this.on && event.key === 'Escape') { event.stopImmediatePropagation(); this.close() } }, true)
     addEventListener('resize', () => this.look())
   },
