@@ -40,12 +40,15 @@ Each round runs one `claude -p` with no built-in tools (only Read, for photos), 
 
 1. Run `python3 Tools/claude-bridge.py` and open `http://127.0.0.1:8787`. The page reloads when a file in `html/` changes. Opening `html/index.html` straight from the folder also works, without Claude.
 2. **App** is one working phone. **Canvas** shows every view and state side by side. Click one to open it in the app. **Full height** shows long pages whole.
-3. **Design** changes colours and sizes everywhere at once. **Copy changes** gives them as text for Claude.
-4. **Notes** lets you click any part of a view on the canvas and write about it. **Select around** widens the choice to its section. Notes stay in this browser, and **Copy notes** gives them all as text.
+3. **Design system** shows the app's colours, type, sizes, buttons, rows, forms and icons on boards, each with its name in SwiftUI and in the HTML. They're drawn with the same code as the screens, and Notes and Design work there too. Each part lists how many views use it and shows them.
+4. **Design** changes colours and sizes everywhere at once. **Compare** puts the values on top of the old ones, **Make the change** has Claude write them into the app, and **Copy changes** gives them as text.
+5. **Notes** lets you click any part of a view on the canvas and write about it. **Select around** widens the choice to its section. Notes stay in this browser, and **Copy notes** gives them all as text.
    - **Ask Claude** answers in the note. It can read the code but not change it.
+   - **Design system** links in the note open the parts and colours the element is made of.
+   - **Preview** has Claude make the change in `html/` only. **Compare** then shows before and after as an onion skin, as differences or side by side, for any view you pick from the list. **Make it in the app** writes the same in SwiftUI.
    - **Make the change** has Claude change `html/` and the SwiftUI code together, then runs the checks. If they fail, or you press **Stop**, the files go back as they were. **Undo this change** works until the bridge is stopped or the files change again. The Swift code isn't built, so build it in Xcode.
-5. **Use mock AI** gives ready-made replies in place of an AI, with questions to try: changes with Undo, cards, tables, web finds, a slow answer and errors.
-6. **Use Claude** makes Ask, Quick capture and the other AI features answer through the bridge. An OpenAI API key works too: it stays in the browser tab and is sent only to OpenAI. Otherwise the app's local replies answer. Claude uses the account `claude` is signed in to.
+6. **Use mock AI** gives ready-made replies in place of an AI, with questions to try: changes with Undo, cards, tables, web finds, a slow answer and errors.
+7. **Use Claude** makes Ask, Quick capture and the other AI features answer through the bridge. An OpenAI API key works too: it stays in the browser tab and is sent only to OpenAI. Otherwise the app's local replies answer. Claude uses the account `claude` is signed in to.
 
 `node Tools/html-artifact.mjs` gathers the page into `.build/html-artifact` for use as a Claude artifact, where the mock AI answers.
 

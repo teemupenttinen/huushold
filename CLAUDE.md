@@ -10,7 +10,7 @@ A native iOS app (SwiftUI) for two people running a home, with a widget and a sh
 
    | In the app | In `html/` |
    |---|---|
-   | `UI/Palette.swift`, `UI/Style.swift` | the values at the top of `app.css`, shared parts in `ui.js` |
+   | `UI/Palette.swift`, `UI/Style.swift` | the values at the top of `app.css`, shared parts in `ui.js`, and their board in `design-system.js` |
    | Home, tasks, calendar, dates, Quick capture | `views-home.js` |
    | `Lists/` | `views-notes.js` |
    | Household, settings, history, `Identity/`, `Dev/`, sharing, welcome, widgets, share extension | `views-household.js` |

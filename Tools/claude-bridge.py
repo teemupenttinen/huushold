@@ -254,7 +254,7 @@ class Handler(BaseHTTPRequestHandler):
         if not self.on_this_computer() or self.headers.get("Origin") is None:
             return self.send_json(403, {"error": {"message": "Notes can use Claude only on the computer that runs the bridge."}})
         what, id = body.get("do"), body.get("id")
-        if what in ("ask", "change", "sync"):
+        if what in ("ask", "preview", "change", "sync"):
             return self.send_json(200, {"id": CANVAS.start(what, body.get("input"))})
         if what == "stop":
             CANVAS.stop(id)
@@ -273,10 +273,16 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("Location", "/html/")
             self.send_header("Content-Length", "0")
             return self.end_headers()
+        earlier = None
+        if path.startswith("/before/") and self.on_this_computer():
+            # The page as it was before a change, for Compare on the canvas.
+            _, _, job, path = path.split("/", 3) if path.count("/") > 2 else (*path.split("/"), "")
+            path = "/" + path
+            earlier = CANVAS.before(job, unquote(path).lstrip("/"))
         file = page_file(path)
         if file is None:
             return self.send_json(404, {"error": {"message": "Not found."}})
-        data = file.read_bytes()
+        data = file.read_bytes() if earlier is None else earlier
         kind = mimetypes.guess_type(file.name)[0] or "application/octet-stream"
         self.send_response(200)
         self.send_header("Content-Type", kind + ("; charset=utf-8" if kind.startswith("text/") else ""))

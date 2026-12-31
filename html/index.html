@@ -8,10 +8,11 @@
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="app.css">
 <link rel="stylesheet" href="canvas.css">
+<style id="using-style"></style>
 <body>
 <header class="tools">
   <b>Huushold</b>
-  <span class="switch" role="group" aria-label="View"><button data-view="app">App</button><button data-view="canvas">Canvas</button></span>
+  <span class="switch" role="group" aria-label="View"><button data-view="app">App</button><button data-view="canvas">Canvas</button><button data-view="system">Design system</button></span>
   <input type="search" id="search" placeholder="Find a view" aria-label="Find a view">
   <span class="spacer"></span>
   <span class="only-canvas zoom"><button data-do="out" aria-label="Zoom out">−</button><button data-do="actual" id="zoom" aria-label="Actual size">100 %</button><button data-do="in" aria-label="Zoom in">+</button><button data-do="fit">Fit all</button><button data-do="full" aria-pressed="false">Full height</button></span>
@@ -23,7 +24,8 @@
 <main>
   <nav id="list" aria-label="Views"></nav>
   <section id="app"><div class="device"><div class="phone" id="phone"></div></div></section>
-  <section id="canvas" aria-label="All views"><div id="stage"></div></section>
+  <section id="canvas" aria-label="All views"><div id="stage"></div><p id="using" hidden></p></section>
+  <section id="compare" aria-label="Before and after"></section>
   <aside id="side">
     <div id="about"></div>
     <div id="sync" hidden></div>
@@ -46,7 +48,9 @@
 <script src="views-ask.js"></script>
 <script src="ai.js"></script>
 <script src="mock.js"></script>
+<script src="design-system.js"></script>
 <script src="screens.js"></script>
+<script src="compare.js"></script>
 <script src="notes.js"></script>
 <script src="canvas.js"></script>
 </body>

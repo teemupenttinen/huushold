@@ -90,7 +90,7 @@ const Notes = {
       const button = event.target.closest('button')
       if (button?.dataset.note) this.go(button.dataset.note)
     })
-    addEventListener('keydown', event => { if (event.key === 'Escape') { if (this.open) this.show(null); else if (this.picking) this.pick(false) } })
+    addEventListener('keydown', event => { if (event.key === 'Escape' && !Compare.on) { if (this.open) this.show(null); else if (this.picking) this.pick(false) } })
     new ResizeObserver(() => this.measure()).observe($('#stage'))
     try { this.open = sessionStorage.getItem('huushold.note') } catch { /* private window */ }
     if (!this.find(this.open)) this.open = null
@@ -201,10 +201,11 @@ const Notes = {
     const phone = this.phone(note), el = this.locate(note.at, phone)
     this.card.innerHTML = `<header><b>${esc(note.label)}</b><button data-note-do="close" aria-label="Close">×</button></header>
       <p class="where">${esc(byID(note.screen)?.title ?? note.screen)}${el ? '' : ' · This part is no longer found in the view.'}</p>
+      ${el ? this.system(note, el, phone) : ''}
       ${busy ? '' : `<div class="actions"><button data-note-do="wider" ${el && el !== phone ? '' : 'disabled'}>Select around</button><button data-note-do="narrower" ${el && note.at.path.length < note.from.path.length ? '' : 'disabled'}>Select inside</button></div>`}
-      <div class="turns">${note.turns.map(turn => `<div class="${turn.by}">${turn.by === 'claude' ? `<small>Claude</small>${this.rich(turn.text)}${turn.files?.length ? `<small class="files">Changed ${turn.files.map(f => `<code>${esc(f.split('/').pop())}</code>`).join(' ')}</small>` : ''}${this.state?.jobs[turn.job]?.undo ? `<button data-note-do="revert" data-job="${esc(turn.job)}">Undo this change</button>` : ''}` : esc(turn.text)}</div>`).join('')}${busy ? `<p class="busy">${doing?.kind === 'change' ? 'Changing html/ and the app' : 'Looking at the code'}${doing?.doing ? ' · ' + esc(doing.doing) : '…'}</p>` : ''}${error ? `<p class="bad">${esc(error)}</p>` : ''}</div>
+      <div class="turns">${note.turns.map(turn => `<div class="${turn.by}">${turn.by === 'claude' ? `<small>Claude</small>${this.rich(turn.text)}${turn.files?.length ? `<small class="files">Changed ${turn.files.map(f => `<code>${esc(f.split('/').pop())}</code>`).join(' ')}</small>` : ''}${this.state?.jobs[turn.job]?.undo ? `<div class="actions"><button data-note-do="compare" data-job="${esc(turn.job)}">Compare</button>${turn.kind === 'preview' ? `<button data-note-do="apply" data-job="${esc(turn.job)}">Make it in the app</button>` : ''}<button data-note-do="revert" data-job="${esc(turn.job)}">Undo</button></div>` : ''}` : esc(turn.text)}</div>`).join('')}${busy ? `<p class="busy">${doing?.kind === 'preview' ? 'Making a preview' : doing?.kind === 'change' ? 'Changing html/ and the app' : 'Looking at the code'}${doing?.doing ? ' · ' + esc(doing.doing) : '…'}</p>` : ''}${error ? `<p class="bad">${esc(error)}</p>` : ''}</div>
       <textarea rows="2" aria-label="Note" placeholder="${note.turns.length ? 'Write more, or ask again' : 'Write a note, a question or a change'}">${esc(note.draft)}</textarea>
-      <div class="actions">${PUBLISHED ? '' : busy ? '<button data-note-do="stop">Stop</button>' : `<button class="main" data-note-do="ask" title="⌘ or Ctrl + Enter">${unanswered ? 'Ask again' : 'Ask Claude'}</button><button data-note-do="change" title="Changes html/ and the SwiftUI code">Make the change</button>`}<button data-note-do="save">Save note</button><button data-note-do="remove">Delete</button></div>`
+      <div class="actions">${PUBLISHED ? '' : busy ? '<button data-note-do="stop">Stop</button>' : `<button class="main" data-note-do="ask" title="⌘ or Ctrl + Enter">${unanswered ? 'Ask again' : 'Ask Claude'}</button><button data-note-do="preview" title="Changes only html/, to compare first">Preview</button><button data-note-do="change" title="Changes html/ and the SwiftUI code">Make the change</button>`}<button data-note-do="save">Save note</button><button data-note-do="remove">Delete</button></div>`
     const next = this.card.querySelector('textarea')
     this.grow(next)
     if (typing) { next.focus({ preventScroll: true }); if (caret) next.setSelectionRange(...caret); else next.setSelectionRange(next.value.length, next.value.length) }
@@ -218,6 +219,19 @@ const Notes = {
     $('#notes').innerHTML = `<h2>Notes</h2><p>${this.picking ? 'Click any part of a view to write about it. Esc stops.' : 'Click <b>Notes</b> above, then any part of a view.'} Notes stay in this browser.${PUBLISHED ? ' Claude answers only in the copy on your own computer.' : ''}</p>
       ${written.length || this.removed ? `<div class="actions">${written.length ? '<button data-do="copy-notes">Copy notes</button>' : ''}${this.removed ? '<button data-do="undo-note">Undo delete</button>' : ''}</div>` : ''}
       ${written.map(note => { const error = this.errors.get(note.id), said = note.turns.find(t => t.by === 'you')?.text ?? note.draft; return `<button class="note ${note.id === this.open ? 'on' : ''}" data-note="${esc(note.id)}"><small>${this.all.indexOf(note) + 1} · ${esc(byID(note.screen)?.title ?? note.screen)} · ${esc(note.label)}</small><span>${esc(said)}</span>${note.job ? '<small>Claude is on it…</small>' : error ? '<small class="bad">No answer</small>' : note.turns.at(-1)?.by === 'claude' ? `<small class="good">${note.turns.at(-1).files?.length ? 'Changed' : 'Claude answered'}</small>` : ''}</button>` }).join('')}`
+  },
+  /// What the picked part is in the design system, or where a part of the design system is used.
+  system(note, el, phone) {
+    const part = inSystem(byID(note.screen)) && Links.piece(el), links = part ? [] : inSystem(byID(note.screen)) ? [] : Links.of(el, phone)
+    if (part) { const n = Links.views(part).length; return `<p class="system">Used in ${n} views ${n ? `<button data-used="${esc(part.name)}">Show them</button>` : ''}</p>` }
+    return links.length ? `<p class="system">Design system: ${Links.buttons(links)}</p>` : ''
+  },
+  /// A note about the values tried under Design, which goes straight to Claude.
+  values(text, tried) {
+    const at = { path: [], tag: 'DIV', cls: 'phone', id: '', text: '' }, note = { id: uid(), screen: 'ds-colours', at, from: at, label: 'Design values', turns: [], draft: text, tried, created: Date.now() }
+    this.all.push(note)
+    this.begin(note, 'change')
+    this.go(note.id)
   },
   refresh() { this.keep(); this.list(); this.draw(); this.measure() },
 
@@ -242,6 +256,10 @@ const Notes = {
     stop(note) { if (note.job) this.call({ do: 'stop', id: note.job }).catch(error => toast(error.message)).then(() => this.poll()) },
     ask(note) { this.begin(note, 'ask') },
     change(note) { this.begin(note, 'change') },
+    preview(note) { this.begin(note, 'preview') },
+    compare(note, button) { current = byID(note.screen); Compare.open(button.dataset.job) },
+    /// The preview was good: the same in SwiftUI.
+    apply(note) { note.draft = 'Make this preview in the app too.'; this.begin(note, 'change') },
     revert(note, button) { this.undoChange(button.dataset.job) },
   },
   undo() { const { note, at } = this.removed; this.all.splice(at, 0, note); this.removed = null; this.show(note.id) },
@@ -288,7 +306,9 @@ const Notes = {
     for (const note of this.all) if (note.job) {
       const job = state.jobs[note.job]
       if (job?.state === 'running') continue
-      if (job?.state === 'done') note.turns.push({ by: 'claude', text: job.text || 'Done.', files: job.files, job: note.job })
+      // The files have these values now.
+      if (job?.state === 'done' && note.tried) { for (const name in note.tried) if (changed[name] === note.tried[name]) delete changed[name]; saved.set('design', Object.keys(changed).length ? changed : null); delete note.tried }
+      if (job?.state === 'done') note.turns.push({ by: 'claude', text: job.text || 'Done.', files: job.files, job: note.job, kind: job.kind })
       else if (job?.state !== 'stopped') this.errors.set(note.id, job?.text || 'The bridge was restarted before Claude finished.')
       delete note.job
     }

@@ -228,6 +228,18 @@ group('Outside the app', () => {
   screen('lock', 'Lock Screen widgets', 'LockList', special('lock'))
 })
 
+group(SYSTEM, () => {
+  const special = name => app => { app.special = SPECIAL[name] }
+  screen('ds-colours', 'Colours', 'InitialDisc', special('dsColours'))
+  screen('ds-type', 'Type', 'PageHeader SheetTop NestHeading RowText', special('dsType'))
+  screen('ds-sizes', 'Sizes and spacing', 'CapsuleActionStyle RowText', special('dsSizes'))
+  screen('ds-buttons', 'Buttons', 'PrimaryButton CapsuleActionStyle LittleButton AddRow ActionLink SheetTop', special('dsButtons'))
+  screen('ds-rows', 'Headings and rows', 'PageHeader ProfileButton NestHeading LinkHeading SectionLinkLabel RowText TickButton LibraryRow', special('dsRows'))
+  screen('ds-forms', 'Forms and choices', 'ChoiceButton', special('dsForms'))
+  screen('ds-marks', 'People and marks', 'NestAvatar MemberPair Tick', special('dsMarks'))
+  screen('ds-icons', 'Icons', 'Tick', special('dsIcons'))
+})
+
 /// Brings what is at the end of a page into view.
 function toEnd(app) { app.draw(); app.drawnEnd = true }
 function scrolled(app) { toEnd(app) }

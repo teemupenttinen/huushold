@@ -18,7 +18,9 @@ const files = folder => readdirSync(join(root, folder)).flatMap(name => { const 
 const scripts = [...read('html/index.html').matchAll(/<script src="([^"]+)"/g)].map(m => m[1])
 
 // Texts and AI instructions come from the Swift sources.
-for (const [file, build] of [['strings.js', buildStrings], ['prompts.js', buildPrompts]])
+// A preview from the canvas changes only html/ for a while, so it doesn't have to match the app yet.
+const preview = process.argv.includes('--preview')
+if (!preview) for (const [file, build] of [['strings.js', buildStrings], ['prompts.js', buildPrompts]])
   if (read('html/' + file) !== build()) fail(`html/${file} is out of date. Run: node Tools/html-strings.mjs`)
 
 // Swift files changed since html/ was last brought in step. The bridge leaves this out while it is doing just that.
@@ -31,7 +33,7 @@ if (!process.argv.includes('--ignore-synced')) {
 const css = read('html/app.css')
 for (const [, name, hex] of read('Huushold/UI/Palette.swift').matchAll(/static let (\w+) = Color\(rgb: 0x(\w{6})\)/g)) {
   const here = new RegExp(`--${name}: #(\\w{6})`).exec(css)?.[1]
-  if (here?.toUpperCase() !== hex.toUpperCase()) fail(`Colour ${name} is #${hex} in Palette.swift and ${here ? '#' + here : 'missing'} in html/app.css`)
+  if (!preview && here?.toUpperCase() !== hex.toUpperCase()) fail(`Colour ${name} is #${hex} in Palette.swift and ${here ? '#' + here : 'missing'} in html/app.css`)
 }
 
 // Views written in Swift.
@@ -64,7 +66,7 @@ class Element {
   }
 }
 
-let count = 0
+let count = 0, boards = 0
 for (const lang of ['fi', 'en']) {
   const window = { addEventListener() {} }, errors = []
   const context = vm.createContext(Object.assign(window, {
@@ -72,10 +74,10 @@ for (const lang of ['fi', 'en']) {
     localStorage: { getItem: () => null, setItem() {}, removeItem() {} }, sessionStorage: { getItem: () => null, setItem() {}, removeItem() {} }, navigator: {}, CSS: { escape: text => text, supports: () => true },
     console: { ...console, error: error => errors.push(error) }, URL, URLSearchParams, AbortController, AbortSignal, DOMException, structuredClone, setTimeout: () => 0, clearTimeout() {}, fetch: () => Promise.reject(new Error('offline')), Element,
   }))
-  for (const name of scripts.filter(n => !['notes.js', 'canvas.js'].includes(n))) vm.runInContext(read('html/' + name), context, { filename: 'html/' + name })
-  const { SCREENS, PARTS, NOT_SCREENS, PAGES, SHEETS, SPECIAL, STRINGS } = vm.runInContext('({ SCREENS, PARTS, NOT_SCREENS, PAGES, SHEETS, SPECIAL, STRINGS })', context)
+  for (const name of scripts.filter(n => !['compare.js', 'notes.js', 'canvas.js'].includes(n))) vm.runInContext(read('html/' + name), context, { filename: 'html/' + name })
+  const { SYSTEM, SCREENS, PARTS, NOT_SCREENS, PAGES, SHEETS, SPECIAL, STRINGS } = vm.runInContext('({ SYSTEM, SCREENS, PARTS, NOT_SCREENS, PAGES, SHEETS, SPECIAL, STRINGS })', context)
 
-  const shown = new Set()
+  const shown = new Set(), drawn = new Map()
   context.markShown = (kind, name) => shown.add(`${kind} ${name}`)
   vm.runInContext(`for (const [kind, all] of [['page', PAGES], ['sheet', SHEETS], ['special', SPECIAL]]) for (const name in all) {
     const holder = typeof all[name] === 'function' ? all : all[name], key = holder === all ? name : 'view', draw = holder[key]
@@ -85,10 +87,14 @@ for (const lang of ['fi', 'en']) {
     errors.length = 0
     context.entry = screen
     const html = vm.runInContext('{ const app = new App(new Element(), { frame: true }); show(app, entry); app.draw(); app.el.innerHTML }', context)
-    count++
+    if (screen.group === SYSTEM) boards++; else count++
+    drawn.set(screen.id, html)
     if (errors.length) fail(`View “${screen.id}” (${lang}) fails: ${errors[0]?.stack?.split('\n').slice(0, 2).join(' ') ?? errors[0]}`)
     else if (/\bundefined\b|\bNaN\b|\[object |Invalid Date/.test(html.replace(/<[^>]*>/g, ' '))) fail(`View “${screen.id}” (${lang}) shows undefined, NaN or an object`)
   }
+  const { VALUES, COLOUR_GROUPS, SYSTEM_PARTS } = vm.runInContext('({ VALUES, COLOUR_GROUPS, SYSTEM_PARTS })', context)
+  for (const { name, board } of SYSTEM_PARTS) if (!drawn.get(board)?.includes(`data-piece="${name}"`)) fail(`“${name}” in SYSTEM_PARTS is not on the board ${board} in html/design-system.js`)
+  for (const [, name] of read('Huushold/UI/Palette.swift').matchAll(/static let (\w+) = Color\(rgb:/g)) if (!VALUES[0][1][name] || !COLOUR_GROUPS.some(([, names]) => names.includes(name))) fail(`Colour ${name} is not in the design system. Add it to VALUES and COLOUR_GROUPS in html/design-system.js`)
   for (const icon of context.missingIcons ?? []) fail(`The SF Symbol ${icon} has no drawing in html/icons.js`)
   if (lang === 'en') continue
 
@@ -98,9 +104,11 @@ for (const lang of ['fi', 'en']) {
   for (const [name, file] of swift) if (!mapped.has(name)) fail(`${name} (${file}) has no view in html/screens.js`)
   for (const name of mapped) if (!swift.has(name) && !read('HuusholdWidget/HuusholdWidgets.swift').includes(name)) fail(`html/screens.js names ${name}, which is no longer in the app`)
   for (const [part, draw] of Object.entries(PARTS)) if (vm.runInContext(`typeof ${draw}`, context) !== 'function') fail(`html/screens.js says ${part} is drawn by ${draw}(), which doesn’t exist`)
+  if (!preview) {
   const texts = new Set(Object.keys(STRINGS))
   for (const name of scripts) for (const [, quoted] of read('html/' + name).matchAll(/(?<![\w.])[LT]\(('(?:[^'\\\n]|\\.)*')/g)) { const key = vm.runInNewContext(quoted); if (!texts.has(key)) fail(`html/${name} uses “${key}”, which is not in Localizable.xcstrings`) }
+  }
 }
 
 if (problems.size) { console.error([...problems].map(p => '✗ ' + p).join('\n')); process.exit(1) }
-console.log(`✓ html/ matches the app: ${swift.size} SwiftUI views, ${count / 2} views on the canvas in Finnish and English.`)
+console.log(`✓ html/ matches the app: ${swift.size} SwiftUI views, ${count / 2} views on the canvas and ${boards / 2} boards of the design system in Finnish and English.`)

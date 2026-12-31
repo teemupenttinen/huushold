@@ -1,6 +1,7 @@
 """What Claude does for the design canvas (html/notes.js), run by claude-bridge.py on this computer.
 
 - ask: answers a note. Claude can read the code but not change it.
+- preview: makes a change in html/ only, to look at and compare before it goes to the app.
 - change: makes the change a note asks for, in html/ and in the app's Swift code.
 - sync: brings html/ in step after the Swift code was edited, in Xcode or anywhere else.
 
@@ -111,6 +112,11 @@ class Canvas:
         finally:
             self.writing.release()
 
+    def before(self, id, name):
+        """A file as it was before a job changed it, for comparing. None when the job didn't change it."""
+        job = self.jobs.get(id)
+        return job["before"].get(name) if job else None
+
     # MARK: Doing it
 
     def run(self, id, input):
@@ -143,7 +149,10 @@ class Canvas:
             prompt = "The app was edited. Bring html/ in step with these Swift files, and don't touch the Swift code.\n\n" + "\n\n".join(
                 f"== {file['name']}\n{(file['change'] or 'Changed. The earlier version is not known, so compare the file with html/.')[:20000]}" for file in listed["files"])
         else:
-            prompt = self.transcript(input, []) + "\n\nMake the change this conversation asks for, in html/ and in the Swift code."
+            prompt = self.transcript(input, []) + "\n\n" + (
+                "Make the change this conversation asks for in html/ only. It is a preview to compare with the present design: don't touch the Swift code, and don't say that the app lacks it."
+                if job["kind"] == "preview" else
+                "Make the change this conversation asks for, in html/ and in the Swift code. If html/ already has it from a preview, make the same in the Swift code.")
         rules = WORK + COMMON + "\n\n# The skill\n\n" + (PROJECT / ".claude/skills/sync-canvas/SKILL.md").read_text() + "\n\n# CLAUDE.md\n\n" + (PROJECT / "CLAUDE.md").read_text()
         before = self.snapshot()
         try:
@@ -159,7 +168,9 @@ class Canvas:
             self.gather(job, before)
             if problem:
                 raise RuntimeError("The check still fails, so the files were put back as they were.\n" + problem)
-            if job["kind"] == "sync" or not old:
+            if job["kind"] == "preview":
+                pass  # The Swift code is as it was, so nothing more is in step.
+            elif job["kind"] == "sync" or not old:
                 self.mark(listed["versions"] if job["kind"] == "sync" else self.listed()["versions"])
             else:
                 # Something else is still waiting to be synced. Only what this job changed is in step.
@@ -233,7 +244,8 @@ class Canvas:
     def check(self, job):
         """Runs the scripts and returns what they complain about, or None."""
         job["doing"] = "Checking"
-        for script in (["html-strings.mjs"], ["check-html.mjs", "--ignore-synced"]):
+        scripts = [["check-html.mjs", "--ignore-synced", "--preview"]] if job["kind"] == "preview" else [["html-strings.mjs"], ["check-html.mjs", "--ignore-synced"]]
+        for script in scripts:
             done = self.node(*script)
             if done.returncode:
                 return (done.stderr or done.stdout).strip()[-3000:]
@@ -263,7 +275,7 @@ class Canvas:
             if not any(path.is_relative_to(folder) for folder in [HTML, *APP, SYNCED]):
                 continue
             name, is_ = str(path.relative_to(PROJECT)), self.read(path)
-            if job["kind"] == "sync" and any(path.is_relative_to(folder) for folder in APP) and is_ != before.get(path):
+            if job["kind"] in ("sync", "preview") and any(path.is_relative_to(folder) for folder in APP) and is_ != before.get(path):
                 path.write_bytes(before[path]) if before.get(path) is not None else path.unlink(missing_ok=True)
                 continue
             if is_ != before.get(path):

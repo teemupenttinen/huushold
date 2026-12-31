@@ -2,7 +2,8 @@
 'use strict'
 
 const $ = selector => document.querySelector(selector)
-const live = new App($('#phone'))
+const live = new App($('#phone'), { frame: BARE })
+document.body.classList.toggle('bare', BARE)
 const byID = id => SCREENS.find(s => s.id === id)
 let current = SCREENS[0], view = 'app', stills = new Map()
 
@@ -16,14 +17,17 @@ function read() {
   const [, kind, id] = /^#(canvas|view)?[/-]?(.*)$/.exec(location.hash) ?? []
   view = kind === 'canvas' ? 'canvas' : 'app'
   document.body.dataset.view = view
-  for (const b of document.querySelectorAll('[data-view]')) if (b !== document.body) b.classList.toggle('on', b.dataset.view === view)
   const next = byID(id) ?? (id ? SCREENS[0] : current)
+  for (const b of document.querySelectorAll('[data-view]')) if (b !== document.body) b.classList.toggle('on', b.dataset.view === (view === 'canvas' && inSystem(next) ? 'system' : view))
   if (view === 'app' && (next !== current || !read.shown)) { show(live, next); read.shown = true }
+  const switched = inSystem(current) !== inSystem(next)
   current = next
-  if (view === 'canvas') { build(); if (id) reveal(next) }
+  if (switched) list()
+  if (view === 'canvas') { build(); if (id && !Links.using) reveal(next) }
   about()
   mark()
   fitPhone()
+  Compare.show()
 }
 const open = (id, where = view) => { const to = where === 'canvas' ? `#canvas-${id}` : `#view-${id}`; if (location.hash === to) { read.shown = false; read() } else location.hash = to }
 
@@ -31,18 +35,21 @@ function mark() {
   for (const b of document.querySelectorAll('#list button')) b.classList.toggle('on', b.dataset.id === current.id)
   for (const [id, still] of stills) still.el.classList.toggle('on', id === current.id)
 }
+/// The design system has the canvas to itself, and the app's views have it otherwise.
+const inSystem = s => s.group === SYSTEM
 const found = () => { const words = $('#search').value.toLowerCase().split(/\s+/).filter(Boolean); return SCREENS.filter(s => words.every(w => `${s.group} ${s.title} ${s.id} ${s.swift.join(' ')}`.toLowerCase().includes(w))) }
 function list() {
   const shown = found()
   $('#list').innerHTML = [...new Set(shown.map(s => s.group))].map(g => `<h2>${esc(g)}</h2>${shown.filter(s => s.group === g).map(s => `<button data-id="${s.id}">${esc(s.title)}</button>`).join('')}`).join('') || '<h2>No such view</h2>'
-  for (const [id, still] of stills) still.el.hidden = !shown.some(s => s.id === id)
+  for (const [id, still] of stills) still.el.hidden = !shown.some(s => s.id === id && ($('#search').value.trim() || (Links.using ? !inSystem(s) && still.el.querySelector('.phone').querySelector(Links.using.selector) : inSystem(s) === inSystem(current))))
   for (const row of document.querySelectorAll('.row-of')) row.hidden = !row.querySelector('.still:not([hidden])')
+  Links.bar()
   Notes.measure()
   mark()
 }
 
 function about() {
-  $('#about').innerHTML = `<h2>${esc(current.title)}</h2><p>SwiftUI: <code>${esc(current.swift.join(', '))}</code></p><div class="actions"><button data-do="reset">${view === 'app' ? 'Start this view again' : 'Open in the app'}</button><button data-do="name">Copy its name</button></div>`
+  $('#about').innerHTML = `<h2>${esc(current.title)}</h2><p>SwiftUI: <code>${esc(current.swift.join(', '))}</code></p><div class="actions">${inSystem(current) ? '' : `<button data-do="reset">${view === 'app' ? 'Start this view again' : 'Open in the app'}</button>`}<button data-do="name">Copy its name</button></div>${inSystem(current) && stills.size ? `<h2>Where it’s used</h2><div class="used">${Links.about() || 'Colours are linked from the parts that use them: pick a part of any view with Notes.'}</div>` : ''}`
 }
 
 // MARK: The canvas
@@ -95,7 +102,7 @@ function drawStills() {
       still.app ??= new App(still.el.querySelector('.phone'), { frame: true })
       show(still.app, byID(id))
     }
-    if (waiting.length) setTimeout(next); else { document.body.dataset.drawn = 'yes'; Notes.measure(); Notes.draw(); if (round === 1 && Notes.open) Notes.bring(Notes.open) }
+    if (waiting.length) setTimeout(next); else { document.body.dataset.drawn = 'yes'; Notes.measure(); Notes.draw(); about(); if (round === 1 && Notes.open) Notes.bring(Notes.open) }
   }
   delete document.body.dataset.drawn
   next()
@@ -122,32 +129,30 @@ function drawStills() {
     pointers.set(event.pointerId, is)
   })
   for (const end of ['pointerup', 'pointercancel']) addEventListener(end, event => { pointers.delete(event.pointerId); canvas.classList.remove('moving') })
-  canvas.addEventListener('click', event => { if (moved > 5 || Notes.click(event)) return; const still = event.target.closest('.still'); if (still) open(still.dataset.id, 'app') })
-  canvas.addEventListener('keydown', event => { const still = event.target.closest('.still'); if (still && event.key === 'Enter') open(still.dataset.id, 'app') })
+  canvas.addEventListener('click', event => { if (moved > 5 || Notes.click(event)) return; const still = event.target.closest('.still'); if (still) open(still.dataset.id, inSystem(byID(still.dataset.id)) ? 'canvas' : 'app') })
+  canvas.addEventListener('keydown', event => { const still = event.target.closest('.still'); if (still && event.key === 'Enter') open(still.dataset.id, inSystem(byID(still.dataset.id)) ? 'canvas' : 'app') })
 }
 
 // MARK: Design values, changed here first and then written into Palette.swift, Style.swift and app.css
 
-const VALUES = [
-  ['Colours', { ink: 'Text and dark buttons', snow: 'Page', paper: 'Text on dark buttons', violet: 'Accent', check: 'Tick', mist: 'Panel', field: 'Field', raised: 'Raised', butter: 'Warm panel', sun: 'Warm surface', muted: 'Muted text', faint: 'Faint text', hairline: 'Hairline', ring: 'Tick ring', 'anna-bg': 'First person', 'anna-ink': 'First person’s initial', 'mikko-bg': 'Second person', 'mikko-ink': 'Second person’s initial' }],
-  ['Sizes', { 'page-title': 'Page title', 'sheet-title': 'Sheet title', heading: 'Heading', 'row-title': 'Row title', 'section-gap': 'Between sections', 'page-side': 'Page margin', 'panel-radius': 'Panel corners' }],
-]
 const root = document.documentElement, original = {}
 for (const [, values] of VALUES) for (const name in values) original[name] = getComputedStyle(root).getPropertyValue('--' + name).trim()
-let changed = Object.fromEntries(Object.entries(saved.get('design', {})).filter(([name]) => name in original))
+let changed = Object.fromEntries(Object.entries(BARE ? {} : saved.get('design', {})).filter(([name]) => name in original))
 const valueOf = name => changed[name] ?? original[name]
 function setValue(name, value) {
   if (value === original[name]) delete changed[name]; else changed[name] = value
   name in changed ? root.style.setProperty('--' + name, value) : root.style.removeProperty('--' + name)
   saved.set('design', Object.keys(changed).length ? changed : null)
+  for (const [id, still] of stills) if (inSystem(byID(id))) still.app?.draw()
   Notes.measure()
+  Compare.after?.draw()
 }
 function design() {
   const row = (name, label) => {
     const value = valueOf(name), colour = value.startsWith('#')
     return `<label data-name="${name}" class="${name in changed ? 'changed' : ''}"><span>${esc(label)}</span>${colour ? `<input type="text" value="${value}" aria-label="${esc(label)}, hex"><input type="color" value="${value}">` : `<input type="range" min="${name.startsWith('page-side') ? 8 : 0}" max="${Math.max(48, parseInt(original[name]) * 2)}" value="${parseInt(value)}"><output>${parseInt(value)}</output>`}</label>`
   }
-  $('#design').innerHTML = `<h2>Design values</h2><p>Changes show in the app and on the whole canvas, and stay in this browser only.</p><div class="actions"><button data-do="copy-design">Copy changes</button><button data-do="undo-design">Undo all</button></div>${VALUES.map(([title, values]) => `<h2>${title}</h2>${Object.entries(values).map(([name, label]) => row(name, label)).join('')}`).join('')}`
+  $('#design').innerHTML = `<h2>Design values</h2><p>Changes show in the app and on the whole canvas, and stay in this browser only.</p><div class="actions"><button data-do="compare">Compare</button>${PUBLISHED ? '' : '<button data-do="apply-design">Make the change</button>'}<button data-do="copy-design">Copy changes</button><button data-do="undo-design">Undo all</button></div>${VALUES.map(([title, values]) => `<h2>${title}</h2>${Object.entries(values).map(([name, label]) => row(name, label)).join('')}`).join('')}`
 }
 $('#design').addEventListener('input', ({ target }) => {
   const label = target.closest('label'), { name } = label.dataset
@@ -185,13 +190,15 @@ live.drawn = () => { const { key, bridge } = AI, is = JSON.stringify([key.value.
 
 // MARK: Buttons
 
+const values = () => `Change these design values in the app and in html/app.css:\n${Object.keys(changed).map(n => `- ${n}: ${original[n]} → ${changed[n]}`).join('\n')}`
 const DO = {
   in: () => zoom(1.25), out: () => zoom(0.8), actual: () => zoom(1 / camera.z), fit: fitAll,
   full: button => { const on = $('#stage').classList.toggle('full'); button.setAttribute('aria-pressed', on) },
   design: button => { const on = document.body.classList.toggle('designing'); button.setAttribute('aria-pressed', on); saved.set('designing', on || null); if (on) design() },
   reset: () => { read.shown = false; open(current.id, 'app') },
   name: () => copy(`“${current.title}” (html/screens.js: ${current.id}, SwiftUI: ${current.swift.join(', ')})`, 'Copied. Paste it to Claude.'),
-  'copy-design': () => { const names = Object.keys(changed); if (!names.length) { toast('Nothing changed yet'); return } copy(`Change these design values in the app and in html/app.css:\n${names.map(n => `- ${n}: ${original[n]} → ${changed[n]}`).join('\n')}`, 'Copied. Paste it to Claude.') },
+  'copy-design': () => { if (Object.keys(changed).length) copy(values(), 'Copied. Paste it to Claude.'); else toast('Nothing changed yet') },
+  compare: () => Compare.open(), 'apply-design': () => { if (Object.keys(changed).length) Notes.values(values(), { ...changed }); else toast('Nothing changed yet') },
   'undo-design': () => { for (const name of Object.keys(changed)) setValue(name, original[name]); design() },
   notes: () => { Notes.pick(!Notes.picking || view !== 'canvas'); if (Notes.picking && view !== 'canvas') location.hash = `#canvas-${current.id}` },
   'copy-notes': () => copy(Notes.copied(), 'Copied. Paste it to Claude.'), 'undo-note': () => Notes.undo(),
@@ -207,10 +214,10 @@ document.addEventListener('click', event => {
   if (!button) return
   const { view: to, lang, do: work, id, ask: question } = button.dataset
   if (question) ask(question)
-  if (to) location.hash = to === 'canvas' ? '#canvas' : `#view-${current.id}`
+  if (to) { const id = inSystem(current) === (to === 'system') ? current.id : SCREENS.find(s => inSystem(s) === (to === 'system')).id; location.hash = to === 'app' ? `#view-${id}` : id === current.id ? '#canvas' : `#canvas-${id}` }
   if (lang) { LANG = lang; saved.set('lang', lang); language(); show(live, current); if (stills.size) drawStills() }
   if (work) DO[work](button)
-  if (id && button.closest('#list')) open(id)
+  if (id && button.closest('#list')) open(id, inSystem(byID(id)) ? 'canvas' : view)
 })
 $('#search').addEventListener('input', list)
 $('#search').addEventListener('keydown', event => { const [first] = found(); if (event.key === 'Enter' && first) open(first.id) })
@@ -231,14 +238,14 @@ async function watch() {
   setTimeout(watch, 1200)
 }
 
-Notes.start()
+if (!BARE) { Notes.start(); Compare.start(); Links.start() }
 for (const name in changed) setValue(name, changed[name])
-if (saved.get('designing')) DO.design($('[data-do=design]'))
+if (saved.get('designing') && !BARE) DO.design($('[data-do=design]'))
 { const source = saved.get('answers', PUBLISHED ? 'mock' : 'local'); Object.assign(live.store.prefs, { source: PUBLISHED && source === 'claude' ? 'mock' : source, claude: source === 'claude' && !PUBLISHED }) }
 language()
 list()
 addEventListener('hashchange', read)
 addEventListener('resize', fitPhone)
 read()
-AI.checkBridge(live)
-if (/^(?:localhost|127\.|\[::1\]|192\.168\.|10\.|.*\.local$)/.test(location.hostname)) watch()
+if (!BARE) AI.checkBridge(live)
+if (!BARE && /^(?:localhost|127\.|\[::1\]|192\.168\.|10\.|.*\.local$)/.test(location.hostname)) watch()
