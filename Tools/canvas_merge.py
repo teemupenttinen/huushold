@@ -2,7 +2,8 @@
 
 Two ways in: a branch that isn't merged yet, which is only looked at until "Merge" is pressed, and a merge, rebase or
 stash that git has already stopped in the middle of. Conflicts in html/ and in the Swift code about the same change are
-picked together. A conflict is picked whole or part by part (Tools/canvas_parts.py). Nothing is ever committed here.
+picked together. A conflict is picked whole or part by part (Tools/canvas_parts.py). What was picked is written in
+canvas-notes/merges/, for the same commit. Nothing is ever committed here.
 """
 
 import hashlib
@@ -10,11 +11,13 @@ import json
 import re
 import subprocess
 import tempfile
+import time
 from pathlib import Path
 
 from canvas_parts import VALUES, same_value, split, value
 
 SYNCED = "Tools/html-synced.json"
+RECORDS = "canvas-notes/merges"
 # Written by scripts from other files, so nobody has to pick between versions of these.
 GENERATED = {"html/strings.js", "html/prompts.js", SYNCED}
 START, BASE, MIDDLE, END = (re.compile(mark + r"( .*)?\r?\n?") for mark in (r"<{7}", r"\|{7}", r"={7}", r">{7}"))
@@ -344,22 +347,26 @@ class Merge:
             began = self.stopped() == "merge"
             if not began:
                 raise ValueError((done.stderr or done.stdout).decode("utf-8", "replace").strip()[-600:] or "Git couldn’t merge.")
+        record = self.record_name(plan) if plan["parts"] else None
+        told = record and self.record(plan, picks)
         # Git's own versions of the files, to put back with Undo when the merge was there before.
-        was = {name: self.read(name) for name in {*plan["files"], *GENERATED}}
+        was = {name: self.read(name) for name in {*plan["files"], *GENERATED, *([record] if record else [])}}
         try:
             for name, file in plan["files"].items():
                 self.write(name, self.solved(file, picks))
             self.synced(head, plan, self.alone(plan, picks))
+            if record:
+                self.write(record, told.encode("utf-8", "surrogateescape"))
             strings = self.node("html-strings.mjs")
-            self.git("add", "-A", "--", *sorted({*plan["files"], *(name for name in GENERATED if self.read(name) is not None)}))
+            self.git("add", "-A", "--", *sorted({*plan["files"], *([record] if record else []), *(name for name in GENERATED if self.read(name) is not None)}))
             check = self.node("check-html.mjs", "--ignore-synced")
         except BaseException:
             if began:
                 self.git("merge", "--abort", ok=None)
             else:
-                self.back(was, plan)
+                self.back(was, plan, record)
             raise
-        self.done = {"began": began, "head": head, "was": was, "plan": plan, "after": self.now()}
+        self.done = {"began": began, "head": head, "was": was, "plan": plan, "record": record, "after": self.now()}
         self.plans.clear()
         failed = strings if strings.returncode else check if check.returncode else None
         return (failed.stderr or failed.stdout).strip()[-1500:] if failed else None
@@ -376,6 +383,72 @@ class Merge:
             if not web or mixed and any(not files & web or not files - web for files in (plan["parts"][n]["files"] for n in parts)):
                 found |= names - web
         return found
+
+    # MARK: What was decided
+
+    def other(self, plan):
+        """The branch that comes in, as far as git knows its name."""
+        if plan["branch"]:
+            return plan["branch"]
+        said = self.project / self.out("rev-parse", "--git-path", "MERGE_MSG").strip()
+        found = re.match(r"Merge (?:remote-tracking )?branch '([^']+)'", said.read_text("utf-8", "replace")) if self.stopped() == "merge" and said.is_file() else None
+        return found[1] if found else None
+
+    def record_name(self, plan):
+        """A new file for the picks, named by the day and the branch."""
+        folder = self.project / RECORDS
+        if folder.is_symlink() or folder.parent.is_symlink():
+            raise ValueError("canvas-notes/ has a link in it, so the picks can’t be saved.")
+        about = re.sub(r"[^a-z0-9]+", "-", (self.other(plan) or self.stopped() or "merge").lower()).strip("-")[:50] or "merge"
+        name, n = f"{time.strftime('%Y-%m-%d')}-{about}", 1
+        while (folder / f"{name}{f'-{n}' if n > 1 else ''}.md").exists():
+            n += 1
+        return f"{RECORDS}/{name}{f'-{n}' if n > 1 else ''}.md"
+
+    def record(self, plan, picks):
+        """The picks to read later: for each part both versions, and which was kept."""
+        def shown(file, code):
+            code = code.strip("\n")
+            fence = "`" * max(3, 1 + max(map(len, re.findall("`+", code)), default=0))
+            kind = {".swift": "swift", ".css": "css", ".js": "js", ".md": "markdown"}.get(Path(file).suffix, "")
+            return f"{fence}{kind}\n{code}\n{fence}"
+
+        def line(pieces, i, side):
+            """The part with the rest of its line, or nothing when it isn't in this version."""
+            text = [p if isinstance(p, str) else p[side] for p in pieces]
+            whole = any(pieces[i][s].endswith("\n") for s in ("ours", "theirs"))
+            if whole:
+                return text[i]
+            return ("".join(text[:i]).rpartition("\n")[2] + text[i] + "".join(text[i + 1:]).partition("\n")[0]).strip()
+
+        names, other, kind = plan["names"], self.other(plan), self.stopped() or "merge"
+        here = self.out("rev-parse", "--abbrev-ref", "HEAD").strip()
+        moved = self.project / self.out("rev-parse", "--git-path", "rebase-merge/head-name").strip()
+        if kind == "rebase" and moved.is_file():
+            here = moved.read_text("utf-8", "replace").strip().removeprefix("refs/heads/")
+        # "Yours" says nothing to the next reader.
+        better = {"Yours": here if here != "HEAD" else "Yours", "The other branch": other or "The other version"}
+        names = {side: better.get(name, name) for side, name in names.items()}
+        title = f"Merge {other} into {here}" if other and here != "HEAD" else f"Conflicts in a {kind}" + (f" of {here}" if here != "HEAD" else "")
+        said = [f"# {title}", f"{time.strftime('%Y-%m-%d %H:%M')}. Picked on the canvas."]
+        for n, group in enumerate(plan["groups"], 1):
+            hunks = [h for h in group if h["file"] not in GENERATED]
+            files = dict.fromkeys(h["file"] for h in hunks)
+            said.append(f"## {n}. " + ", ".join(f"`{name}`" for name in files))
+            for part in sorted({p["part"] for h in hunks for p in h["pieces"] if isinstance(p, dict)}):
+                pick = picks[part]
+                said.append("**Kept " + {"o": names["ours"], "t": names["theirs"], "b": "both, one after the other"}.get(pick, f"a new value: {'#' if plan['parts'][part]['own'] and plan['parts'][part]['own']['kind'] == 'colour' else ''}{pick[1:]}") + "**")
+                for h in hunks:
+                    for i, piece in enumerate(h["pieces"]):
+                        if isinstance(piece, str) or piece["part"] != part:
+                            continue
+                        for side in ("ours", "theirs"):
+                            if piece.get("whole"):
+                                said.append(f"{names[side]}, `{h['file']}`: " + ("deleted" if piece["whole"][side] is None else "the whole file"))
+                            else:
+                                code = line(h["pieces"], i, side)
+                                said.append(f"{names[side]}, `{h['file']}`:" + (f"\n\n{shown(h['file'], code)}" if code.strip() else " left out"))
+        return "\n\n".join(said) + "\n"
 
     def synced(self, head, plan, alone):
         """html/ is in step with a Swift file when it was in both versions, and the pick was made for both at once."""
@@ -406,12 +479,14 @@ class Merge:
         if done["began"]:
             self.git("merge", "--abort")
         else:
-            self.back(done["was"], done["plan"])
+            self.back(done["was"], done["plan"], done["record"])
         self.done = None
 
-    def back(self, was, plan):
+    def back(self, was, plan, record):
         """The conflicts again, with what was in the files."""
         self.git("checkout", "--merge", "--", *plan["files"], ok=None)
+        if record:
+            self.git("rm", "-q", "--cached", "--ignore-unmatch", "--", record, ok=None)
         for name, data in was.items():
             self.write(name, data)
 

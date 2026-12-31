@@ -45,7 +45,7 @@ The `sync-canvas` skill (`.claude/skills/sync-canvas/SKILL.md`) has the steps fo
 
 ### Merge conflicts
 
-Pick the same version in Swift and in `html/`. The canvas does both at once, whole or part by part (`Tools/canvas_merge.py`, `Tools/canvas_parts.py`, `html/merge.js`). By hand, never merge `strings.js`, `prompts.js` or `Tools/html-synced.json`: take either version, then run the three scripts above.
+Pick the same version in Swift and in `html/`. The canvas does both at once, whole or part by part (`Tools/canvas_merge.py`, `Tools/canvas_parts.py`, `html/merge.js`). By hand, never merge `strings.js`, `prompts.js` or `Tools/html-synced.json`: take either version, then run the three scripts above. What was picked on the canvas, and what was left out, is in `canvas-notes/merges/`: read it before changing back something a merge decided.
 
 ### Trying a design first in HTML
 

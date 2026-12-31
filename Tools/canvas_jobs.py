@@ -89,7 +89,8 @@ class Canvas:
         try:
             if what == "merge":
                 self.log("canvas: merge")
-                return {"problem": self.merge.apply(body.get("key"), body.get("picks"))}
+                problem = self.merge.apply(body.get("key"), body.get("picks"))
+                return {"problem": problem, "record": self.merge.done["record"]}
             self.merge.undo()
             return {"ok": True}
         finally:

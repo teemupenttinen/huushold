@@ -133,7 +133,7 @@ const Merge = {
     if (!done) { toast(this.told.text); this.draw(); return }
     saved.set('merge', null)
     this.stop()
-    this.told = { bad: !!done.problem, text: done.problem ? `Merged, but the check found something to fix:\n${done.problem}` : 'Merged into your files. Look through it, then commit it in Git.' }
+    this.told = { bad: !!done.problem, text: (done.problem ? `Merged, but the check found something to fix:\n${done.problem}` : 'Merged into your files. Look through it, then commit it in Git.') + (done.record ? `\nYour picks are in ${done.record}.` : '') }
     try { sessionStorage.setItem('huushold.merged', JSON.stringify(this.told)) } catch { /* private window */ }
     Notes.poll()
     this.side()

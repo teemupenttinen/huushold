@@ -39,6 +39,8 @@ Changed: `html/app.css`, `Huushold/UI/Style.swift`
 
 Leave out the last line when no file changed. A new note needs only `view: home` between two `---` lines and a `## You` or `## Claude` part. Name it with lowercase letters, numbers and hyphens. Delete a note only when asked.
 
+`canvas-notes/merges/` isn't notes: it has what was picked in each merge conflict on the canvas, with both versions. Read it to see which version was kept, and leave the files as they are.
+
 ## Finish
 
 Never edit `html/strings.js`, `html/prompts.js` or `Tools/html-synced.json` by hand. When you can run commands:
