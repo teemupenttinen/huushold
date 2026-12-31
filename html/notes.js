@@ -1,5 +1,6 @@
 // Notes on the canvas: pick a section or an element of any view, write about it, and have Claude on this computer answer or change it.
-// Part of the page around the phone, not of the app. canvas.js starts it. Notes stay in this browser.
+// Part of the page around the phone, not of the app. canvas.js starts it.
+// With the bridge each note is a Markdown file in canvas-notes/. This browser keeps a copy, what is being typed, and everything when there's no bridge.
 'use strict'
 
 const Notes = {
@@ -14,7 +15,7 @@ const Notes = {
   boxes: new Map(),
   hovered: null,
 
-  keep() { saved.set('notes', this.all.length ? this.all : null); try { this.open ? sessionStorage.setItem('huushold.note', this.open) : sessionStorage.removeItem('huushold.note') } catch { /* private window */ } },
+  keep() { saved.set('notes', this.all.length ? this.all : null); if (this.filed && this.unsaved()) this.file(); try { this.open ? sessionStorage.setItem('huushold.note', this.open) : sessionStorage.removeItem('huushold.note') } catch { /* private window */ } },
   find(id) { return this.all.find(n => n.id === id) },
   phone(note) { return stills.get(note.screen)?.el.querySelector('.phone') },
 
@@ -116,7 +117,7 @@ const Notes = {
     if (!this.picking) return false
     const target = this.under(event)
     if (!target) { this.show(null); return true }
-    const at = this.place(target.el, target.phone), note = { id: uid(), screen: target.screen, at, from: at, label: this.name(target.el), turns: [], draft: '', created: Date.now() }
+    const at = this.place(target.el, target.phone), note = { id: this.newID(target.screen), screen: target.screen, at, from: at, label: this.name(target.el), turns: [], draft: '', created: Date.now() }
     this.show(null)
     this.all.push(note)
     this.hover(null)
@@ -127,7 +128,7 @@ const Notes = {
   /// Opens a note's card and closes the one before. What was typed there is kept, and an empty note goes away.
   show(id) {
     const before = this.find(this.open)
-    if (before && before.id !== id) { if (before.draft.trim()) this.say(before); else if (!before.turns.length) this.all = this.all.filter(n => n !== before) }
+    if (before && before.id !== id) { if (before.draft.trim()) this.say(before); else if (!before.turns.length && !before.version) this.all = this.all.filter(n => n !== before) }
     this.open = id
     this.keep()
     this.measure()
@@ -137,6 +138,7 @@ const Notes = {
   /// To a note from the side, with its element in sight.
   go(id) {
     const note = this.find(id)
+    if (!byID(note.screen)) { toast(`The view “${note.screen}” is no longer on the canvas`); return }
     this.show(id)
     if (view === 'canvas' && !stills.get(note.screen)?.el.hidden) { reveal(byID(note.screen)); this.bring(id) } else { if (stills.get(note.screen)?.el.hidden) { $('#search').value = ''; list() } open(note.screen, 'canvas'); setTimeout(() => this.bring(id), 50) }
   },
@@ -216,7 +218,7 @@ const Notes = {
     const written = this.all.filter(n => n.turns.length || n.draft)
     document.body.classList.toggle('has-notes', !!written.length || this.picking || !!this.removed)
     this.sync()
-    $('#notes').innerHTML = `<h2>Notes</h2><p>${this.picking ? 'Click any part of a view to write about it. Esc stops.' : 'Click <b>Notes</b> above, then any part of a view.'} Notes stay in this browser.${PUBLISHED ? ' Claude answers only in the copy on your own computer.' : ''}</p>
+    $('#notes').innerHTML = `<h2>Notes</h2><p>${this.picking ? 'Click any part of a view to write about it. Esc stops.' : 'Click <b>Notes</b> above, then any part of a view.'} ${this.filed ? 'Notes are saved in <code>canvas-notes/</code>.' : 'Notes stay in this browser.'}${PUBLISHED ? ' Claude answers only in the copy on your own computer.' : ''}</p>${this.fileError ? `<p class="bad">Not saved in canvas-notes/ yet: ${esc(this.fileError)}</p>` : ''}${this.unread.length ? `<p class="bad">Not shown, because <code>view</code> is missing at the top: ${esc(this.unread.join(', '))}</p>` : ''}
       ${written.length || this.removed ? `<div class="actions">${written.length ? '<button data-do="copy-notes">Copy notes</button>' : ''}${this.removed ? '<button data-do="undo-note">Undo delete</button>' : ''}</div>` : ''}
       ${written.map(note => { const error = this.errors.get(note.id), said = note.turns.find(t => t.by === 'you')?.text ?? note.draft; return `<button class="note ${note.id === this.open ? 'on' : ''}" data-note="${esc(note.id)}"><small>${this.all.indexOf(note) + 1} · ${esc(byID(note.screen)?.title ?? note.screen)} · ${esc(note.label)}</small><span>${esc(said)}</span>${note.job ? '<small>Claude is on it…</small>' : error ? '<small class="bad">No answer</small>' : note.turns.at(-1)?.by === 'claude' ? `<small class="good">${note.turns.at(-1).files?.length ? 'Changed' : 'Claude answered'}</small>` : ''}</button>` }).join('')}`
   },
@@ -228,7 +230,7 @@ const Notes = {
   },
   /// A note about the values tried under Design, which goes straight to Claude.
   values(text, tried) {
-    const at = { path: [], tag: 'DIV', cls: 'phone', id: '', text: '' }, note = { id: uid(), screen: 'ds-colours', at, from: at, label: 'Design values', turns: [], draft: text, tried, created: Date.now() }
+    const at = { path: [], tag: 'DIV', cls: 'phone', id: '', text: '' }, note = { id: this.newID('ds-colours'), screen: 'ds-colours', at, from: at, label: 'Design values', turns: [], draft: text, tried, created: Date.now() }
     this.all.push(note)
     this.begin(note, 'change')
     this.go(note.id)
@@ -252,7 +254,7 @@ const Notes = {
       this.aim(note, at, phone)
     },
     save(note) { if (this.say(note)) this.refresh(); else this.show(null) },
-    remove(note) { if (note.job) { this.call({ do: 'stop', id: note.job }).catch(() => {}); delete note.job } this.errors.delete(note.id); this.removed = { note, at: this.all.indexOf(note) }; this.all = this.all.filter(n => n !== note); this.show(null) },
+    remove(note) { if (note.job) { this.call({ do: 'stop', id: note.job }).catch(() => {}); delete note.job } this.errors.delete(note.id); this.removed = { note }; if (note.version) { this.gone[note.id] = note.version; saved.set('notes-gone', this.gone) } this.all = this.all.filter(n => n !== note); this.show(null) },
     stop(note) { if (note.job) this.call({ do: 'stop', id: note.job }).catch(error => toast(error.message)).then(() => this.poll()) },
     ask(note) { this.begin(note, 'ask') },
     change(note) { this.begin(note, 'change') },
@@ -262,7 +264,115 @@ const Notes = {
     apply(note) { note.draft = 'Make this preview in the app too.'; this.begin(note, 'change') },
     revert(note, button) { this.undoChange(button.dataset.job) },
   },
-  undo() { const { note, at } = this.removed; this.all.splice(at, 0, note); this.removed = null; this.show(note.id) },
+  undo() {
+    const { note } = this.removed
+    delete this.gone[note.id]
+    saved.set('notes-gone', this.gone)
+    // Its file may be gone already, so it's saved as a new one.
+    delete note.version
+    delete note.saved
+    this.all.push(note)
+    this.order()
+    this.removed = null
+    this.show(note.id)
+  },
+
+  // MARK: Files in canvas-notes/
+
+  /// Whether the bridge keeps the notes as files, why it couldn't, and files that aren't notes.
+  filed: false,
+  fileError: null,
+  unread: [],
+  /// Deleted here, with the version that was deleted, until the file is gone too.
+  gone: saved.get('notes-gone', {}),
+
+  newID: screen => `${screen}-${uid()}`.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 70),
+  order() { this.all.sort((a, b) => a.created - b.created) },
+  /// What a file holds of a note. What is being typed and jobs under way stay in the browser.
+  core: note => JSON.stringify([note.screen, note.label, note.at, note.from, note.turns.map(t => [t.by, t.text.trim(), t.asked ?? null, t.kind ?? null, t.job ?? null, t.files ?? []])]),
+  unsaved() { return Object.keys(this.gone).length > 0 || this.all.some(n => n.turns.length && n.saved !== this.core(n)) },
+
+  markdown(note) {
+    // A line that would read as the file's own marks gets a backslash.
+    const s = byID(note.screen), plain = text => text.trim().replace(/^(?=\\*(?:## (?:You|Claude)\s*$|<!-- \{|Changed: `))/gm, '\\')
+    return `---\nview: ${note.screen}\npart: ${JSON.stringify(note.label)}\ncreated: ${new Date(note.created).toISOString()}\nat: ${JSON.stringify(note.at)}\nfrom: ${JSON.stringify(note.from)}\n---\n\n# ${s?.title ?? note.screen}: ${note.label}\n\nSwiftUI: ${s?.swift.map(n => '`' + n + '`').join(', ') ?? ''}\n` + note.turns.map(turn => {
+      const more = Object.fromEntries(['asked', 'kind', 'job'].filter(k => turn[k]).map(k => [k, turn[k]]))
+      return `\n## ${turn.by === 'claude' ? 'Claude' : 'You'}\n${Object.keys(more).length ? `<!-- ${JSON.stringify(more)} -->\n` : ''}\n${plain(turn.text)}\n${turn.files?.length ? `\nChanged: ${turn.files.map(f => '`' + f + '`').join(', ')}\n` : ''}`
+    }).join('')
+  },
+  /// A note from its file, which a person or another Claude may have written. Null without a view.
+  parse(id, text) {
+    const [, top, body] = text.replace(/\r\n?/g, '\n').match(/^---\n([\s\S]*?)\n---\n?([\s\S]*)$/) ?? [], head = {}
+    for (const line of top?.split('\n') ?? []) { const [, key, value] = line.match(/^(\w+):\s*(.*)$/) ?? []; if (key) try { head[key] = JSON.parse(value) } catch { head[key] = value.trim() } }
+    if (typeof head.view !== 'string' || !head.view) return null
+    const whole = { path: [], tag: 'DIV', cls: 'phone', id: '', text: '' }
+    const at = a => a && Array.isArray(a.path) && a.path.every(Number.isInteger) && /^[\w-]+$/.test(a.tag) ? { path: a.path, tag: a.tag, cls: String(a.cls ?? ''), id: String(a.id ?? ''), text: String(a.text ?? '') } : whole
+    const turns = body.split(/^(?=## (?:You|Claude)\s*$)/m).filter(part => /^## (?:You|Claude)\s*(?:\n|$)/.test(part)).map(part => {
+      const [first, ...lines] = part.trim().split('\n'), turn = { by: first.includes('Claude') ? 'claude' : 'you' }
+      const more = lines[0]?.match(/^<!-- (\{.*\}) -->$/)
+      if (more) { lines.shift(); try { const { asked, kind, job } = JSON.parse(more[1]); Object.assign(turn, asked && { asked: String(asked) }, kind && { kind: String(kind) }, job && { job: String(job) }) } catch { /* written by hand */ } }
+      if (/^Changed: `/.test(lines.at(-1) ?? '')) turn.files = [...lines.pop().matchAll(/`([^`]+)`/g)].map(m => m[1])
+      return { ...turn, text: lines.join('\n').trim().replace(/^\\(?=\\*(?:## (?:You|Claude)\s*$|<!-- \{|Changed: `))/gm, '') }
+    }).filter(turn => turn.text || turn.files)
+    return { id, screen: head.view, label: String(head.part ?? 'Whole view'), at: at(head.at), from: at(head.from ?? head.at), created: Date.parse(head.created) || Date.now(), turns, draft: '' }
+  },
+
+  /// Brings the notes here and their files in step, one round at a time.
+  async file() {
+    if (this.filing) { this.again = true; return }
+    this.filing = true
+    this.again = false
+    const error = this.fileError
+    try {
+      this.read((await this.call({ do: 'notes' })).notes)
+      for (const [id, was] of Object.entries(this.gone)) {
+        const { changed } = await this.call({ do: 'note', id, was, text: null })
+        if (changed) toast('That note was changed in its file, so it came back')
+        if (changed) this.again = true
+        delete this.gone[id]
+        saved.set('notes-gone', this.gone)
+      }
+      for (const note of [...this.all]) {
+        const core = this.core(note)
+        if (!note.turns.length || note.saved === core || this.unread.includes(note.id + '.md')) continue
+        const done = await this.call({ do: 'note', id: note.id, was: note.version ?? null, text: this.markdown(note) })
+        if (done.changed) { this.again = true; continue }
+        // Deleted while it was being saved.
+        if (note.id in this.gone || !this.all.includes(note)) { if (this.removed?.note === note) this.gone[note.id] = done.version; this.again = true }
+        Object.assign(note, { version: done.version, saved: core })
+      }
+      this.fileError = null
+    } catch (problem) { this.fileError = problem.message }
+    this.filing = false
+    saved.set('notes', this.all.length ? this.all : null)
+    if (error !== this.fileError) this.list()
+    if (this.again && !this.fileError) this.file()
+  },
+  read(files) {
+    let news = false
+    const unread = []
+    for (const [id, { text, version }] of Object.entries(files)) {
+      const note = this.find(id)
+      if (id in this.gone || note?.version === version) continue
+      const is = this.parse(id, text)
+      if (!is) { unread.push(id + '.md'); continue }
+      news = true
+      if (!note) { this.all.push(Object.assign(is, { version, saved: this.core(is) })); continue }
+      // Written in both places: the file's turns, then what is only here.
+      const core = this.core(is), old = note.saved ? JSON.parse(note.saved)[4].length : 0, same = (a, b) => a.job && b.job ? a.job === b.job : a.by === b.by && a.text.trim() === b.text
+      const added = note.turns.slice(old).filter(turn => !is.turns.some(t => same(turn, t))), moved = note.saved && JSON.stringify(JSON.parse(note.saved).slice(0, 4)) !== JSON.stringify(JSON.parse(this.core(note)).slice(0, 4))
+      Object.assign(note, moved ? {} : { screen: is.screen, label: is.label, at: is.at, from: is.from }, { turns: [...is.turns, ...added], created: is.created, version, saved: core })
+    }
+    for (const note of [...this.all]) if (note.version && !(note.id in files)) {
+      news = true
+      // Its file was deleted. What isn't in the file yet is kept.
+      if (note.draft.trim() || note.job || note.sending || note.saved !== this.core(note)) { delete note.version; delete note.saved; continue }
+      this.all = this.all.filter(n => n !== note)
+      if (this.open === note.id) this.open = null
+    }
+    if (String(unread) !== String(this.unread)) { this.unread = unread; news = true }
+    if (news) { this.order(); this.refresh() }
+  },
 
   /// One request to the bridge on this computer. It works in the background, so the page can reload meanwhile.
   async call(body) {
@@ -303,6 +413,7 @@ const Notes = {
   take(state) {
     const before = JSON.stringify(this.state)
     this.state = state
+    this.filed = !!state.notes
     for (const note of this.all) if (note.job) {
       const job = state.jobs[note.job]
       if (job?.state === 'running') continue
@@ -313,6 +424,11 @@ const Notes = {
       delete note.job
     }
     if (JSON.stringify(state) !== before) this.refresh()
+    // Files written, changed or deleted by someone else, or not saved yet.
+    if (this.filed) {
+      const known = Object.fromEntries(this.all.filter(n => n.version).map(n => [n.id, n.version])), ids = Object.keys(state.notes).filter(id => !this.unread.includes(id + '.md') || known[id])
+      if (this.unsaved() || this.unread.some(name => !(name.slice(0, -3) in state.notes)) || JSON.stringify(state) !== before || ids.length !== Object.keys(known).length || ids.some(id => known[id] !== state.notes[id])) this.file()
+    }
   },
   /// Whether the canvas is in step with the app.
   sync() {

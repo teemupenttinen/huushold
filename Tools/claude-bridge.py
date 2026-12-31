@@ -20,6 +20,7 @@ Then turn on Settings → Developer → "Use Claude on this Mac" in the app.
 It also shows the HTML version of the app (html/) at http://127.0.0.1:8787, where Ask can use Claude the same way.
 Notes on its canvas can ask Claude about the code and have it change both html/ and the app. When the app's Swift code is
 edited, html/ is brought in step after a minute without changes. --no-sync leaves that to a button. See canvas_jobs.py.
+The notes are saved as Markdown files in canvas-notes/.
 """
 
 import argparse
@@ -256,6 +257,13 @@ class Handler(BaseHTTPRequestHandler):
         what, id = body.get("do"), body.get("id")
         if what in ("ask", "preview", "change", "sync"):
             return self.send_json(200, {"id": CANVAS.start(what, body.get("input"))})
+        if what == "notes":
+            return self.send_json(200, {"notes": CANVAS.notes()})
+        if what == "note":
+            try:
+                return self.send_json(200, CANVAS.save_note(id, body.get("text"), body.get("was")))
+            except (OSError, ValueError) as error:
+                return self.send_json(400, {"error": {"message": str(error)}})
         if what == "stop":
             CANVAS.stop(id)
         elif what == "undo":

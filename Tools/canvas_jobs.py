@@ -7,9 +7,13 @@
 
 Claude works as .claude/skills/sync-canvas/SKILL.md and CLAUDE.md say. It gets no commands to run, only files, and only
 in html/ and the app's three folders. This file runs the checks afterwards. Changes can be stopped and undone.
+
+The notes are files too: canvas-notes/<id>.md, one for each. The page writes them through here and follows changes to them.
 """
 
+import hashlib
 import json
+import re
 import shutil
 import subprocess
 import threading
@@ -21,6 +25,8 @@ PROJECT = Path(__file__).resolve().parent.parent
 HTML = PROJECT / "html"
 APP = [PROJECT / name for name in ("Huushold", "HuusholdWidget", "HuusholdShare")]
 SYNCED = PROJECT / "Tools" / "html-synced.json"
+NOTES = PROJECT / "canvas-notes"
+NOTE_ID = re.compile(r"[a-z0-9][a-z0-9-]{0,79}")
 GENERATED = [HTML / "strings.js", HTML / "prompts.js"]
 SOURCES = {".swift", ".js", ".css", ".html", ".xcstrings", ".strings", ".json", ".plist", ".txt", ".md"}
 # How long the files have to stay the same before a sync, so it doesn't start in the middle of an edit.
@@ -57,6 +63,7 @@ class Canvas:
         self.writing = threading.Lock()
         self.behind = []  # Swift files changed since html/ was last in step
         self.sync_id = None
+        self.saving = threading.Lock()
         self.failed = None  # The state of the files a sync already failed with, so it isn't tried over and over
 
     # MARK: Asked by the page
@@ -64,7 +71,48 @@ class Canvas:
     def state(self):
         now = {id: {k: job[k] for k in ("kind", "state", "text", "doing", "files", "undo")} for id, job in list(self.jobs.items())}
         writing = any(job["kind"] != "ask" and job["state"] == "running" for job in now.values())
-        return {"jobs": now, "writing": writing, "behind": self.behind, "auto": self.auto, "sync": self.sync_id}
+        return {"jobs": now, "writing": writing, "behind": self.behind, "auto": self.auto, "sync": self.sync_id,
+                "notes": {id: note["version"] for id, note in self.notes().items()}}
+
+    # MARK: Notes
+
+    @staticmethod
+    def version(data):
+        return hashlib.sha256(data).hexdigest()[:16]
+
+    def notes(self):
+        """The notes in canvas-notes/. Links and other files aren't notes."""
+        found = {}
+        for path in sorted(NOTES.glob("*.md")):
+            if NOTE_ID.fullmatch(path.stem) and path.is_file() and not path.is_symlink():
+                data = self.read(path)
+                if data is not None and len(data) < 1_000_000:
+                    found[path.stem] = {"text": data.decode("utf-8", "replace"), "version": self.version(data)}
+        return found
+
+    def save_note(self, id, text, was):
+        """Writes a note, or deletes it when the text is None. Only over the version the page has seen, so nothing
+        written in the file meanwhile is lost."""
+        if not isinstance(id, str) or not NOTE_ID.fullmatch(id) or not (text is None or isinstance(text, str) and len(text) < 500_000):
+            raise ValueError("This note can’t be saved.")
+        path = NOTES / f"{id}.md"
+        with self.saving:
+            if NOTES.is_symlink() or path.is_symlink():
+                raise ValueError("canvas-notes/ has a link in it, so the note can’t be saved.")
+            is_ = self.read(path)
+            if text is None and is_ is None:
+                return {"version": None}
+            if (self.version(is_) if is_ is not None else None) != was:
+                return {"changed": True}
+            if text is None:
+                path.unlink()
+                return {"version": None}
+            data = text.encode("utf-8", "replace")
+            NOTES.mkdir(exist_ok=True)
+            part = NOTES / f".{id}.part"
+            part.write_bytes(data)
+            part.replace(path)
+            return {"version": self.version(data)}
 
     def start(self, kind, input=None):
         id = uuid.uuid4().hex

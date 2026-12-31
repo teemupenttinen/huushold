@@ -39,6 +39,10 @@ A native iOS app (SwiftUI) for two people running a home, with a widget and a sh
 
 The `sync-canvas` skill (`.claude/skills/sync-canvas/SKILL.md`) has the steps for both directions. `Tools/claude-bridge.py` gives the same skill to Claude when someone presses **Make the change** in a note on the canvas, and when Swift code is edited while it runs. If the bridge is running with its own syncing while you change Swift code, it may update `html/` at the same time, so look at the files again before you edit them.
 
+### Notes from the canvas
+
+`canvas-notes/` has the notes written on the canvas, one Markdown file each. Read them when asked about notes or feedback on the design. The skill says how to answer in them. The canvas shows changes to the files by itself.
+
 ### Trying a design first in HTML
 
 When asked to try something out, change only `html/` and say that the app doesn't have it yet. Once it's approved, write the same into SwiftUI. Text pasted from **Copy changes** in the page lists design values to change in both `Palette.swift` or `Style.swift` and `html/app.css`.

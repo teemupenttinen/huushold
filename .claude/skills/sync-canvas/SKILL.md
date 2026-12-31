@@ -1,6 +1,6 @@
 ---
 name: sync-canvas
-description: Keeps Huushold's SwiftUI app and its HTML version (html/, the design canvas) the same, in both directions. Use after any change to the app's Swift views, texts, colours, sample data or behaviour, when Tools/check-html.mjs says html/ is behind the app, when asked to sync the canvas, and when a change or a copied note comes from the canvas and has to reach the app.
+description: Keeps Huushold's SwiftUI app and its HTML version (html/, the design canvas) the same, in both directions. Use after any change to the app's Swift views, texts, colours, sample data or behaviour, when Tools/check-html.mjs says html/ is behind the app, when asked to sync the canvas, when a change or a copied note comes from the canvas and has to reach the app, and when asked to read, answer or carry out the notes in canvas-notes/.
 ---
 
 # Keep the app and the canvas the same
@@ -20,6 +20,24 @@ The app is SwiftUI (`Huushold/`, `HuusholdWidget/`, `HuusholdShare/`). `html/` i
 2. Make the change in `html/` and the same change in SwiftUI. Use the values in `Palette.swift` and `Style.swift`, and change those only when the request is about the whole app. Follow the Swift code around it.
 3. If the request says to try something, or to change only the canvas, change only `html/` and say that the app doesn't have it yet.
 4. A new text needs an entry in `Huushold/Localizable.xcstrings`, with its Finnish.
+
+## Notes in canvas-notes/
+
+This is for work in the whole project. When the canvas itself runs you, the note is already given to you and the answer is saved for you, so leave these files alone.
+
+Each file is one note. `view` at the top is the id in `html/screens.js`, `part` is what was picked, and `at` is its place in the view. The conversation follows under `## You` and `## Claude`. A note whose last part is `## You` has no answer yet. Many notes are only thoughts, so change something only when the person you work for asks you to carry notes out.
+
+To answer, add to the end of the file and leave the rest as it is:
+
+```markdown
+## Claude
+
+What you did or found, briefly.
+
+Changed: `html/app.css`, `Huushold/UI/Style.swift`
+```
+
+Leave out the last line when no file changed. A new note needs only `view: home` between two `---` lines and a `## You` or `## Claude` part. Name it with lowercase letters, numbers and hyphens. Delete a note only when asked.
 
 ## Finish
 
