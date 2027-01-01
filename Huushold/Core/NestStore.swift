@@ -86,6 +86,8 @@ final class NestStore: CloudReplica {
     var showSettings = false
     /// A note just started. It joins the board once something is written in it.
     var newNote: NestList?
+    /// A message just started, the same way.
+    var newLetter: Letter?
     /// The note just archived or deleted, for Undo.
     private(set) var removedNote: RemovedNote?
     /// The task just deleted, for Undo.
@@ -886,6 +888,7 @@ final class NestStore: CloudReplica {
         removedTask = nil
         removedNote = nil
         newNote = nil
+        newLetter = nil
         demo = false
         UserDefaults.standard.set(false, forKey: "exampleBoard")
     }

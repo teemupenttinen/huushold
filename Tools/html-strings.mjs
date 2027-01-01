@@ -81,7 +81,7 @@ export function buildPrompts() {
   const proposal = literal(agent.slice(agent.indexOf('static let proposalTool = ') + 26), names)
   const prompts = {
     agent: text(client, 'static let agentInstructions'), sorting: text(client, 'private static let sorting'), capture: line(client, 'case .capture:'), spoken: text(client, 'case .spoken:'),
-    proposals: text(client, 'let proposals ='), search: text(web, '"instructions":'), ahead: text(read('Huushold/Ask/AheadWriter.swift'), 'static func instructions'), shared: text(read('Huushold/Ask/SharedSuggestions.swift'), '"instructions":'),
+    proposals: text(client, 'let proposals ='), search: text(web, '"instructions":'), ahead: text(read('Huushold/Ask/AheadWriter.swift'), 'static func instructions'), shared: text(read('Huushold/Ask/SharedSuggestions.swift'), '"instructions":'), letter: text(read('Huushold/Ask/LetterWriter.swift'), 'static let instructions'),
     model: line(read('Huushold/Identity/OpenAIKey.swift'), 'static let suggestedModel ='), proposal, tools,
   }
   return '// Made from Huushold/Ask/*.swift by Tools/html-strings.mjs. Don’t edit by hand.\n' + `window.PROMPTS = ${JSON.stringify(prompts, null, 1)}\n`

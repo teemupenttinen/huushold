@@ -98,7 +98,7 @@ function heavyCard(r) {
   return `<div class="v g10" style="padding:10px 0"><div class="h top g14"><span class="w22 violet" style="padding-top:2px">${icon('sparkles', 17)}</span><span class="v g4 grow"><span class="s17 w4">${esc(r.title)}</span><span class="detail">${esc([D(`Heavy for ${r.owner} this week`, `${r.owner}: painaa tällä viikolla`), L('%lld min', r.minutes)].join(' · '))}</span></span></div>
     <div class="h g8" style="padding-left:36px">${little(D('I’ll do it this time', 'Hoidan tällä kertaa'), () => { const from = r.owner; r.owner = store.me; store.help.done = { text: D(`You’re on “${r.title}” this time. ${from} can see it.`, `Hoidat tällä kertaa: ${r.title}. ${from} näkee tämän.`), undo: () => { r.owner = from } } }, { dark: true, id: 'help.routine' })}${little(L('Not now'), () => { store.help.later[r.id] = true }, { id: 'help.later' })}</div></div>`
 }
-const helpLinks = store => !store.help ? '' : linkRow(L('Responsibilities'), 'person.2', () => store.path.push({ name: 'areas' }), 'duties.open') + linkRow(L('What’s heavy this week?'), 'heart', () => A.present('helpweek'), 'help.week') + linkRow(L('Messages together'), 'bubble.left', () => store.path.push({ name: 'messages' }), 'letters.open')
+const helpLinks = store => !store.help ? '' : linkRow(L('Responsibilities'), 'person.2', () => store.path.push({ name: 'areas' }), 'duties.open') + linkRow(L('What’s heavy this week?'), 'heart', () => A.present('helpweek'), 'help.week')
 
 /// On a task's page: taking it, or for its owner how much the other one is asked in.
 function helpTask(store, task) {
@@ -106,15 +106,14 @@ function helpTask(store, task) {
   if (!area || task.completed) return ''
   const open = `<button class="h g8 s15 w4 muted m36" ${tap(() => A.push('area', area.id), 'area.open')}>${icon(area.icon, 15)}${esc(area.title)}</button>`
   const doing = task.owner === store.me ? `<button class="h m44 s16 w4" role="switch" aria-checked="${!!task.doing}" ${tap(() => { task.doing = !task.doing }, 'task.doing')}><span class="grow">${X('I’m on it now', 'Työn alla nyt')}</span><span class="toggle ${task.doing ? 'on' : ''}"></span></button>` : task.doing ? `<span class="h g8 s15 violet">${icon('clock', 15)}${X(`${task.owner} is on it now`, `${task.owner} tekee tätä nyt`)}</span>` : ''
-  const write = `<div>${little(D('Write a message together', 'Kirjoittakaa viesti yhdessä'), () => startMessage(store, { to: '', about: task.title, duty: area.id }), { id: 'message.fromTask' })}</div>`
   if (task.helping) return `${open}${doing}<p class="s15 w4 muted">${X(`${task.owner} is helping ${task.helping}.`, `${task.owner} hoitaa tämän. Vastuu: ${task.helping}.`)}</p>`
   if (task.owner !== store.me) {
     const why = helpReason(store, task)
-    return open + doing + helpDone(store) + (why ? `<div class="panel v g12">${when(why.text, `<p class="s15 w4">${esc(why.text)}</p>`)}<div>${little(openSteps(task, task.owner).length ? D('Take a part', 'Otan osan') : D('I’ll do this', 'Hoidan tämän'), () => offerHelp(store, task), { dark: true, id: 'help.take' })}</div></div>` : '') + write
+    return open + doing + helpDone(store) + (why ? `<div class="panel v g12">${when(why.text, `<p class="s15 w4">${esc(why.text)}</p>`)}<div>${little(openSteps(task, task.owner).length ? D('Take a part', 'Otan osan') : D('I’ll do this', 'Hoidan tämän'), () => offerHelp(store, task), { dark: true, id: 'help.take' })}</div></div>` : '')
   }
   if (area.owner !== store.me) return open + doing
   return `${open}${doing}<div class="panel v g10"><span class="s15">${X('Would you like help?', 'Kaipaatko apua?')}</span>${segments([['show', D('Can help', 'Voi auttaa')], ['ask', D('I’d like help', 'Toivon apua')], ['own', D('I’ll do it', 'Hoidan itse')]], task.help, v => { task.help = v }, 'help.choose')}
-    <button class="h m44 s15 w4" role="switch" aria-checked="${!!task.waiting}" ${tap(() => { task.waiting = task.waiting ? null : now() }, 'help.waiting')}><span class="grow">${X('Waiting for a reply', 'Odottaa vastausta')}</span><span class="toggle ${task.waiting ? 'on' : ''}"></span></button><p class="detail">${X(`${store.partner} always sees what’s open, whichever you choose.`, `${store.partner} näkee keskeneräiset aina, valitsitpa minkä tahansa.`)}</p></div>${write}`
+    <button class="h m44 s15 w4" role="switch" aria-checked="${!!task.waiting}" ${tap(() => { task.waiting = task.waiting ? null : now() }, 'help.waiting')}><span class="grow">${X('Waiting for a reply', 'Odottaa vastausta')}</span><span class="toggle ${task.waiting ? 'on' : ''}"></span></button><p class="detail">${X(`${store.partner} always sees what’s open, whichever you choose.`, `${store.partner} näkee keskeneräiset aina, valitsitpa minkä tahansa.`)}</p></div>`
 }
 
 // MARK: Pages

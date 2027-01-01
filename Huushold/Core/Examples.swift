@@ -97,6 +97,15 @@ extension Board {
             KeyDate(title: String(localized: "Car inspection"), kind: .inspection, day: ahead(27), lead: 30),
             KeyDate(title: String(localized: "Mikko’s passport"), kind: .passport, day: ahead(84), years: 5, lead: 90),
         ]
+        b.letters = [
+            Letter(
+                to: String(localized: "Daycare"), about: String(localized: "Ella’s meeting"), by: "Anna",
+                ideas: [
+                    Letter.Idea(who: "Anna", text: String(localized: "Tuesday afternoon works for both of us")),
+                    Letter.Idea(who: "Mikko", text: String(localized: "Thursday doesn’t work")),
+                ])
+        ]
+        b.laundry = Laundry(owner: "Anna", days: [1, 3, 5])
         return b
     }
 }

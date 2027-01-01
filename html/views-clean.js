@@ -137,18 +137,18 @@ PAGES.plan = (route, { back, key }) => {
 
 /// What comes to the lock screen. Everything is reminded by Huushold, nothing by Apple's Reminders.
 const NOTICES = store => {
-  const bath = store.board.routines[0], fresh = store.board.routines.find(r => r.interval === 28 && r.remind != null), act = [D('Done', 'Tehty'), D('In an hour', 'Tunnin päästä'), D('Tomorrow', 'Huomenna')]
+  const laundry = laundryNotice(store), bath = store.board.routines[0], fresh = store.board.routines.find(r => r.interval === 28 && r.remind != null), act = [D('Done', 'Tehty'), D('In an hour', 'Tunnin päästä'), D('Tomorrow', 'Huomenna')]
   return {
     routine: { time: 1200, title: bath.title, text: D('15 min, or only 5. Everything you need is listed.', '15 min tai vain 5. Ohje kertoo, mitä tarvitset.'), acts: act },
     refill: { time: 1080, title: fresh?.title ?? '', text: D('The last one was changed 4 weeks ago.', 'Edellinen vaihdettiin 4 viikkoa sitten.'), acts: [act[0], D('Still some left', 'Vielä jäljellä'), D('Add to groceries', 'Lisää ostoksiin')] },
-    ...(store.laundry && { laundry: { time: store.laundry.ready, title: D('The laundry is done', 'Pyykit ovat valmiit'), text: D(`${store.laundry.owner} put the machine on. Could you hang it?`, `${store.laundry.owner} laittoi koneen päälle. Ehditkö ripustaa?`), acts: [D('I’ll hang it', 'Minä ripustan'), D('In 30 min', '30 min päästä'), D('Can’t now', 'En ehdi')] } }),
+    ...(laundry && { laundry }),
     morning: { time: 435, title: D('Good morning. One minute for the day?', 'Huomenta. Minuutti päivälle?'), text: D('Concert at 17:00, bring indoor shoes.', 'Konsertti klo 17.00, mukaan sisäkengät.'), acts: [D('Read', 'Lue'), D('Listen', 'Kuuntele')] },
   }
 }
 SPECIAL.notice = () => {
   const { store } = A, app = A, s = A.state('notice', { kind: 'routine', did: '' }), n = NOTICES(store)[s.kind]
-  const act = (title, i) => { if (s.kind === 'morning') { openBrief(app, 'morning'); if (i) app.local.brief.playing = true } else { s.did = title; if (s.kind === 'laundry' && !i) takeStep(store, 'hang', store.me) } }
+  const act = (title, i) => { if (s.kind === 'morning') { openBrief(app, 'morning'); if (i) app.local.brief.playing = true } else { s.did = title; if (s.kind === 'laundry' && !i) n.take() } }
   return `<div class="wall" style="padding-top:104px;gap:4px"><span class="s18">${esc(upper(fmt(now(), 'full')))}</span><span style="font:600 104px/1.05 var(--system)">${esc(clockText(n.time))}</span>
     <div class="note-card"><div class="h g10"><span class="display-mark" style="width:36px;height:36px;border-radius:9px">${icon('house', 19)}</span><span class="v grow"><span class="s16">${esc(n.title)}</span><span class="s15 w4">${esc(n.text)}</span></span></div>${s.did ? `<p class="s15 w4 h g8">${icon('checkmark', 14, '', 2.4)}${esc(s.did)}</p>` : `<div class="h g8">${each(n.acts, (title, i) => `<button ${tap(() => act(title, i), 'notice.act')}>${esc(title)}</button>`)}</div>`}</div>
-    <div class="notice-draft v g8"><span class="detail">${X('Draft: which reminder?', 'Vedos: mikä muistutus?')}</span>${segments([['routine', D('Cleaning', 'Siivous')], ['refill', D('Runs out', 'Loppuva')], ...(store.laundry ? [['laundry', D('Laundry', 'Pyykki')]] : []), ['morning', D('Morning', 'Aamu')]], s.kind, v => { s.kind = v; s.did = '' }, 'notice.kind')}<button class="detail m44" ${tap(() => { app.special = null }, 'notice.close')}>${X('Back to the app', 'Takaisin sovellukseen')}</button></div></div><div class="home-bar"></div>`
+    <div class="notice-draft v g8"><span class="detail">${X('Draft: which reminder?', 'Vedos: mikä muistutus?')}</span>${segments([['routine', D('Cleaning', 'Siivous')], ['refill', D('Runs out', 'Loppuva')], ...(laundryNotice(store) ? [['laundry', D('Laundry', 'Pyykki')]] : []), ['morning', D('Morning', 'Aamu')]], s.kind, v => { s.kind = v; s.did = '' }, 'notice.kind')}<button class="detail m44" ${tap(() => { app.special = null }, 'notice.close')}>${X('Back to the app', 'Takaisin sovellukseen')}</button></div></div><div class="home-bar"></div>`
 }

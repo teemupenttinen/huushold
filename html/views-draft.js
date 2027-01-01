@@ -15,14 +15,14 @@ const IDEAS = () => [
     ['areas', D('Responsibilities', 'Vastuut'), D('Who looks after what, and what it includes.', 'Kumpi huolehtii mistäkin ja mitä siihen kuuluu.'), 'draft-areas'],
     ['open', D('Everything open', 'Kaikki keskeneräinen'), D('Both always see what each is doing.', 'Molemmat näkevät aina, mitä kumpikin tekee.'), 'draft-now-all'],
     ['weighs', D('What weighs this week', 'Mikä painaa tällä viikolla'), D('Mark a responsibility or a routine, and the other can take it.', 'Merkitse vastuu tai rutiini, niin toinen voi ottaa osan.'), 'draft-week'],
-    ['messages', D('Messages together', 'Viestit yhdessä'), D('Ideas from both, one text, then send.', 'Molempien ideat, yhteinen teksti, sitten lähetys.'), 'draft-messages'],
+    ['messages', D('Messages together', 'Viestit yhdessä'), D('Ideas from both, one text, then send.', 'Molempien ideat, yhteinen teksti, sitten lähetys.'), 'messages'],
   ]],
   [D('Cleaning', 'Siivous'), [
     ['plan', D('Cleaning plan', 'Siivousohjelma'), D('The week by day and by room.', 'Viikko päivittäin ja huoneittain.'), 'draft-plan'],
     ['days', D('Weekdays and reminders', 'Viikonpäivät ja muistutukset'), D('Such as Thursdays at 20, from Huushold.', 'Esim. torstaisin klo 20, suoraan Huusholdista.'), 'draft-rhythm'],
     ['refill', D('Things that run out', 'Loppuvat tarvikkeet'), D('Such as the toilet freshener every four weeks.', 'Esim. WC-raikastin neljän viikon välein.'), 'draft-notice-refill'],
     ['how', D('With what and how', 'Millä ja miten'), D('What to take out, in which order, and a 5-minute version.', 'Mitä otat esiin, järjestys ja 5 minuutin versio.'), 'draft-clean'],
-    ['laundry', D('Laundry', 'Pyykit'), D('One looks after it, the other is reminded to help.', 'Toinen hoitaa, toinen saa muistutuksen auttaa.'), 'draft-laundry'],
+    ['laundry', D('Laundry', 'Pyykit'), D('One looks after it, the other is reminded to help.', 'Toinen hoitaa, toinen saa muistutuksen auttaa.'), 'laundry'],
     ['canuse', D('Can I use this here?', 'Käykö tämä aine tähän?'), D('Cleaners and surfaces, yes or no.', 'Aineet ja pinnat, käy tai ei.'), 'draft-canuse'],
   ]],
   [D('Rhythm of the day', 'Päivän rytmi'), [

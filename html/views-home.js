@@ -125,6 +125,7 @@ PAGES.task = ({ id }, { back, key }) => {
   return navBar({ back, end: finish + iconButton('ellipsis', L('Task options'), options, { id: 'task.options' }) }) + scroll(key, `<div class="page edge v g22">
     <div class="v g12"><h1 class="t-page">${esc(task.title)}</h1><div class="h wrap s14 w4 muted" style="gap:6px 18px"><span class="h g7">${avatar(task.owner)}<span>${T('Assigned to')}</span><b class="w5 ink">${esc(task.owner)}</b></span>${when(task.due, () => `<span class="h g6">${icon('calendar', 14)}${esc(dueDay(task.due))} ${esc(fmt(task.due, 'time'))}</span>`)}${when(rhythm(task), () => `<span class="h g6">${icon('repeat', 14)}${esc(rhythmName(rhythm(task)))}</span>`)}</div>${when(done, () => taskCredit(task))}</div>
     ${helpTask(store, task)}
+    ${taskLetter(store, task)}
     <div class="v"><div class="line"></div>
       ${task.notes || s.adding === 'notes' || s.describing ? `<div style="padding:12px 0;min-height:50px">${field({ k: 'description', id: 'task.description', multi: true, value: s.describing ? s.notes : task.notes, hint: L('Add a description'), focus: () => { s.describing = true; s.notes = task.notes }, on: v => { s.notes = v }, blur: saveNotes })}</div>` : taskAdd(L('Add a description'), 'text.alignleft', () => { s.adding = 'notes'; s.describing = true; s.notes = ''; A.focus = 'description' }, 'task.describe')}
       <div class="line"></div>

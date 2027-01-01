@@ -87,6 +87,8 @@ function exampleBoard() {
     newDate(L('Car inspection'), 'inspection', dayText(ahead(27)), { lead: 30 }),
     newDate(L('Mikko’s passport'), 'passport', dayText(ahead(84)), { years: 5, lead: 90 }),
   ]
+  board.letters = [newMessage('Anna', { to: L('Daycare'), about: L('Ella’s meeting'), ideas: [{ who: 'Anna', text: L('Tuesday afternoon works for both of us') }, { who: 'Mikko', text: L('Thursday doesn’t work') }] })]
+  board.laundry = newLaundry('Anna', { days: [1, 3, 5] })
   return board
 }
 
