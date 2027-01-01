@@ -40,6 +40,8 @@ jobs:
               line = re.search(r"StartingLineNumber=(\d+)", place)
               print("error:", place.split("#")[0].split("/huushold/huushold/")[-1] + ":" + (str(int(line[1]) + 1) if line else ""), e.get("message", "").replace("\n", " "))
           PY
+          # When the compiler itself crashes, what it was reading
+          grep -nE "^[0-9]+\.\s|Stack dump|[Aa]ssert|submit a bug|signal|crash|fatal" build.log | cut -c1-700 | head -40 || true
           if test -n "$failed"; then echo "--- The end of the log"; tail -25 build.log | cut -c1-600; fi
           # The first failures also go to the run's annotations
           cat build.log errors.txt | grep -E "error:|✘" | sort -u | sed "s|$PWD/||" | head -9 | while read -r line; do echo "::error::$line"; done
