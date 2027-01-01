@@ -299,7 +299,7 @@ class Store {
   start(board, demo) {
     Object.assign(this, {
       board, demo, started: true, joining: null, loadError: null, tab: 'home', path: [], notice: null, shared: [], drafts: {}, finished: null, removedTask: null, removedNote: null, newNote: null,
-      addedEvents: [], ahead: { answered: {}, later: {}, today: [], done: null, writing: false, ideas: [], problem: null }, introduced: false, aiOffered: false, help: null, viewer: null, recap: null, letters: null, kitchen: null, guides: null, suggested: null, plan: null, briefs: null, brain: null, laundry: null, homefile: null,
+      addedEvents: [], ahead: { answered: {}, later: {}, today: [], done: null, writing: false, ideas: [], problem: null }, introduced: false, aiOffered: false, help: null, viewer: null, recap: null, kitchen: null, guides: null, suggested: null, plan: null, briefs: null, brain: null, laundry: null, homefile: null,
       prefs: { source: 'local', agreed: false, dust: true, reminders: true, devnotes: false, tailored: false, dismissed: [], calendars: [], calendarAccess: 'none', claude: false, sync: false, account: 'setup', ...(this.prefs && !demo ? this.prefs : {}) },
       devNotes: [],
     })
@@ -344,7 +344,7 @@ class Store {
   thank(id) { const task = this.find('task', id); if (task && canThank(task, this.partner)) task.thankedBy = this.me }
   deleteTask(id) { const index = this.board.tasks.findIndex(t => t.id === id); if (index < 0) return; const [task] = this.board.tasks.splice(index, 1); this.fade('removedTask', { task, index }) }
   undoRemovedTask() { const last = this.removedTask; this.removedTask = null; if (last) this.board.tasks.splice(last.index, 0, last.task) }
-  finishRoutine(routine) { routine.lastDone = now(); if (routine.alternating) routine.owner = routine.owner === this.me ? this.partner : this.me }
+  finishRoutine(routine) { routine.lastDone = now(); routine.heavy = null; if (routine.helping) { routine.owner = routine.helping; routine.helping = null } else if (routine.alternating) routine.owner = routine.owner === this.me ? this.partner : this.me }
   pauseRoutines(on) { for (const r of this.board.routines) if (on || r.pausedTogether) pauseRoutine(r, on, true) }
 
   // Notes

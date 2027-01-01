@@ -49,6 +49,7 @@ struct AheadSection: View {
         VStack(alignment: .leading, spacing: 0) {
             NestHeading("Suggestions") { refresh }
             if let done = ahead.done { AheadDone(text: done.text) { ahead.undo(in: store) } }
+            HelpSuggestions()
             if ahead.suggestions.isEmpty {
                 if ahead.writing {
                     HStack(spacing: 10) {

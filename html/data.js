@@ -4,11 +4,12 @@
 const step = (title, owner, done = false) => ({ id: uid(), title, owner, done, doneBy: null })
 const newTask = (title, owner, more = {}) => ({
   id: uid(), title, owner, listID: null, notes: '', due: null, steps: [], completed: null, created: now(), thankedBy: null, repeatDays: 0,
-  repeatMonths: 0, autoDone: null, comments: [], links: [], previous: null, completedBy: null, ...more,
+  repeatMonths: 0, autoDone: null, comments: [], links: [], previous: null, completedBy: null,
+  duty: null, help: null, waiting: null, doing: false, why: null, helping: null, ...more,
 })
 const newRoutine = (title, room, owner, more = {}) => ({
   id: uid(), title, room, owner, minutes: 10, interval: 7, alternating: false, lastDone: null, paused: false, started: null, pausedAt: null,
-  pausedTogether: false, ...more,
+  pausedTogether: false, days: [], remind: null, guide: null, refill: false, heavy: null, helping: null, ...more,
 })
 /// style: 'check', 'text', 'table' or 'link', as ListItem in NoteBlocks.swift.
 const newItem = (title, section = '', detail = '', more = {}) => ({ id: uid(), title, section, detail, checked: false, source: '', linkedItemID: null, style: 'check', table: null, link: null, ...more })
@@ -21,6 +22,8 @@ const newLine = (author, text, more = {}) => ({ id: uid(), author, text, assista
 
 const emptyBoard = (first, second) => ({
   household: { first, second, checkIn: null }, tasks: [], routines: [], lists: [], memories: [], dates: [], messages: [], eventComments: [], history: [], useSuggestions: true,
+  // As in Core/HomeLife.swift. `laundry` and `setup` are single records.
+  duties: [], letters: [], affairs: [], people: [], weekNotes: [], weeks: [], laundry: null, setup: null,
 })
 
 function exampleBoard() {

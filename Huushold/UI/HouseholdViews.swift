@@ -6,6 +6,7 @@ struct HouseholdView: View {
     @State private var allRoutines = false
     @State private var expandedRoom: String?
     @State private var planning = false
+    @State private var cleaners = false
 
     private var routines: [Routine] { store.board.routines }
     private var active: [Routine] { routines.filter { !$0.paused } }
@@ -54,6 +55,32 @@ struct HouseholdView: View {
                     }
                 }
                 VStack(spacing: 0) {
+                    NestHeading("Together") { EmptyView() }
+                    LinkRow("Responsibilities", icon: "person.2") { store.path.append(.duties) }
+                        .accessibilityIdentifier("duties.open")
+                    LinkRow("What’s heavy this week?", icon: "heart") { store.showWeekHelp = true }
+                        .accessibilityIdentifier("help.week")
+                    LinkRow("Messages together", icon: "bubble.left") { store.path.append(.letters) }
+                        .accessibilityIdentifier("letters.open")
+                    LinkRow("Our weeks", icon: "house") { store.path.append(.weeks) }
+                        .accessibilityIdentifier("weeks.open")
+                }
+                VStack(spacing: 0) {
+                    NestHeading("Home") { EmptyView() }
+                    LinkRow("Cleaning plan", icon: "calendar") { store.path.append(.plan) }
+                        .accessibilityIdentifier("plan.open")
+                    LinkRow("Cleaners and surfaces", icon: "sparkles") { cleaners = true }
+                        .accessibilityIdentifier("cleaners.open")
+                    LinkRow("Laundry", icon: "tshirt") { store.path.append(.laundry) }
+                        .accessibilityIdentifier("laundry.open")
+                    LinkRow("The home’s details", icon: "umbrella") { store.path.append(.homeDetails) }
+                        .accessibilityIdentifier("details.open")
+                    LinkRow("Who’s in this home", icon: "person.crop.circle") { store.path.append(.members) }
+                        .accessibilityIdentifier("members.open")
+                    LinkRow("The home’s AI", icon: "desktopcomputer") { store.path.append(.homeAI) }
+                        .accessibilityIdentifier("homeai.open")
+                }
+                VStack(spacing: 0) {
                     LinkRow("Dates to remember", icon: "calendar.badge.clock") { store.path.append(.dates) }
                     LinkRow("Household memory", icon: "brain.head.profile") { store.path.append(.memory) }
                     LinkRow("Weekly check-in", icon: "calendar") { store.showWeekly = true }
@@ -79,6 +106,7 @@ struct HouseholdView: View {
             edited = store.board.routines[id: id]
         }
         .sheet(isPresented: $planning) { CleaningSession() }
+        .sheet(isPresented: $cleaners) { CleanersView() }
     }
 
     @ViewBuilder private func room(_ name: String, members: [Routine]) -> some View {

@@ -21,6 +21,17 @@ struct RoutePage: View {
             case .tasks: TasksView()
             case .dates: DatesView()
             case .archive: ArchiveView()
+            case .duties: DutiesView()
+            case .duty(let id): DutyView(id: id)
+            case .letters: LettersView()
+            case .letter(let id): LetterView(id: id)
+            case .plan: CleaningPlanView()
+            case .laundry: LaundryView()
+            case .weeks: WeeksView()
+            case .homeDetails: HomeDetailsView()
+            case .members: MembersView()
+            case .display: DisplaySettingsView()
+            case .homeAI: HomeAIView()
             }
         }
         .background(Color.snow.ignoresSafeArea())
@@ -57,6 +68,9 @@ private enum Peek: Identifiable {
             case .area: return nil
             case .memory: self = .memory(store.board.memories[id: record.id]!)
             case .date: self = .date(store.board.dates[id: record.id]!)
+            case .duty: self = .page(.duty(record.id))
+            case .letter: self = .page(.letter(record.id))
+            case .affair: self = .page(.homeDetails)
             }
         }
     }

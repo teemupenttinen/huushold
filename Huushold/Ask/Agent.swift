@@ -5,7 +5,7 @@ import Foundation
 struct AgentLog: Codable, Hashable {
     struct Change: Codable, Hashable {
         /// `area` is only in replies from earlier versions. Without it their chats couldn't be read.
-        enum Kind: String, Codable { case task, list, memory, routine, area, date }
+        enum Kind: String, Codable { case task, list, memory, routine, area, date, duty, letter, affair }
         var kind: Kind
         var id: UUID
         var index: Int
@@ -38,6 +38,9 @@ struct AgentLog: Codable, Hashable {
         case .routine: revert(change, in: &board.routines)
         case .area: true
         case .date: revert(change, in: &board.dates)
+        case .duty: revert(change, in: &board.duties)
+        case .letter: revert(change, in: &board.letters)
+        case .affair: revert(change, in: &board.affairs)
         }
     }
 
@@ -87,6 +90,9 @@ final class AgentRun {
     private var memories: [String: UUID] = [:]
     private var routines: [String: UUID] = [:]
     private var dates: [String: UUID] = [:]
+    private var duties: [String: UUID] = [:]
+    private var letters: [String: UUID] = [:]
+    private var affairs: [String: UUID] = [:]
     private var touched: [String: AgentLog.Change] = [:]
     private var order: [String] = []
     private var counter = 0
@@ -401,6 +407,27 @@ final class AgentRun {
         return "d\(counter)"
     }
 
+    private func ref(duty id: UUID) -> String {
+        if let key = duties.first(where: { $0.value == id })?.key { return key }
+        counter += 1
+        duties["o\(counter)"] = id
+        return "o\(counter)"
+    }
+
+    private func ref(letter id: UUID) -> String {
+        if let key = letters.first(where: { $0.value == id })?.key { return key }
+        counter += 1
+        letters["q\(counter)"] = id
+        return "q\(counter)"
+    }
+
+    private func ref(affair id: UUID) -> String {
+        if let key = affairs.first(where: { $0.value == id })?.key { return key }
+        counter += 1
+        affairs["a\(counter)"] = id
+        return "a\(counter)"
+    }
+
     /// The ref of a record this chat may see.
     func ref(for link: AgentLog.Link) -> String? {
         guard title(of: link) != nil else { return nil }
@@ -411,6 +438,9 @@ final class AgentRun {
         case .area: return nil
         case .memory: return board.memories[id: link.id].flatMap { !$0.personal ? ref(memory: link.id) : nil }
         case .date: return board.dates[id: link.id].flatMap { !$0.personal ? ref(date: link.id) : nil }
+        case .duty: return ref(duty: link.id)
+        case .letter: return ref(letter: link.id)
+        case .affair: return ref(affair: link.id)
         }
     }
 
@@ -458,6 +488,9 @@ final class AgentRun {
         case .routine: board.routines[id: link.id]?.title
         case .area: nil
         case .date: board.dates[id: link.id].flatMap { $0.personal ? nil : $0.title }
+        case .duty: board.duties[id: link.id]?.title
+        case .letter: board.letters[id: link.id]?.name
+        case .affair: board.affairs[id: link.id]?.title
         }
     }
 
@@ -469,6 +502,9 @@ final class AgentRun {
         if let id = routines[key] { return AgentLog.Link(kind: .routine, id: id) }
         if let id = memories[key] { return AgentLog.Link(kind: .memory, id: id) }
         if let id = dates[key] { return AgentLog.Link(kind: .date, id: id) }
+        if let id = duties[key] { return AgentLog.Link(kind: .duty, id: id) }
+        if let id = letters[key] { return AgentLog.Link(kind: .letter, id: id) }
+        if let id = affairs[key] { return AgentLog.Link(kind: .affair, id: id) }
         if let item = items[key] { return AgentLog.Link(kind: .list, id: item.list) }
         if let step = steps[key] { return AgentLog.Link(kind: .task, id: step.task) }
         return nil
@@ -481,6 +517,9 @@ final class AgentRun {
     private func touch(memory id: UUID) { touch(.memory, id, board.memories) }
     private func touch(routine id: UUID) { touch(.routine, id, board.routines) }
     private func touch(date id: UUID) { touch(.date, id, board.dates) }
+    private func touch(duty id: UUID) { touch(.duty, id, board.duties) }
+    private func touch(letter id: UUID) { touch(.letter, id, board.letters) }
+    private func touch(affair id: UUID) { touch(.affair, id, board.affairs) }
 
     private func touch<T: Codable & Identifiable>(_ kind: AgentLog.Change.Kind, _ id: UUID, _ array: [T])
     where T.ID == UUID {
@@ -504,6 +543,9 @@ final class AgentRun {
             case .routine: change.after = AgentLog.encode(board.routines[id: change.id])
             case .area: break
             case .date: change.after = AgentLog.encode(board.dates[id: change.id])
+            case .duty: change.after = AgentLog.encode(board.duties[id: change.id])
+            case .letter: change.after = AgentLog.encode(board.letters[id: change.id])
+            case .affair: change.after = AgentLog.encode(board.affairs[id: change.id])
             }
             if change.after != change.before { changes.append(change) }
         }

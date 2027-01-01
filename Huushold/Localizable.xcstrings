@@ -1631,6 +1631,26 @@
         }
       }
     },
+    "added the details of %@" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "lisäsi tiedot: %@"
+          }
+        }
+      }
+    },
+    "added the responsibility %@" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "lisäsi vastuun %@"
+          }
+        }
+      }
+    },
     "Added to Tasks" : {
       "localizations" : {
         "fi" : {
@@ -2800,6 +2820,26 @@
         }
       }
     },
+    "Cleaners and surfaces" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pesuaineet ja pinnat"
+          }
+        }
+      }
+    },
+    "Cleaning plan" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Siivousohjelma"
+          }
+        }
+      }
+    },
     "Clear" : {
       "localizations" : {
         "fi" : {
@@ -3655,6 +3695,36 @@
         }
       }
     },
+    "deleted the details of %@" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "poisti tiedot: %@"
+          }
+        }
+      }
+    },
+    "deleted the message %@" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "poisti viestin %@"
+          }
+        }
+      }
+    },
+    "deleted the responsibility %@" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "poisti vastuun %@"
+          }
+        }
+      }
+    },
     "Deleted the task “%@”" : {
       "localizations" : {
         "fi" : {
@@ -4064,6 +4134,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Muokkaa päivää"
+          }
+        }
+      }
+    },
+    "edited the details of %@" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "muokkasi tietoja: %@"
+          }
+        }
+      }
+    },
+    "edited the message %@" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "muokkasi viestiä %@"
+          }
+        }
+      }
+    },
+    "edited the responsibility %@" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "muokkasi vastuuta %@"
           }
         }
       }
@@ -5401,6 +5501,16 @@
         }
       }
     },
+    "Laundry" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pyykit"
+          }
+        }
+      }
+    },
     "Leave %@’s household?" : {
       "localizations" : {
         "fi" : {
@@ -5831,12 +5941,32 @@
         }
       }
     },
+    "Messages together" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Viestit yhdessä"
+          }
+        }
+      }
+    },
     "Mikko’s passport" : {
       "localizations" : {
         "fi" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mikon passi"
+          }
+        }
+      }
+    },
+    "New message" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uusi viesti"
           }
         }
       }
@@ -5911,6 +6041,16 @@
         }
       }
     },
+    "Our weeks" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Viikkomme"
+          }
+        }
+      }
+    },
     "Refresh" : {
       "localizations" : {
         "fi" : {
@@ -5927,6 +6067,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Päivitä ehdotukset"
+          }
+        }
+      }
+    },
+    "Responsibilities" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vastuut"
           }
         }
       }
@@ -5971,12 +6121,32 @@
         }
       }
     },
+    "sent the message %@" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "lähetti viestin %@"
+          }
+        }
+      }
+    },
     "Show on Home" : {
       "localizations" : {
         "fi" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Näytä Koti-näkymässä"
+          }
+        }
+      }
+    },
+    "started the message %@" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "aloitti viestin %@"
           }
         }
       }
@@ -9060,12 +9230,42 @@
         }
       }
     },
+    "the details of %@" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "tiedot: %@"
+          }
+        }
+      }
+    },
     "The file couldn’t be opened." : {
       "localizations" : {
         "fi" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tiedostoa ei voitu avata."
+          }
+        }
+      }
+    },
+    "The home’s AI" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kodin tekoäly"
+          }
+        }
+      }
+    },
+    "The home’s details" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kodin tiedot"
           }
         }
       }
@@ -9110,6 +9310,26 @@
         }
       }
     },
+    "the laundry" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "pyykit"
+          }
+        }
+      }
+    },
+    "the message %@" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "viesti %@"
+          }
+        }
+      }
+    },
     "The microphone is unavailable. Try again when your audio input is available." : {
       "localizations" : {
         "fi" : {
@@ -9136,6 +9356,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Vastaus keskeytyi. Mitään ei muutettu."
+          }
+        }
+      }
+    },
+    "the responsibility %@" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "vastuu %@"
           }
         }
       }
@@ -9421,12 +9651,32 @@
         }
       }
     },
+    "Together" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yhdessä"
+          }
+        }
+      }
+    },
     "Tomorrow" : {
       "localizations" : {
         "fi" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Huomenna"
+          }
+        }
+      }
+    },
+    "took %@ for this time" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "otti tällä kertaa: %@"
           }
         }
       }
@@ -9630,6 +9880,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Enintään %lld kuvaa kerralla."
+          }
+        }
+      }
+    },
+    "updated how %@ stands" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "päivitti tilanteen: %@"
           }
         }
       }
@@ -9967,6 +10227,16 @@
         }
       }
     },
+    "What’s heavy this week?" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mikä painaa tällä viikolla?"
+          }
+        }
+      }
+    },
     "What’s left to do?" : {
       "localizations" : {
         "fi" : {
@@ -10079,6 +10349,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Koko koti"
+          }
+        }
+      }
+    },
+    "Who’s in this home" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kodin väki"
           }
         }
       }

@@ -45,6 +45,11 @@ enum History {
             if case .history = piece { continue }
             if case .message = piece { continue }
             if case .eventComment = piece { continue }
+            switch piece {
+            // Said and ticked in passing, or about the home's devices.
+            case .weekNote, .week, .laundry, .setup: continue
+            default: break
+            }
             // Saying a date needs nothing this time is an answer, not a change to it.
             if case .date(var b)? = decode(before), case .date(let a)? = decode(after) {
                 b.skipped = a.skipped
@@ -127,7 +132,13 @@ enum History {
         case .memory(let m): String(localized: "the memory \(quoted(m.text))")
         case .household: String(localized: "the household settings")
         case .date(let d): String(localized: "the date \(quoted(d.title))")
-        case .message, .history, .eventComment: nil
+        case .duty(let d): String(localized: "the responsibility \(quoted(d.title))")
+        case .letter(let l): String(localized: "the message \(quoted(l.name))")
+        case .affair(let a): String(localized: "the details of \(quoted(a.title))")
+        case .person(let p): String(localized: "the details of \(quoted(p.name))")
+        case .laundry: String(localized: "the laundry")
+        case .setup: String(localized: "the household settings")
+        case .message, .history, .eventComment, .weekNote, .week: nil
         }
     }
 
@@ -204,6 +215,9 @@ enum History {
             if b.thankedBy == nil, a.thankedBy != nil { return String(localized: "said thanks for \(quoted(a.title))") }
             if a.completed != nil, b.completedBy != a.completedBy { return String(localized: "changed who did \(quoted(a.title))") }
             if b.repeats != a.repeats { return String(localized: "changed how often \(quoted(a.title)) repeats") }
+            if b.duty != a.duty || b.help != a.help || b.waiting != a.waiting || b.doing != a.doing {
+                return String(localized: "updated how \(quoted(a.title)) stands")
+            }
             if b.steps != a.steps { return String(localized: "updated the steps of \(quoted(a.title))") }
             if (a.comments ?? []).count > (b.comments ?? []).count { return String(localized: "commented on \(quoted(a.title))") }
             if b.comments != a.comments { return String(localized: "edited the comments on \(quoted(a.title))") }
@@ -226,6 +240,7 @@ enum History {
             if b.archived != nil, a.archived == nil { return String(localized: "took the note \(quoted(a.title)) out of the archive") }
             return String(localized: "changed the note \(quoted(a.title))")
         case (.routine(let b)?, .routine(let a)?):
+            if b.owner != a.owner, a.helping != nil { return String(localized: "took \(quoted(a.title)) for this time") }
             if b.lastDone != a.lastDone, a.lastDone != nil { return String(localized: "did \(quoted(a.title))") }
             if b.paused != a.paused {
                 return a.paused ? String(localized: "paused the routine \(quoted(a.title))") : String(localized: "resumed the routine \(quoted(a.title))")
@@ -235,6 +250,12 @@ enum History {
             return b.text == a.text ? String(localized: "changed who sees a memory") : String(localized: "edited the memory \(quoted(a.text))")
         case (.date?, .date(let a)?):
             return String(localized: "edited the date \(quoted(a.title))")
+        case (.duty?, .duty(let a)?): return String(localized: "edited the responsibility \(quoted(a.title))")
+        case (.letter(let b)?, .letter(let a)?):
+            if b.sent == nil, a.sent != nil { return String(localized: "sent the message \(quoted(a.name))") }
+            return String(localized: "edited the message \(quoted(a.name))")
+        case (.affair?, .affair(let a)?): return String(localized: "edited the details of \(quoted(a.title))")
+        case (.person?, .person(let a)?): return String(localized: "edited the details of \(quoted(a.name))")
         case (.household?, .household?):
             return String(localized: "changed the household settings")
         default:
@@ -251,6 +272,11 @@ enum History {
             return added ? String(localized: "added the routine \(quoted(r.title))") : String(localized: "deleted the routine \(quoted(r.title))")
         case .memory(let m)?: return added ? String(localized: "saved the memory \(quoted(m.text))") : String(localized: "forgot \(quoted(m.text))")
         case .date(let d)?: return added ? String(localized: "added the date \(quoted(d.title))") : String(localized: "deleted the date \(quoted(d.title))")
+        case .duty(let d)?:
+            return added ? String(localized: "added the responsibility \(quoted(d.title))") : String(localized: "deleted the responsibility \(quoted(d.title))")
+        case .letter(let l)?: return added ? String(localized: "started the message \(quoted(l.name))") : String(localized: "deleted the message \(quoted(l.name))")
+        case .affair(let a)?: return added ? String(localized: "added the details of \(quoted(a.title))") : String(localized: "deleted the details of \(quoted(a.title))")
+        case .person(let p)?: return added ? String(localized: "added the details of \(quoted(p.name))") : String(localized: "deleted the details of \(quoted(p.name))")
         default: return String(localized: "changed the household")
         }
     }
@@ -263,7 +289,7 @@ enum History {
             let piece = decode(entry.kind == .added ? entry.after : entry.before), piece.key == entry.record
         else { return false }
         switch piece {
-        case .task, .routine, .memory, .list, .item, .household, .date: return true
+        case .task, .routine, .memory, .list, .item, .household, .date, .duty, .letter, .affair, .person: return true
         default: return false
         }
     }
@@ -333,6 +359,10 @@ enum History {
             case .routine(let r)?: board.routines[id: r.id] = nil
             case .memory(let m)?: board.memories[id: m.id] = nil
             case .date(let d)?: board.dates[id: d.id] = nil
+            case .duty(let d)?: board.duties[id: d.id] = nil
+            case .letter(let l)?: board.letters[id: l.id] = nil
+            case .affair(let a)?: board.affairs[id: a.id] = nil
+            case .person(let p)?: board.people[id: p.id] = nil
             case .list(let l)?: board.lists[id: l.id] = nil
             case .item(let list, let item, _, _)?:
                 guard let index = board.lists.firstIndex(where: { $0.id == list }) else { return false }
@@ -346,6 +376,10 @@ enum History {
         case .routine(let r)?: board.routines[id: r.id] = r
         case .memory(let m)?: board.memories[id: m.id] = m
         case .date(let d)?: board.dates[id: d.id] = d
+        case .duty(let d)?: board.duties[id: d.id] = d
+        case .letter(let l)?: board.letters[id: l.id] = l
+        case .affair(let a)?: board.affairs[id: a.id] = a
+        case .person(let p)?: board.people[id: p.id] = p
         case .household(let h)?: board.household = h
         case .list(var l)?:
             if let current = board.lists.first(where: { $0.id == l.id }) {

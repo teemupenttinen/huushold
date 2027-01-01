@@ -59,6 +59,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         _ application: UIApplication, didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]? = nil
     ) -> Bool {
         UNUserNotificationCenter.current().delegate = self
+        UNUserNotificationCenter.current().setNotificationCategories(Notices.categories)
         return true
     }
 
@@ -102,6 +103,8 @@ extension AppDelegate: @preconcurrency UNUserNotificationCenterDelegate {
             NestStore.shared.openShared(id)
         } else if let task = TaskAlert.task(in: identifier) {
             NestStore.shared.open(AgentLog.Link(kind: .task, id: task))
+        } else if identifier.hasPrefix(Notice.prefix) {
+            Notices.act(response.actionIdentifier, on: identifier, in: NestStore.shared)
         }
         completion()
     }
@@ -117,6 +120,23 @@ final class InvitationDelegate: NSObject, UIWindowSceneDelegate {
     }
     func windowScene(_ windowScene: UIWindowScene, userDidAcceptCloudKitShareWith metadata: CKShare.Metadata) {
         NestStore.shared.incoming = metadata
+    }
+}
+
+/// What fills the whole screen, tab bar included.
+struct FullScreenPage: View {
+    let view: FullScreen
+    var body: some View {
+        Group {
+            switch view {
+            case .dump: DumpView()
+            case .briefing(let part): BriefingView(part: part)
+            case .week(let monday): WeekView(monday: monday)
+            case .display: DisplayView()
+            }
+        }
+        .font(.nest(16)).foregroundStyle(Color.ink).tint(.violet)
+        .background(Color.snow.ignoresSafeArea())
     }
 }
 
@@ -182,6 +202,8 @@ struct AppRoot: View {
                 .sheet(item: $store.reviewing) { ReviewSheet(item: $0) }
                 .sheet(isPresented: $store.showWeekly) { WeeklyView() }
                 .sheet(isPresented: $store.showSettings) { SettingsView() }
+                .sheet(isPresented: $store.showWeekHelp) { WeekHelpView() }
+                .fullScreenCover(item: $store.full) { FullScreenPage(view: $0) }
                 .sensoryFeedback(.success, trigger: store.finished?.id) { _, now in now != nil }
                 .sheet(item: $store.chat) { context in
                     ChatView(context: context)

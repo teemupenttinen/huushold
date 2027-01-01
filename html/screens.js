@@ -233,9 +233,9 @@ group('Outside the app', () => {
 // Not in the app yet. See views-draft.js.
 group('Draft: responsibilities', () => {
   const as = (name, ...more) => then((app, store) => { sampleHelp(store, name) }, ...more)
-  const area = n => (app, store) => { store.tab = 'household'; store.path = [{ name: 'areas' }, { name: 'area', id: store.help.areas[n].id }] }
+  const area = n => (app, store) => { store.tab = 'household'; store.path = [{ name: 'areas' }, { name: 'area', id: store.board.duties[n].id }] }
   const party = (app, store) => { store.path = [{ name: 'task', id: store.board.tasks.find(t => t.steps.length === 4).id }] }
-  const told = (app, store) => { store.help.areas[1].heavy = store.help.areas[2].heavy = true; store.help.week = { by: 'Anna', words: fi('Synttärit ovat kesken, enkä ehdi lukea koulun viestejä.', 'The party is half done, and I can’t keep up with the school messages.') } }
+  const told = (app, store) => { store.board.duties[1].heavy = store.board.duties[2].heavy = true; store.help.week = { by: 'Anna', words: fi('Synttärit ovat kesken, enkä ehdi lukea koulun viestejä.', 'The party is half done, and I can’t keep up with the school messages.') } }
   const plan = (app, store) => { sampleGuides(store); samplePlan(store) }, heavy = (app, store) => { plan(app, store); store.help.week = { by: 'Anna', words: '', routines: store.board.routines.filter(r => r.owner === 'Anna' && !doneToday(r)).slice(0, 1).map(r => r.id) } }
   draft('home', 'Suggestions: where you could help', as('Mikko', scrolled))
   draft('part', 'Taking a part', as('Mikko', tapped('help.take')))
@@ -244,7 +244,7 @@ group('Draft: responsibilities', () => {
   draft('helping', 'Home: what the other one took', as('Anna', (app, store) => { const [, , tap, boots] = store.board.tasks; for (const t of [tap, boots]) Object.assign(t, { owner: 'Mikko', helping: 'Anna' }) }))
   draft('household', 'Household, with the new rows', as('Mikko', go('household'), scrolled))
   draft('areas', 'Responsibilities', as('Mikko', told, go('household', { name: 'areas' })))
-  draft('areas-empty', 'No responsibilities yet', as('Mikko', (app, store) => { store.help.areas = [] }, go('household', { name: 'areas' })))
+  draft('areas-empty', 'No responsibilities yet', as('Mikko', (app, store) => { store.board.duties = [] }, go('household', { name: 'areas' })))
   draft('area', 'The other one’s responsibility', as('Mikko', area(4)))
   draft('area-own', 'Your own responsibility', as('Anna', area(2)))
   draft('area-new', 'New responsibility', as('Anna', sheet('area')))
@@ -276,13 +276,13 @@ group('Draft: the week as a house', () => {
 })
 group('Draft: everything in sight, and messages together', () => {
   const as = (name, ...more) => then((app, store) => { sampleHelp(store, name); sampleRecap(store) }, ...more)
-  const message = (n, more) => (app, store) => { store.tab = 'household'; Object.assign(store.letters[n], more); store.path = [{ name: 'messages' }, { name: 'message', id: store.letters[n].id }] }
+  const message = (n, more) => (app, store) => { store.tab = 'household'; Object.assign(store.board.letters[n], more); store.path = [{ name: 'messages' }, { name: 'message', id: store.board.letters[n].id }] }
   draft('now-home', 'Home: what both are doing', as('Mikko'))
   draft('now-all', 'Everything open', as('Mikko', go('home', { name: 'open' })))
   draft('now-partner', 'Everything open, the other one’s', as('Mikko', go('home', { name: 'open' }), app => seed(app, 'open', { who: 'Anna' })))
   draft('now-task', 'A task in progress', as('Mikko', (app, store) => { store.path = [{ name: 'task', id: store.board.tasks.find(t => t.owner === 'Mikko' && t.doing).id }] }))
   draft('messages', 'Messages', as('Mikko', go('household', { name: 'messages' })))
-  draft('messages-empty', 'No messages yet', as('Mikko', (app, store) => { store.letters = [] }, go('household', { name: 'messages' })))
+  draft('messages-empty', 'No messages yet', as('Mikko', (app, store) => { store.board.letters = [] }, go('household', { name: 'messages' })))
   draft('message-ideas', 'Gathering what to say', as('Mikko', message(1)))
   draft('message', 'Editing the same text', as('Mikko', message(0)))
   draft('message-send', 'Choosing where to send it', as('Mikko', message(0), tapped('message.send')))

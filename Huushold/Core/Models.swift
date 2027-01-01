@@ -125,6 +125,18 @@ struct NestTask: Identifiable, Codable, Hashable {
     var repeatMonths: Int? = nil
     /// The day of the month it really belongs on, when this month was too short for it.
     var monthDay: Int? = nil
+    /// The responsibility it belongs to.
+    var duty: UUID? = nil
+    /// How much the other one is asked in. Nil is the same as `show`. They always see the task, whichever it is.
+    var help: HelpWish? = nil
+    /// Since when it has waited for somebody's reply.
+    var waiting: Date? = nil
+    /// Its owner is on it right now.
+    var doing: Bool? = nil
+    /// Why it matters now, in the owner's words.
+    var why: String? = nil
+    /// Whose it was before the other one took it on. The responsibility stays theirs.
+    var helping: String? = nil
 
     /// Comments oldest first. Merging two devices' additions can leave them out of order.
     var thread: [TaskComment] { (comments ?? []).sorted { $0.created < $1.created } }
@@ -174,12 +186,43 @@ struct Routine: Identifiable, Codable, Hashable {
     var pausedAt: Date? = nil
     /// Paused with all the others, so it also resumes with them. One paused by itself stays paused.
     var pausedTogether: Bool? = nil
+    /// The weekdays it's done on, Monday 0 to Sunday 6, in place of `interval`.
+    var days: [Int]? = nil
+    /// When whoever's turn it is gets a reminder, in minutes from midnight.
+    var remind: Int? = nil
+    /// With what and how it's done.
+    var guide: Guide? = nil
+    /// Something that runs out, such as a dishwasher filter, rather than work.
+    var refill: Bool? = nil
+    /// When its owner said it weighs on them. It counts for a week.
+    var heavy: Date? = nil
+    /// Whose turn it was before the other one took it for this time only.
+    var helping: String? = nil
 
-    var due: Bool { !paused && elapsed >= interval }
+    var due: Bool { isDue() }
+    /// A weekday one is due from its latest day until it's done. A missed one waits, and isn't counted twice.
+    func isDue(at now: Date = .now) -> Bool {
+        guard !paused else { return false }
+        guard let latest = latestDay(before: now) else { return elapsed >= interval }
+        return countsFrom.map { $0 < latest } ?? true
+    }
+    /// Its weekdays in order, or nil when it goes by the number of days.
+    var weekdays: [Int]? { days.flatMap { $0.isEmpty ? nil : Set($0).sorted() } }
+    private func latestDay(before now: Date) -> Date? {
+        guard let weekdays else { return nil }
+        let today = Calendar.current.startOfDay(for: now)
+        return (0..<7).lazy.compactMap { Calendar.current.date(byAdding: .day, value: -$0, to: today) }
+            .first { weekdays.contains(Self.weekday(of: $0)) }
+    }
+    /// Monday 0 to Sunday 6, whichever day the phone starts its week on.
+    static func weekday(of date: Date) -> Int { (Calendar.current.component(.weekday, from: date) + 5) % 7 }
+    /// About how many days there are between two times.
+    var spacing: Int { weekdays.map { max(1, 7 / $0.count) } ?? max(1, interval) }
+    func isHeavy(at now: Date = .now) -> Bool { heavy.map { now.timeIntervalSince($0) < 7 * 24 * 3600 } ?? false }
     var doneToday: Bool { lastDone.map { Calendar.current.isDateInToday($0) } ?? false }
     /// Days into its rhythm. Without a day to count from, it's due.
     var elapsed: Int { countsFrom.map { Self.days(from: $0, to: .now) } ?? interval }
-    var freshness: Double { max(0, 1 - Double(elapsed) / Double(max(1, interval))) }
+    var freshness: Double { max(0, 1 - Double(elapsed) / Double(spacing)) }
 
     private var countsFrom: Date? { [lastDone, started].compactMap { $0 }.max() }
 
@@ -315,6 +358,14 @@ struct Board: Codable, Equatable {
     var history: [HistoryEntry] = []
     var eventComments: [EventComment] = []
     var dates: [KeyDate] = []
+    var duties: [Duty] = []
+    var letters: [Letter] = []
+    var affairs: [Affair] = []
+    var people: [Person] = []
+    var weekNotes: [WeekNote] = []
+    var weeks: [WeekRecord] = []
+    var laundry: Laundry? = nil
+    var setup: HomeSetup? = nil
 
     func comments(on event: DayEvent) -> [TaskComment] {
         guard !eventComments.isEmpty else { return [] }

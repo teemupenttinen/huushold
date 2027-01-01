@@ -287,6 +287,12 @@ private struct ReplyCard: View {
                 if let item = store.board.dates[id: record.id], !item.personal {
                     row(item.kind.icon, item.title, (item.next() ?? item.date).formatted(date: .abbreviated, time: .omitted), nil)
                 } else { gone }
+            case .duty:
+                if let duty = store.board.duties[id: record.id] { row(duty.icon, duty.title, duty.about, duty.owner) } else { gone }
+            case .letter:
+                if let letter = store.board.letters[id: record.id] { row("bubble.left", letter.name, letter.to, nil) } else { gone }
+            case .affair:
+                if let affair = store.board.affairs[id: record.id] { row("doc.plaintext", affair.title, affair.company, affair.owner) } else { gone }
             }
         }
     }

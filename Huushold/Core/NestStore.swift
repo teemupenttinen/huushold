@@ -31,7 +31,24 @@ enum Route: Hashable {
     case memory, tasks, dates, archive
     case event(DayEvent)
     case calendar
+    case duties, duty(UUID)
+    case letters, letter(UUID)
+    case plan, laundry, weeks, homeDetails, members, display, homeAI
 }
+
+/// A view over the whole screen, tab bar included.
+enum FullScreen: Hashable, Identifiable {
+    /// Speaking everything out, hands free.
+    case dump
+    case briefing(Briefing)
+    /// The week that started on this Monday, as in `Day.text`.
+    case week(String)
+    /// What the phone on the wall shows.
+    case display
+    var id: Self { self }
+}
+
+enum Briefing: String, Hashable, CaseIterable { case morning, evening }
 
 struct ChatContext: Identifiable {
     var id = UUID()
@@ -75,6 +92,9 @@ final class NestStore: CloudReplica {
     private(set) var removedTask: RemovedTask?
     var showCapture = false
     var showWeekly = false
+    /// What's heavy this week, and what the other one could take.
+    var showWeekHelp = false
+    var full: FullScreen?
     /// The task just finished here, for Undo.
     private(set) var finished: NestTask?
     var message: String?
@@ -93,6 +113,7 @@ final class NestStore: CloudReplica {
     var focusRoutine: UUID?
     var focusMemory: UUID?
     var focusDate: UUID?
+    var focusAffair: UUID?
     @ObservationIgnored let ahead: LookingAhead
     private(set) var demo = false
     private(set) var started = false {
@@ -104,6 +125,13 @@ final class NestStore: CloudReplica {
         }
     }
     private(set) var syncing = false
+    /// This phone is the home's display rather than either one's own. It gets no reminders and no tasks.
+    var isDisplay = false {
+        didSet {
+            if !ephemeral { UserDefaults.standard.set(isDisplay, forKey: "home.display") }
+            Reminders.shared.update(self)
+        }
+    }
     private(set) var syncEnabled = false
     private(set) var loadError: String?
     var me: String { cloud.isParticipant ? board.household.second : board.household.first }
@@ -117,7 +145,9 @@ final class NestStore: CloudReplica {
             }
             if !restoring && board != oldValue { save() }
             // Also for changes from iCloud, so a task the partner adds or finishes counts.
-            if board.tasks != oldValue.tasks || board.household != oldValue.household { Reminders.shared.update(self) }
+            if board.tasks != oldValue.tasks || board.household != oldValue.household || board.routines != oldValue.routines
+                || board.laundry != oldValue.laundry
+            { Reminders.shared.update(self) }
             if started && board != oldValue { WidgetFeed.update(self) }
         }
     }
@@ -131,6 +161,7 @@ final class NestStore: CloudReplica {
 
     init(ephemeral: Bool = ProcessInfo.processInfo.arguments.contains("-uitest")) {
         self.ephemeral = ephemeral
+        isDisplay = !ephemeral && UserDefaults.standard.bool(forKey: "home.display")
         inbox = ephemeral
             ? SharedInbox(folder: FileManager.default.temporaryDirectory.appending(path: "Shared-\(UUID())")) : SharedInbox.shared
         ahead = LookingAhead(file: ephemeral ? nil : .applicationSupportDirectory.appending(path: "LookingAhead.json"))
@@ -394,6 +425,9 @@ final class NestStore: CloudReplica {
         case .routine: board.routines[id: link.id] != nil
         case .area: false
         case .date: board.dates[id: link.id] != nil
+        case .duty: board.duties[id: link.id] != nil
+        case .letter: board.letters[id: link.id] != nil
+        case .affair: board.affairs[id: link.id] != nil
         }
     }
 
@@ -434,7 +468,7 @@ final class NestStore: CloudReplica {
         // Saved as notes in the share sheet, so there's nothing to review.
         let notes = shared.filter { $0.note == true }.compactMap { saveNote($0) }
         guard reviewing == nil, chat == nil,
-            !showCapture, !showSettings, !showWeekly, !showConnection
+            !showCapture, !showSettings, !showWeekly, !showConnection, !showWeekHelp, full == nil
         else { return }
         if let new = shared.first(where: { !$0.seen }) { review(new) } else if let note = notes.last { open(note) }
     }
@@ -488,11 +522,17 @@ final class NestStore: CloudReplica {
         }
     }
 
+    /// Close what's on top, then open a page from Household, or a view over the whole screen.
+    func open(_ route: Route) { show { self.path = [route] } }
+    func open(_ view: FullScreen) { show { self.full = view } }
+
     private func show(_ page: @escaping @MainActor () -> Void) {
         chat = nil
         showCapture = false
         showSettings = false
         showWeekly = false
+        showWeekHelp = false
+        full = nil
         reviewing = nil
         Task {
             // Let the sheet finish closing before showing another one.
@@ -516,6 +556,11 @@ final class NestStore: CloudReplica {
                 path = []
                 tab = .household
                 focusRoutine = link.id
+            case .duty: path = [.duties, .duty(link.id)]
+            case .letter: path = [.letters, .letter(link.id)]
+            case .affair:
+                focusAffair = link.id
+                path = [.homeDetails]
             case .area: break
             }
     }
@@ -581,7 +626,13 @@ final class NestStore: CloudReplica {
     func finishRoutine(_ routine: Routine, at date: Date = .now) {
         var changed = routine
         changed.lastDone = date
-        if changed.alternating { changed.owner = changed.owner == me ? partner : me }
+        if let helping = changed.helping {
+            // Taken for this time only, so the next turn is theirs whose it was.
+            (changed.owner, changed.helping) = (helping, nil)
+        } else if changed.alternating {
+            changed.owner = changed.owner == me ? partner : me
+        }
+        changed.heavy = nil
         board.routines[id: routine.id] = changed
     }
 

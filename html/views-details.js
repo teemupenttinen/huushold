@@ -1,0 +1,73 @@
+// Insurance, bills, contracts and people’s facts: UI/HomeDetailsViews.
+'use strict'
+
+// MARK: The home's details: insurance, bills, contracts, the home and its people (also a draft)
+// Renewals become ordinary dates to remember, so they come up on Home in time and nothing is saved twice.
+
+const AFFAIRS = () => ({ insurance: [D('Insurance', 'Vakuutukset'), 'umbrella', D('Home insurance', 'Kotivakuutus')], bill: [D('Bills', 'Laskut'), 'doc.plaintext', D('Electricity', 'Sähkö')], contract: [D('Contracts and subscriptions', 'Sopimukset ja tilaukset'), 'repeat', D('Phone plan', 'Puhelinliittymä')] })
+const newAffair = (group, title, more = {}) => ({ id: uid(), group, title, company: '', price: '', per: 'month', due: null, owner: A?.store?.me ?? 'Mikko', notes: '', auto: false, ...more })
+function sampleHomefile(store, more) {
+  const ahead = n => dayText(addDays(now(), n)), mutual = D('Insurance company', 'Vakuutusyhtiö')
+  store.homefile = { ai: false, things: [
+    newAffair('insurance', D('Home insurance', 'Kotivakuutus'), { company: mutual, price: '264', per: 'year', due: ahead(41), owner: 'Mikko' }),
+    newAffair('insurance', D('Car insurance', 'Autovakuutus'), { company: mutual, price: '612', per: 'year', due: ahead(152), owner: 'Mikko' }),
+    newAffair('insurance', D('Ella’s accident insurance', 'Ellan tapaturmavakuutus'), { company: D('Another company', 'Toinen yhtiö'), price: '96', per: 'year', due: ahead(210), owner: 'Anna' }),
+    newAffair('bill', D('Electricity', 'Sähkö'), { company: D('Electricity company', 'Sähköyhtiö'), price: '74', owner: 'Mikko', auto: true }),
+    newAffair('bill', D('Water', 'Vesi'), { company: D('Housing company', 'Taloyhtiö'), price: '48', owner: 'Anna' }),
+    newAffair('bill', D('After-school club', 'Iltapäiväkerho'), { company: D('City', 'Kaupunki'), price: '120', owner: 'Anna', auto: true }),
+    newAffair('contract', D('Home internet', 'Kodin netti'), { company: D('Operator', 'Operaattori'), price: '30', due: ahead(18), owner: 'Mikko', auto: true, notes: D('The fixed price ends, so ask for a new offer.', 'Määräaikainen hinta päättyy. Kysy uusi tarjous.') }),
+    newAffair('contract', D('Streaming', 'Suoratoisto'), { company: '', price: '14', owner: 'Anna', auto: true }),
+  ],
+    places: [[D('Main water valve', 'Veden pääsulku'), D('Cabinet in the hall', 'Eteisen kaappi')], [D('Fuse box', 'Sähkötaulu'), D('Behind the front door', 'Ulko-oven takana')], [D('Receipts and warranties', 'Kuitit ja takuut'), D('Folder in the study', 'Työhuoneen kansio')], [D('Maintenance number', 'Huoltoyhtiön numero'), '']],
+    people: [{ name: 'Ella', facts: [[D('Born', 'Syntynyt'), store.board.dates[0] ? fmt(dayDate(store.board.dates[0].day), 'digits') : ''], [D('School', 'Koulu'), D('First grade', '1. luokka')], [D('Allergies', 'Allergiat'), D('Nuts', 'Pähkinä')], [D('Size', 'Koko'), '128']] }, { name: 'Anna', facts: [[D('Passport expires', 'Passi vanhenee'), '']] }, { name: 'Mikko', facts: [[D('Passport expires', 'Passi vanhenee'), fmt(addDays(now(), 84), 'digits')]] }], ...more }
+  for (const x of store.homefile.things) linkRenewal(store, x)
+}
+/// A renewal day lives among the dates to remember, a month ahead.
+function linkRenewal(store, x) {
+  store.board.dates = store.board.dates.filter(d => d.affair !== x.id)
+  if (x.due) store.board.dates.push(newDate(x.title, x.group === 'insurance' ? 'insurance' : 'other', x.due, { years: 1, lead: 30, affair: x.id }))
+}
+const priceOf = x => Number(String(x.price).replace(',', '.')) || 0, monthly = x => x.per === 'year' ? priceOf(x) / 12 : priceOf(x)
+const euros = n => D(`€${Math.round(n)}`, `${Math.round(n)} €`)
+const affairText = x => [x.company, priceOf(x) && `${euros(priceOf(x))}/${x.per === 'year' ? D('year', 'vuosi') : D('month', 'kk')}`, x.due ? D(`ends ${fmt(dayDate(x.due), 'taskDay')}`, `päättyy ${fmt(dayDate(x.due), 'taskDay')}`) : x.auto && D('paid automatically', 'maksu hoituu itsestään')].filter(Boolean).join(' · ')
+const homefileLink = store => when(store.homefile, () => linkRow(D('The home’s details', 'Kodin tiedot'), 'umbrella', () => store.path.push({ name: 'homefile' }), 'homefile.open'))
+
+PAGES.homefile = (route, { back, key }) => {
+  const { store } = A, app = A, { homefile: f } = store, s = A.state('homefile', { part: 'money' }), groups = AFFAIRS(), total = f.things.reduce((sum, x) => sum + monthly(x), 0)
+  const soon = f.things.filter(x => x.due && between(now(), dayDate(x.due)) >= 0 && between(now(), dayDate(x.due)) <= 45).sort((a, b) => a.due.localeCompare(b.due)), taskFor = x => D(`Get offers: ${x.title}`, `Kilpailuta: ${x.title}`)
+  const money = () => !f.things.length ? `<div class="v g16"><p class="s16 w4 muted">${X('Start with one, such as the home insurance. You’ll be reminded a month before it ends.', 'Aloita yhdestä, vaikka kotivakuutuksesta. Saat muistutuksen kuukautta ennen kuin se päättyy.')}</p>${primary(D('Add the first', 'Lisää ensimmäinen'), () => app.present('affair', { group: 'insurance' }), { ic: 'plus', id: 'homefile.first' })}${primary(D('Add from a photo', 'Lisää kuvasta'), () => app.present('scan'), { plain: true, ic: 'doc.viewfinder', id: 'homefile.scan' })}</div>`
+    : `<div class="panel v g4"><span class="detail">${X('Altogether a month', 'Yhteensä kuukaudessa')}</span><span class="t-page">${esc(euros(total))}</span><span class="s15 w4 muted">${esc(D(`${euros(total * 12)} a year`, `${euros(total * 12)} vuodessa`))}</span></div>${primary(D('Add from a photo', 'Lisää kuvasta'), () => app.present('scan'), { plain: true, ic: 'doc.viewfinder', id: 'homefile.scan' })}
+    ${when(soon.length, () => `<div class="v">${heading(D('Worth a look now', 'Nyt ajankohtaista'))}${each(soon, x => { const made = store.board.tasks.some(t => t.title === taskFor(x)); return `<div class="h g12 dump-row"><span class="v g3 grow"><span class="s17">${esc(x.title)}</span><span class="detail">${esc(D(`Ends in ${between(now(), dayDate(x.due))} days`, `Päättyy ${between(now(), dayDate(x.due))} päivän päästä`))}</span></span>${made ? `<span class="s15 w4 muted h g6">${icon('checkmark', 13, '', 2.4)}${X('Task added', 'Tehtävä lisätty')}</span>` : little(D('Make a task', 'Tee tehtävä'), () => store.board.tasks.push(newTask(taskFor(x), x.owner, { due: addDays(dayDate(x.due), -14), help: 'show', waiting: null })), { id: 'homefile.task' })}</div>` })}</div>`)}
+    ${each(Object.entries(groups), ([g, [title]]) => `<div class="v">${heading(title)}${each(f.things.filter(x => x.group === g), x => `<button class="row" ${tap(() => app.present('affair', { id: x.id }), 'homefile.thing')}>${rowText({ title: x.title, detail: affairText(x), owner: x.owner })}</button>`)}${addRow(D('Add', 'Lisää'), () => app.present('affair', { group: g }), 'homefile.add.' + g)}</div>`)}`
+  const fact = ([name, value], set, id) => cell(`<span class="grow">${esc(name)}</span>${field({ k: id, id, value, cls: 'fact', hint: D('Add', 'Lisää'), on: set })}`)
+  const home = () => `${cells(f.places.map((p, i) => fact(p, v => { p[1] = v }, 'place.' + i)), { head: D('Where things are', 'Missä mikäkin on'), foot: D('Useful in a hurry, and for someone looking after your home.', 'Hyödyksi, kun on kiire tai joku muu katsoo kotinne perään.') })}`
+  const people = () => each(f.people, (p, i) => cells(p.facts.map((x, n) => fact(x, v => { x[1] = v }, `person.${i}.${n}`)), { head: p.name })) + `<p class="detail">${X('From these, Huushold can bring up a passport, a birthday or a clothing size in good time.', 'Näistä Huushold osaa muistuttaa ajoissa esimerkiksi passista, syntymäpäivästä tai vaatekoosta.')}</p>`
+  return navBar({ back }) + scroll(key, `<div class="page edge v g24"><div class="v g12"><h1 class="t-page">${X('The home’s details', 'Kodin tiedot')}</h1>${segments([['money', D('Payments', 'Maksut')], ['home', D('Home', 'Koti')], ['people', D('People', 'Perhe')]], s.part, v => { s.part = v }, 'homefile.part')}</div>${{ money, home, people }[s.part]()}
+    ${cells([cellToggle(D('The AI may use these', 'Tekoäly saa käyttää näitä'), f.ai, v => { f.ai = v }, { ic: 'sparkles', id: 'homefile.ai' })], { foot: f.ai ? D('When you ask something, these details can go to the AI that answers.', 'Kun kysyt jotain, nämä tiedot voivat mennä vastaavalle tekoälylle.') : D('Both of you see these. Only the name and end day go to the AI you use, like other dates to remember. Don’t save passwords or card numbers here.', 'Näette nämä molemmat. Tekoälylle menevät vain nimi ja päättymispäivä, kuten muutkin tärkeät päivät. Älä tallenna tänne salasanoja tai korttien numeroita.') })}</div>`)
+}
+SHEETS.affair = { view: ({ id, group, read }, sheet) => {
+  const { store } = A, { homefile: f } = store, known = id && f.things.find(x => x.id === id), groups = AFFAIRS(), s = A.state(sheet.id, {}), x = s.item ??= known ? { ...known } : read ? { ...read } : newAffair(group, '')
+  const save = () => { x.title = x.title.trim(); known ? Object.assign(known, x) : f.things.push(x); linkRenewal(store, x); A.dismiss() }
+  const sw = (title, on, set, id) => `<button class="h" style="min-height:40px" role="switch" aria-checked="${on}" ${tap(set, id)}><span class="grow">${esc(title)}</span><span class="toggle ${on ? 'on' : ''}"></span></button>`
+  return libraryFrame(sheet.id, known ? D('Edit', 'Muokkaa') : read ? D('Check these', 'Tarkista tiedot') : D('New', 'Uusi'), `${when(read, () => `<div class="panel h g12 top"><span class="w22 violet">${icon('doc.viewfinder', 18)}</span><span class="s15 w4 grow">${X('Filled in from the photo. Nothing is saved yet.', 'Täytetty kuvasta. Mitään ei ole vielä tallennettu.')}${priceOf(x) ? '' : ` ${X('The paper had no monthly price.', 'Kuukausihintaa paperissa ei ollut.')}`}</span></div>`)}${choiceLine(D('What', 'Mikä'), Object.entries(groups).map(([k, [t, ic]]) => [k, t, ic]), x.group, k => { x.group = k }, 'affair.group')}
+    ${field({ k: 'title', id: 'affair.title', cls: 'list-field', value: x.title, hint: groups[x.group][2], on: v => { x.title = v } })}
+    ${field({ k: 'company', id: 'affair.company', cls: 'list-field', value: x.company, hint: D('Which company?', 'Missä yhtiössä?'), on: v => { x.company = v } })}
+    <div class="v g10">${field({ k: 'price', id: 'affair.price', cls: 'list-field', value: String(x.price), hint: D('Price in euros', 'Hinta euroina'), on: v => { x.price = v } })}${segments([['month', D('A month', 'Kuukaudessa')], ['year', D('A year', 'Vuodessa')]], x.per, v => { x.per = v }, 'affair.per')}</div>
+    <div class="v g6">${sw(D('Ends or renews on a day', 'Päättyy tai uusiutuu tiettynä päivänä'), !!x.due, () => { x.due = x.due ? null : dayText(addDays(now(), 60)) }, 'affair.renews')}${when(x.due, () => `<div class="h between" style="min-height:48px"><span>${X('Day', 'Päivä')}</span>${field({ k: 'due', id: 'affair.due', type: 'date', value: x.due, cls: 'date-pill', on: v => { if (dayDate(v)) x.due = v } })}</div><p class="s14 violet">${X('Comes up on Home a month before.', 'Nousee Kotiin kuukautta ennen.')}</p>`)}${sw(D('Paid automatically', 'Maksu hoituu itsestään'), x.auto, () => { x.auto = !x.auto }, 'affair.auto')}</div>
+    <div class="v g6"><span class="detail">${X('Who looks after it?', 'Kumpi huolehtii?')}</span>${segments([[store.me, store.me], [store.partner, store.partner]], x.owner, v => { x.owner = v }, 'affair.owner')}</div>
+    ${field({ k: 'notes', cls: 'list-field', multi: true, rows: 2, value: x.notes, hint: D('Good to know', 'Hyvä tietää'), on: v => { x.notes = v } })}
+    ${when(known, () => `<button class="h g8 red s15" ${tap(() => { f.things = f.things.filter(y => y.id !== id); linkRenewal(store, { id }); A.dismiss() }, 'affair.delete')}>${icon('trash', 15)}${X('Delete', 'Poista')}</button>`)}`, D('Save', 'Tallenna'), save, !x.title.trim())
+} }
+
+// A photo of a bill or a policy fills the details in. Nothing is saved before it has been checked.
+const sampleRead = () => newAffair('contract', D('Electricity contract', 'Sähkösopimus'), { company: D('Electricity company', 'Sähköyhtiö'), due: dayText(addDays(now(), 74)), notes: D('Fixed price, 7.9 cents a kWh. Two weeks’ notice.', 'Määräaikainen, 7,9 snt/kWh. Irtisanomisaika 2 viikkoa.') })
+const paper = () => `<div class="paper" aria-hidden="true"><b>${X('Electricity contract', 'Sähkösopimus')}</b><i style="width:55%"></i><i></i><i style="width:80%"></i><span>${esc(`${fmt(addDays(now(), -291), 'digits')} – ${fmt(addDays(now(), 74), 'digits')}`)}</span><i style="width:70%"></i><i style="width:40%"></i></div>`
+SHEETS.scan = { view: (props, sheet) => {
+  const app = A, s = A.state(sheet.id, { stage: 'pick' })
+  const read = () => { s.stage = 'reading'; if (!app.frame) setTimeout(() => app.run(() => { if (s.stage !== 'reading' || app.sheets.at(-1)?.id !== sheet.id) return; app.dismiss(); app.present('affair', { read: sampleRead() }) }), 1400) }
+  const pick = (retry = false) => `<div class="v g6">${primary(retry ? D('Take a new photo', 'Ota uusi kuva') : D('Take a photo', 'Ota kuva'), read, { ic: 'doc.viewfinder', id: 'scan.photo' })}${primary(D('Choose a photo or PDF', 'Valitse kuva tai PDF'), read, { plain: true, id: 'scan.file' })}${when(!retry, () => `<button class="s15 muted m44 center" ${tap(() => { s.stage = 'failed' }, 'scan.fail')}>${X('Draft: what if it can’t be read?', 'Vedos: entä jos siitä ei saa selvää?')}</button>`)}</div>`
+  const body = { pick: () => `${paper()}<p class="s16 w4 muted">${X('Photograph a bill, a policy or a contract. Huushold fills in the details and you check them.', 'Kuvaa lasku, vakuutuskirja tai sopimus. Huushold täyttää tiedot, ja sinä tarkistat ne.')}</p>${pick()}<p class="detail">${X('The photo goes to the AI you use. Huushold doesn’t keep it. Cover your personal identity code and account numbers.', 'Kuva menee käyttämällesi tekoälylle. Huushold ei säilytä sitä. Peitä henkilötunnus ja tilinumerot.')}</p>`,
+    reading: () => `${paper()}<div class="h g10 s16 w4 muted" style="justify-content:center">${spinner}${X('Reading the details…', 'Luetaan tietoja…')}</div>`,
+    failed: () => `<div class="panel v g6"><span class="s17">${X('The text wasn’t clear enough', 'Tekstistä ei saanut selvää')}</span><span class="s15 w4 muted">${X('Put the paper on a table in good light and fit all of it in the picture.', 'Laita paperi pöydälle hyvään valoon ja ota koko sivu kuvaan.')}</span></div>${pick(true)}<button class="s16 muted m44 center" ${tap(() => { app.dismiss(); app.present('affair', { group: 'contract' }) }, 'scan.write')}>${X('Fill it in yourself', 'Täytä itse')}</button>` }
+  return scroll(sheet.id, `<div class="page v g24" style="padding-top:12px">${sheetTop(D('From a photo', 'Lisää kuvasta'))}${body[s.stage]()}</div>`)
+} }

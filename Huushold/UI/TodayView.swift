@@ -23,6 +23,10 @@ struct TodayView: View {
                 VStack(alignment: .leading, spacing: .sectionGap) {
                     PageHeader(
                         Date.now.formatted(.dateTime.weekday(.wide)).sentenceCased, subtitle: Date.now.formatted(.dateTime.day().month(.wide)))
+                    BriefingHome()
+                    LaundryHome()
+                    WeekHome()
+                    HelpTaken()
                     SharedWaiting()
                     TodayCalendarSection()
                     VStack(spacing: 0) {
