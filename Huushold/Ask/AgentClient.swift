@@ -2,19 +2,43 @@ import Foundation
 
 /// How a request reaches OpenAI: with the person's own API key and chosen
 /// model, or with their ChatGPT plan (model picked from the catalog, token
-/// refreshed once after a 401).
+/// refreshed once after a 401). Claude on the home's computer answers the same calls.
 @MainActor
 struct OpenAIRoute {
-    let via: String
+    /// Who answers, as shown with the answer.
+    var via: String
     let model: String?
     let keyed: Bool
     let token: @MainActor (Bool) async throws -> String
     var base = URL(string: "https://api.openai.com/v1")!
 
-    /// The key when the person chose it (or nothing else is set up), else the plan.
+    /// Claude on the computer paired with the home.
+    var atHome = false
+    /// The computer hasn't been tried yet for this request. `settled()` does.
+    var unchecked = false
+    /// The one who answers when the computer can't be reached, if the person allowed it. At most one.
+    var spare: [OpenAIRoute] = []
+    /// Stands in for Claude at home.
+    var standsIn = false
+
+    /// Claude on the home's computer when one is paired, otherwise the person's own OpenAI.
     /// Debug builds can choose Claude on the developer's Mac instead.
     static func current(key: OpenAIKey, account: ChatGPTAccount, source: String) -> OpenAIRoute? {
         if source == "claude", let local = LocalClaude.route { return local }
+        let home = HomeClaude.shared
+        guard home.answers else { return own(key: key, account: account, source: source) }
+        return home.route(spare: home.spare ? own(key: key, account: account, source: source) : nil)
+    }
+
+    /// The same, but nil while the computer at home is known not to answer and nobody stands in, so this iPhone does the work.
+    static func reachable(key: OpenAIKey, account: ChatGPTAccount, source: String) -> OpenAIRoute? {
+        let route = current(key: key, account: account, source: source)
+        guard let route, route.atHome, route.spare.isEmpty, let reach = HomeClaude.shared.reach, reach != .awake else { return route }
+        return nil
+    }
+
+    /// The key when the person chose it (or nothing else is set up), else the plan.
+    static func own(key: OpenAIKey, account: ChatGPTAccount, source: String) -> OpenAIRoute? {
         let useKey = key.isReady && (source == "key" || !account.canUsePlan)
         if useKey, let secret = try? key.token() {
             let model = key.model.trimmed
@@ -28,8 +52,47 @@ struct OpenAIRoute {
         return nil
     }
 
-    /// Words the failure for a key or for the plan.
+    /// The company that gets what's sent, for asking permission. The spare has asked for its own.
+    var service: String { atHome || via == LocalClaude.via ? "Claude" : "OpenAI" }
+
+    /// "Suggested via your OpenAI key", for suggestions this gave.
+    var suggested: String {
+        if atHome { return String(localized: "Suggested by Claude at home") }
+        if standsIn { return String(localized: "Suggested by OpenAI") }
+        let name: String = via.prefix(1).lowercased() + via.dropFirst()
+        return String(localized: "Suggested \(name)")
+    }
+
+    /// Without anyone to stand in. For what nobody asked for just now, which mustn't go to another company unnoticed.
+    var withoutSpare: OpenAIRoute {
+        var route = self
+        route.spare = []
+        return route
+    }
+
+    /// Who really answers, decided once and before anything is sent: a turn that may already have changed
+    /// something is never handed to another AI. Fails when the computer can't be reached and nobody stands in.
+    func settled() async throws -> OpenAIRoute {
+        guard unchecked else { return self }
+        let reach = await HomeClaude.shared.check()
+        try Task.checkCancellation()
+        guard let reason = HomeAnswer.Reason(reach) else {
+            var home = withoutSpare
+            home.unchecked = false
+            return home
+        }
+        guard var other = spare.first else { throw HomeFailure(reach) }
+        other.via = HomeAnswer.openAI(reason).via
+        other.standsIn = true
+        return other
+    }
+
+    /// Words the failure for a key, for the plan or for the computer at home.
     func explain(_ error: Error) -> Error {
+        if atHome, let failure = error as? ChatFailure {
+            if case .offline = failure { HomeClaude.shared.forget() }
+            return HomeFailure(failure)
+        }
         if via == LocalClaude.via, let failure = error as? ChatFailure { return LocalClaude.Failure(failure) }
         if keyed, let failure = error as? ChatFailure { return KeyFailure(failure) }
         return error
@@ -112,6 +175,7 @@ extension ChatGPTClient {
         _ question: String, images: [Data] = [], intake: Intake = .chat, run: AgentRun, context: String,
         route: OpenAIRoute, progress: @escaping (String) -> Void
     ) async throws -> Reply {
+        let route = try await route.settled()
         do {
             var reply = try await perform(
                 question, images: images, intake: intake, run: run, context: context, route: route,
@@ -125,6 +189,7 @@ extension ChatGPTClient {
 
     /// One request without tools whose answer is JSON in the given format.
     static func structured(_ body: [String: Any], route: OpenAIRoute, timeout: TimeInterval = 60) async throws -> String {
+        let route = try await route.settled()
         do {
             let text = outputText(try await respond(body, route: route, timeout: timeout))
             guard !text.trimmed.isEmpty else { throw ChatFailure.incomplete }
@@ -237,7 +302,8 @@ extension ChatGPTClient {
         -> [String: Any]
     {
         let config = URLSessionConfiguration.ephemeral
-        config.timeoutIntervalForRequest = timeout
+        // The computer at home says nothing until the whole answer is ready, and gives up by itself.
+        config.timeoutIntervalForRequest = route.atHome ? max(timeout, 150) : timeout
         config.urlCache = nil
         let session = URLSession(configuration: config)
         defer { session.invalidateAndCancel() }

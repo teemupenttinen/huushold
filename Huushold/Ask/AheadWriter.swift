@@ -48,7 +48,7 @@ enum AheadWriter {
             ],
         ]
         return try decode(
-            try await ChatGPTClient.structured(body, route: route, timeout: 90), input: input, known: known, run: run, store: store)
+            try await ChatGPTClient.structured(body, route: route.withoutSpare, timeout: 90), input: input, known: known, run: run, store: store)
     }
 
     static func instructions(_ store: NestStore) -> String {

@@ -59,14 +59,14 @@ function taskBars() {
 
 function aheadSection() {
   const { store } = A, app = A, { ahead, prefs } = store, list = store.suggestions, s = A.state('ahead', { refreshed: false })
-  const intro = !store.introduced && !prefs.tailored && !store.board.dates.length && !list.length
-  const offers = !!AI.route(store) && !prefs.tailored && !store.aiOffered
-  const refresh = `<button class="h g6 m44 s14 ${ahead.writing ? 'muted' : 'violet'}" ${ahead.writing ? 'disabled' : ''} aria-label="${T('Refresh suggestions')}" ${tap(() => { s.refreshed = true; prefs.tailored ? AI.lookAhead(app) : store.lookAgain() }, 'ahead.refresh')}>${ahead.writing ? '' : icon('arrow.clockwise', 13, '', 2)}${ahead.writing ? T('Looking…') : T('Refresh')}</button>`
+  const intro = !store.introduced && !AI.tailored(store) && !store.board.dates.length && !list.length
+  const offers = !!AI.route(store) && !AI.tailored(store) && !(AI.atHome(store) ? store.prefs.homeAhead !== null : store.aiOffered)
+  const refresh = `<button class="h g6 m44 s14 ${ahead.writing ? 'muted' : 'violet'}" ${ahead.writing ? 'disabled' : ''} aria-label="${T('Refresh suggestions')}" ${tap(() => { s.refreshed = true; AI.tailored(store) ? AI.lookAhead(app) : store.lookAgain() }, 'ahead.refresh')}>${ahead.writing ? '' : icon('arrow.clockwise', 13, '', 2)}${ahead.writing ? T('Looking…') : T('Refresh')}</button>`
   return `<div class="v">${heading(L('Suggestions'), refresh)}
     ${when(ahead.done, () => `<div class="h base g12" style="padding-bottom:12px"><span class="w22 muted">${icon('checkmark', 14, '', 2)}</span><span class="grow s15 w4 muted">${esc(ahead.done.text)}</span><button class="violet s15 m44" ${tap(() => { const { undo } = ahead.done; ahead.done = null; undo() }, 'ahead.undo')}>${T('Undo')}</button></div>`)}
     ${helpAhead(store)}${when(!list.length && !helpful(store).length && !heavyRoutines(store).length, () => ahead.writing ? `<div class="h g10 m44 s15 w4 muted">${spinner}${T('Seeing what’s coming…')}</div>` : `<div class="h s15 w4 muted" style="min-height:36px">${T('No suggestions')}</div>`)}
     <div class="v g4">${each(list, aheadCard)}</div>
-    ${when(s.refreshed && prefs.tailored && !ahead.writing && ahead.problem, () => `<p class="detail">${T('The last try didn’t work. %@', ahead.problem)}</p>`)}
+    ${when(s.refreshed && AI.tailored(store) && !ahead.writing && ahead.problem, () => `<p class="detail">${T('The last try didn’t work. %@', ahead.problem)}</p>`)}
     ${when(intro && !ahead.writing, () => `<div class="panel v g12" style="margin-top:8px"><p class="s15 w4 muted">${T('Save birthdays, the car inspection, insurance renewals and passports. Huushold brings each one up early enough to act on.')}</p><div class="h g8">${little(L('Add a date'), () => A.present('date', {}), { dark: true })}${little(L('Not now'), () => { store.introduced = true })}</div></div>`)}
     ${when(offers, () => `<button class="h g8 violet s15 m44" style="margin-top:4px" ${tap(aheadConsent, 'ahead.ai')}>${icon('sparkles', 15)}${T('Let AI suggest things for us')}</button>`)}</div>`
 }
@@ -75,7 +75,7 @@ function aheadConsent() {
   alertBox({
     title: L('Let %@ suggest things for you?', service),
     text: L('Once a day and when you open the app with new tasks, Huushold sends %@ your tasks, notes, archived notes, routines, memory and dates. It also sends how often tasks were put off and groceries bought, which suggestions you took or turned down, and the next four months of the calendars you chose. Nothing changes until you tap a suggestion. You can turn this off under Dates to remember.', service),
-    buttons: [{ t: L('Not now'), on: () => { store.aiOffered = true } }, { t: L('Continue'), main: true, on: () => { store.prefs.tailored = store.aiOffered = true; AI.lookAhead(app) } }],
+    buttons: [{ t: L('Not now'), on: () => { if (!AI.atHome(store)) store.aiOffered = true; else store.prefs.homeAhead ??= false } }, { t: L('Continue'), main: true, on: () => { AI.tailor(store, true); if (!AI.atHome(store)) store.aiOffered = true; AI.lookAhead(app) } }],
   })
 }
 function aheadCard(s) {
@@ -226,7 +226,7 @@ PAGES.dates = (route, { back, key }) => {
   return navBar({ back }) + scroll(key, `<div class="page edge v gap"><div class="v g4"><h1 class="t-page">${T('Dates')}</h1><p class="s14 w4 muted">${T('Huushold brings these up on Home early enough to act on.')}</p></div>
     <div class="v">${each(coming, i => line(KINDS[i.kind].icon, i.title, [i.turns != null && L('Turns %lld', i.turns), upper(distance(between(now(), i.date))), i.source.date ? i.skipped && L('Not needed this time') : i.source.memory ? L('From a memory') : L('From your calendar')].filter(Boolean).join(' · '), i.date, open(i), 'dates.row'))}${addRow(L('Add a date'), () => A.present('date', {}), 'dates.add')}</div>
     ${when(past.length, () => `<div class="v">${heading(L('Passed'))}${each(past, i => line(KINDS[i.kind].icon, i.title, L('Change the date to use it again'), dayDate(i.day), () => A.present('date', { id: i.id })))}</div>`)}
-    <div class="v g8">${when(ai, () => `<button class="h" style="min-height:44px" ${tap(() => store.prefs.tailored ? store.prefs.tailored = false : aheadConsent(), 'dates.ai')}><span class="grow">${T('Daily suggestions from %@', AI.service(store))}</span><span class="toggle ${store.prefs.tailored ? 'on' : ''}"></span></button>${when(store.prefs.tailored && store.ahead.problem, () => `<p class="detail">${T('The last try didn’t work. %@', store.ahead.problem)}</p>`)}${when(store.prefs.tailored, () => `<div class="h g10">${little(store.ahead.writing ? L('Looking…') : L('Look again now'), () => AI.lookAhead(app), { off: store.ahead.writing, id: 'dates.again' })}${store.ahead.writing ? spinner : ''}</div>`)}`)}
+    <div class="v g8">${when(ai, () => `<button class="h" style="min-height:44px" ${tap(() => AI.tailored(store) ? AI.tailor(store, false) : aheadConsent(), 'dates.ai')}><span class="grow">${T('Daily suggestions from %@', AI.service(store))}</span><span class="toggle ${AI.tailored(store) ? 'on' : ''}"></span></button>${when(AI.tailored(store) && store.ahead.problem, () => `<p class="detail">${T('The last try didn’t work. %@', store.ahead.problem)}</p>`)}${when(AI.tailored(store), () => `<div class="h g10">${little(store.ahead.writing ? L('Looking…') : L('Look again now'), () => AI.lookAhead(app), { off: store.ahead.writing, id: 'dates.again' })}${store.ahead.writing ? spinner : ''}</div>`)}`)}
       <p class="detail">${ai ? T('Once a day Huushold checks your tasks, notes, memory and calendar for what’s missing, what’s stuck and what’s coming up. You get up to three suggestions a day. Nothing changes until you tap one.') : T('Connect OpenAI in Household settings to get suggestions of things to add or do, from your notes, tasks and calendar.')}</p></div></div>`)
 }
 
@@ -264,7 +264,7 @@ SHEETS.capture = { view: ({ said }, sheet) => {
     s.working = null
     app.run(() => {})
   }
-  const begin = () => store.prefs.agreed ? sort() : alertBox({ title: L('Let OpenAI manage your household?'), text: L('Huushold sends what you capture, any photos, and your tasks, notes, routines and memory to OpenAI. It then files everything right away and shows each change with Undo.'), buttons: [cancelButton(), { t: L('Continue'), main: true, on: () => { store.prefs.agreed = true; sort() } }] })
+  const begin = () => AI.agreed(store) ? sort() : alertBox({ title: L('Let %@ manage your household?', AI.service(store)), text: L('Huushold sends what you capture, any photos, and your tasks, notes, routines and memory to %@. It then files everything right away and shows each change with Undo.', AI.service(store)), buttons: [cancelButton(), { t: L('Continue'), main: true, on: () => { AI.agree(store); sort() } }] })
   if (said && ai && !s.started && !A.frame) { s.started = true; setTimeout(() => app.run(begin)) }
   let body
   if (s.result) {

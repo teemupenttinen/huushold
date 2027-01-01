@@ -333,7 +333,7 @@ struct CaptureView: View {
     @Environment(ChatGPTAccount.self) private var account
     @Environment(\.dismiss) private var dismiss
     @AppStorage("ask.source") private var source = "local"
-    @AppStorage("ask.agentAgreed") private var agreed = false
+    @AppStorage("ask.agentAgreed") private var openAIAgreed = false
     /// What was said, when it came from the middle button.
     var said: SharedItem? = nil
     /// Suggest from it on this iPhone instead.
@@ -349,7 +349,14 @@ struct CaptureView: View {
     @State private var savedMemories = 0
     @State private var discarding = false
 
-    private var route: OpenAIRoute? { OpenAIRoute.current(key: apiKey, account: account, source: source) }
+    private var route: OpenAIRoute? { OpenAIRoute.reachable(key: apiKey, account: account, source: source) }
+    private var service: String { route?.service ?? "OpenAI" }
+    private var usingHome: Bool { route?.atHome == true }
+    /// Each company is allowed by itself.
+    private var agreed: Bool {
+        get { usingHome ? HomeClaude.shared.agreed : openAIAgreed }
+        nonmutating set { if usingHome { HomeClaude.shared.agreed = newValue } else { openAIAgreed = newValue } }
+    }
     private var empty: Bool { note.trimmed.isEmpty && (route == nil || images.isEmpty) }
 
     var body: some View {
@@ -372,6 +379,7 @@ struct CaptureView: View {
             note = said.text
             if agreed { sort() } else { consent = true }
         }
+        .task { await HomeClaude.shared.check() }
         .onDisappear { working?.cancel() }
         .scrollDismissesKeyboard(.interactively).padding(.top, 16).background(Color.snow)
         .confirmationDialog("Discard what you said?", isPresented: $discarding, titleVisibility: .visible) {
@@ -380,7 +388,7 @@ struct CaptureView: View {
                 dismiss()
             }
         }
-        .alert("Let OpenAI manage your household?", isPresented: $consent) {
+        .alert("Let \(service) manage your household?", isPresented: $consent) {
             Button("Continue") {
                 agreed = true
                 sort()
@@ -388,7 +396,7 @@ struct CaptureView: View {
             Button("Cancel", role: .cancel) { if said != nil { suggest() } }
         } message: {
             Text(
-                "Huushold sends what you capture, any photos, and your tasks, notes, routines and memory to OpenAI. It then files everything right away and shows each change with Undo."
+                "Huushold sends what you capture, any photos, and your tasks, notes, routines and memory to \(service). It then files everything right away and shows each change with Undo."
             )
         }
     }

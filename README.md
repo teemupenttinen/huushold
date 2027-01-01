@@ -34,6 +34,26 @@ Debug builds can send Ask Huushold to Claude through the `claude` command line o
 
 Each round runs one `claude -p` with no built-in tools (only Read, for photos), from an empty folder, and uses the account `claude` is signed in to. To use it from an iPhone on the same Wi-Fi, start the bridge with `--host 0.0.0.0` and put the Mac's address, for example `http://my-mac.local:8787/v1`, in the setting. Anyone on that network can then reach the bridge. Release builds don't offer the setting. `testAskWithClaudeOnThisMac` runs only while the bridge is running.
 
+## Claude from a computer at home
+
+Claude can answer the whole home's questions from a computer that stays at home. It works in every build, needs Python 3 and [Claude Code](https://claude.com/claude-code) signed in on the computer, and uses that account.
+
+1. On the computer, run `python3 Tools/claude-bridge.py --home` in a terminal. It shows a QR code, and the same as one line to type. `Tools/claude-bridge.py` is all it needs, so you can copy just that file there.
+2. In the app, open **Household → The home's AI → Pair a computer** and point the camera at the code. Allow the camera and the local network when iOS asks. The pairing reaches the other phone through the household's iCloud sync.
+3. To let your own OpenAI key or ChatGPT plan answer when the computer can't be reached, turn on **OpenAI as the spare**. Each phone chooses for itself. Otherwise the iPhone answers by itself then. Every answer says who gave it. Daily suggestions never use the spare.
+
+Keep it running, and the computer awake (the screen may sleep). Started in the background it doesn't print the code. `--home --code` shows it again in a terminal.
+
+- **Mac**: turn on *Prevent automatic sleeping when the display is off* in Energy settings, and make a LaunchAgent in `~/Library/LaunchAgents` with `RunAtLoad`, `KeepAlive` and the arguments `/usr/bin/python3`, `…/Tools/claude-bridge.py`, `--home`, `--claude`, and what `which claude` prints.
+- **Linux**: make a user service with `ExecStart=/usr/bin/python3 …/Tools/claude-bridge.py --home --claude …` and `Restart=always` in `~/.config/systemd/user/huushold.service`. Then run `systemctl --user enable --now huushold` and `loginctl enable-linger`. With Avahi running the phones find the computer by name. Without it, give it a fixed address in the router.
+- **Windows**: add a task in Task Scheduler that starts at log on and runs `pythonw.exe …\Tools\claude-bridge.py --home`. Claude Code has to be the native `claude.exe`. Allow Python on private networks when the firewall asks.
+
+What to know about its safety:
+
+- It answers only the local network, and only requests with the home's code. The code is in a file only you can read, `~/.config/huushold/home-code` (`%APPDATA%\Huushold` on Windows), and in the household's iCloud records. Unpairing in the app doesn't change it. `--home --code --new-code` makes a new one: restart the bridge and pair again.
+- Questions travel as plain HTTP on the home's Wi-Fi, so others on that Wi-Fi could read them. Use it on a network you trust. The phone first checks that the computer knows the code, so it sends nothing to another device with the same name elsewhere. It accepts only `.local` names and private addresses.
+- Claude gets no tools on the computer, except reading the photos sent with a question and searching the web. The bridge logs when it was asked and which of the app's tools were used, never what was said.
+
 ## Work on the design in HTML
 
 `html/` is the app in HTML with the sample household. Every view works, and nothing needs building.

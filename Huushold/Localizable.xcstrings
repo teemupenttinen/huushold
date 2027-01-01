@@ -2131,6 +2131,16 @@
         }
       }
     },
+    "Address and code" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Osoite ja koodi"
+          }
+        }
+      }
+    },
     "Adds %@ to “%@”" : {
       "localizations" : {
         "fi" : {
@@ -2270,6 +2280,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Allergiat"
+          }
+        }
+      }
+    },
+    "Allow" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Salli"
           }
         }
       }
@@ -2677,6 +2697,16 @@
         }
       }
     },
+    "Awake" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hereillä"
+          }
+        }
+      }
+    },
     "Baby spinach" : {
       "localizations" : {
         "fi" : {
@@ -3070,6 +3100,16 @@
         }
       }
     },
+    "Camera for the code" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kamera koodin lukemiseen"
+          }
+        }
+      }
+    },
     "Can eat into the stone" : {
       "localizations" : {
         "fi" : {
@@ -3156,6 +3196,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Claudeen ei saada yhteyttä osoitteessa %@. Käynnistä silta Macissasi komennolla python3 Tools/claude-bridge.py."
+          }
+        }
+      }
+    },
+    "Can’t reach the computer at home. Check that it’s on and awake, and that you’re on the home’s Wi-Fi." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kodin tietokoneeseen ei saada yhteyttä. Tarkista, että se on päällä ja hereillä ja että olet kodin wifissä."
+          }
+        }
+      }
+    },
+    "Can’t reach the computer. Check that this iPhone is on the same Wi-Fi, and that Huushold may use the local network in iOS Settings." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tietokoneeseen ei saada yhteyttä. Tarkista, että tämä iPhone on samassa wifissä ja että Huushold saa käyttää paikallisverkkoa iOS:n asetuksissa."
           }
         }
       }
@@ -3650,6 +3710,66 @@
         }
       }
     },
+    "Claude at home" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude kotoa"
+          }
+        }
+      }
+    },
+    "Claude at home answers" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude vastaa kotoa"
+          }
+        }
+      }
+    },
+    "Claude at home couldn’t answer. The window on the computer shows why." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kodin Claude ei voinut vastata. Syy näkyy tietokoneen ikkunassa."
+          }
+        }
+      }
+    },
+    "Claude at home then stops answering on both of your phones." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kodin Claude lakkaa silloin vastaamasta molempien puhelimissa."
+          }
+        }
+      }
+    },
+    "Claude can answer from a computer at home. Pair it once, and both of your phones can use it." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude voi vastata kotona olevalta tietokoneelta. Parita se kerran, niin molempien puhelimet voivat käyttää sitä."
+          }
+        }
+      }
+    },
+    "Claude is ready" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude on valmiina"
+          }
+        }
+      }
+    },
     "Claude on this Mac" : {
       "localizations" : {
         "fi" : {
@@ -3965,6 +4085,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Merkitty tehdyksi ”%@”, tekijä: %@"
+          }
+        }
+      }
+    },
+    "Computer at home" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kodin tietokone"
           }
         }
       }
@@ -5048,6 +5178,16 @@
         }
       }
     },
+    "Doesn’t answer" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ei vastaa"
+          }
+        }
+      }
+    },
     "Done" : {
       "localizations" : {
         "fi" : {
@@ -5784,6 +5924,16 @@
         }
       }
     },
+    "Find the computer" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Etsi tietokone"
+          }
+        }
+      }
+    },
     "Fine" : {
       "localizations" : {
         "fi" : {
@@ -5950,6 +6100,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Unohdettu: %@"
+          }
+        }
+      }
+    },
+    "Found it" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tietokone löytyi"
           }
         }
       }
@@ -6270,6 +6430,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ripusta valot"
+          }
+        }
+      }
+    },
+    "Has a new code" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uusi koodi"
           }
         }
       }
@@ -6714,6 +6884,16 @@
         }
       }
     },
+    "Huushold sends what you capture, any photos, and your tasks, notes, routines and memory to %@. It then files everything right away and shows each change with Undo." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ saa Huusholdilta kirjaamasi asiat ja kuvat sekä tehtäväsi, muistiosi, rutiinisi ja muistin. Sitten Huushold järjestää kaiken heti paikoilleen ja näyttää jokaisen muutoksen, jonka voi kumota."
+          }
+        }
+      }
+    },
     "Huushold sends what you capture, any photos, and your tasks, notes, routines and memory to OpenAI. It then files everything right away and shows each change with Undo." : {
       "localizations" : {
         "fi" : {
@@ -6973,6 +7153,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tehtävä palaa listalle, kun se merkitään tehdyksi."
+          }
+        }
+      }
+    },
+    "It needs your own OpenAI key or ChatGPT account." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Siihen tarvitaan oma OpenAI-avaimesi tai ChatGPT-tilisi."
+          }
+        }
+      }
+    },
+    "It uses your own OpenAI key or ChatGPT account. You can turn this off at any time." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Käytössä on oma OpenAI-avaimesi tai ChatGPT-tilisi. Voit ottaa tämän pois milloin vain."
+          }
+        }
+      }
+    },
+    "It will be paired with the whole home. The other phone doesn’t have to do anything." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se paritetaan koko kotiin. Toisen puhelimen ei tarvitse tehdä mitään."
           }
         }
       }
@@ -7651,6 +7861,16 @@
         }
       }
     },
+    "Looking for the computer…" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Etsitään tietokonetta…"
+          }
+        }
+      }
+    },
     "Looking…" : {
       "localizations" : {
         "fi" : {
@@ -8041,6 +8261,16 @@
         }
       }
     },
+    "No computer has been paired." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tietokonetta ei ole paritettu."
+          }
+        }
+      }
+    },
     "No deadlines in the next seven days." : {
       "localizations" : {
         "fi" : {
@@ -8171,6 +8401,16 @@
         }
       }
     },
+    "Nothing is sent to OpenAI from this iPhone when the computer is asleep." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tästä iPhonesta ei lähetetä mitään OpenAI:lle, kun tietokone nukkuu."
+          }
+        }
+      }
+    },
     "Nothing open" : {
       "localizations" : {
         "fi" : {
@@ -8291,6 +8531,26 @@
         }
       }
     },
+    "Only simple answers now" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nyt vain yksinkertaisia vastauksia"
+          }
+        }
+      }
+    },
+    "Only the devices of this home can use it. The computer has to be on and awake, and your phone on the home’s Wi-Fi." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vain tämän kodin laitteet voivat käyttää sitä. Tietokoneen pitää olla päällä ja hereillä ja puhelimen kodin wifissä."
+          }
+        }
+      }
+    },
     "Only the dry cloth, no cleaner." : {
       "localizations" : {
         "fi" : {
@@ -8321,6 +8581,76 @@
         }
       }
     },
+    "OpenAI answers" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenAI vastaa"
+          }
+        }
+      }
+    },
+    "OpenAI as the spare" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenAI varalla"
+          }
+        }
+      }
+    },
+    "OpenAI as the spare?" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenAI varalle?"
+          }
+        }
+      }
+    },
+    "OpenAI then sees the question and what it needs from your home. Each answer says who gave it." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Silloin OpenAI näkee kysymyksen ja siihen tarvittavat kodin tiedot. Vastauksessa lukee aina, kumpi vastasi."
+          }
+        }
+      }
+    },
+    "OpenAI, because the computer didn’t answer" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenAI, koska tietokone ei vastannut"
+          }
+        }
+      }
+    },
+    "OpenAI, because the computer needs pairing again" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenAI, koska tietokone pitää parittaa uudelleen"
+          }
+        }
+      }
+    },
+    "OpenAI, because you weren’t on the home’s Wi-Fi" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenAI, koska et ollut kodin wifissä"
+          }
+        }
+      }
+    },
     "Operator" : {
       "localizations" : {
         "fi" : {
@@ -8337,6 +8667,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tai säilytä jokainen rivi sellaisenaan, ilman ehdotuksia:"
+          }
+        }
+      }
+    },
+    "Or type the line under the code, or paste the link." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tai kirjoita koodin alla oleva rivi tai liitä linkki."
           }
         }
       }
@@ -8397,6 +8737,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Maksu hoituu itsestään"
+          }
+        }
+      }
+    },
+    "Pair a computer" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parita tietokone"
+          }
+        }
+      }
+    },
+    "Pair again" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parita uudelleen"
+          }
+        }
+      }
+    },
+    "Pair with our home" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parita kotiimme"
+          }
+        }
+      }
+    },
+    "Paired with this home" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paritettu tähän kotiin"
           }
         }
       }
@@ -9021,6 +9401,16 @@
         }
       }
     },
+    "Start Huushold’s bridge on the computer. It shows a code. Point the camera at it." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Käynnistä tietokoneella Huusholdin silta. Se näyttää koodin. Osoita koodia kameralla."
+          }
+        }
+      }
+    },
     "Start with one, such as the home insurance. You’ll be reminded a month before it ends." : {
       "localizations" : {
         "fi" : {
@@ -9067,6 +9457,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Vielä jäljellä"
+          }
+        }
+      }
+    },
+    "Straight from the computer, over the home’s Wi-Fi." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suoraan tietokoneelta kodin wifin kautta."
           }
         }
       }
@@ -9137,6 +9537,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ehdota ohjetta"
+          }
+        }
+      }
+    },
+    "Suggested by Claude at home" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ehdotukset antoi kodin Claude"
+          }
+        }
+      }
+    },
+    "Suggested by OpenAI" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ehdotukset antoi OpenAI"
           }
         }
       }
@@ -12300,6 +12720,16 @@
         }
       }
     },
+    "That isn’t a code from Huushold’s bridge on a computer in this home." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tämä ei ole Huusholdin sillan koodi tämän kodin tietokoneelta."
+          }
+        }
+      }
+    },
     "That isn’t a web address." : {
       "localizations" : {
         "fi" : {
@@ -12346,6 +12776,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tekoäly saa käyttää näitä"
+          }
+        }
+      }
+    },
+    "The computer at home has a new code. Pair it again under The home’s AI." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kodin tietokoneella on uusi koodi. Parita se uudelleen kohdassa Kodin tekoäly."
+          }
+        }
+      }
+    },
+    "The computer didn’t accept this code. Use the one it shows now." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tietokone ei hyväksynyt tätä koodia. Käytä sitä, jonka se näyttää nyt."
+          }
+        }
+      }
+    },
+    "The computer doesn’t answer. It may be asleep, or you’re on another Wi-Fi." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tietokone ei vastaa. Se voi olla nukkumassa, tai olet eri wifissä."
+          }
+        }
+      }
+    },
+    "The computer has a new code. Pair it again." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tietokoneella on uusi koodi. Parita se uudelleen."
           }
         }
       }
@@ -12790,6 +13260,16 @@
         }
       }
     },
+    "This iPhone answers by itself." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tämä iPhone vastaa itse."
+          }
+        }
+      }
+    },
     "This is also in your general household chat in Ask Huushold." : {
       "localizations" : {
         "fi" : {
@@ -13151,6 +13631,16 @@
         }
       }
     },
+    "Try a question" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kokeile kysymystä"
+          }
+        }
+      }
+    },
     "Try again" : {
       "localizations" : {
         "fi" : {
@@ -13274,6 +13764,26 @@
         }
       }
     },
+    "Unpair" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Poista paritus"
+          }
+        }
+      }
+    },
+    "Unpair the computer?" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Poistetaanko tietokoneen paritus?"
+          }
+        }
+      }
+    },
     "Unpin" : {
       "localizations" : {
         "fi" : {
@@ -13370,6 +13880,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Käyttö ja rajat"
+          }
+        }
+      }
+    },
+    "Use Claude at home" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Käytä kodin Claudea"
           }
         }
       }
@@ -13937,6 +14457,16 @@
         }
       }
     },
+    "What’s on tomorrow?" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mitä huomenna on?"
+          }
+        }
+      }
+    },
     "What’s opened or soon out of date, where you both see it." : {
       "localizations" : {
         "fi" : {
@@ -13966,6 +14496,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Milloin"
+          }
+        }
+      }
+    },
+    "When Claude at home can’t be reached, your question and the tasks, notes and dates it needs go to OpenAI." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kun kodin Claudeen ei saa yhteyttä, kysymys ja siihen tarvittavat tehtävät, muistiot ja päivät menevät OpenAI:lle."
+          }
+        }
+      }
+    },
+    "When Claude can’t be reached" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kun Claudeen ei saa yhteyttä"
           }
         }
       }
@@ -14443,6 +14993,16 @@
         }
       }
     },
+    "You chose this in Ask." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Valitsit näin Kysy-sivulla."
+          }
+        }
+      }
+    },
     "You could help" : {
       "localizations" : {
         "fi" : {
@@ -14649,6 +15209,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Kaikki on tehty."
+          }
+        }
+      }
+    },
+    "You’re not on the home’s Wi-Fi." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Et ole kodin wifissä."
           }
         }
       }

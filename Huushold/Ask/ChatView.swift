@@ -11,14 +11,14 @@ struct ChatView: View {
     /// What the open chat is about. Changes when another chat is picked.
     @State private var context: ChatContext
     @State private var browsing = false
-    /// Where questions go: "local", "plan" or "key". Remembered on this device.
+    /// Where questions go when no computer at home answers them: "local", "plan" or "key". Remembered on this device.
     @AppStorage("ask.source") private var source = "local"
     @State private var sending: Task<Void, Never>?
     @State private var partial = ""
     @State private var error: String?
     @State private var consent = false
     @State private var waiting: (draft: ChatDraft, question: String, text: String, images: [Data], source: String)?
-    @AppStorage("ask.agentAgreed") private var agreed = false
+    @AppStorage("ask.agentAgreed") private var openAIAgreed = false
     @State private var showAccount = false
     @State private var showKey = false
     @State private var height: PresentationDetent
@@ -64,7 +64,15 @@ struct ChatView: View {
     private var usingPlan: Bool { source == "plan" && account.canUsePlan }
     private var usingKey: Bool { source == "key" && apiKey.isReady }
     private var usingClaude: Bool { source == "claude" && LocalClaude.enabled }
-    private var remote: Bool { usingPlan || usingKey || usingClaude }
+    /// Claude on the home's computer, for as long as this iPhone hasn't chosen otherwise.
+    private var usingHome: Bool { !usingClaude && HomeClaude.shared.answers }
+    private var remote: Bool { usingHome || usingPlan || usingKey || usingClaude }
+    private var service: String { usingHome || usingClaude ? "Claude" : "OpenAI" }
+    /// Each company is allowed by itself.
+    private var agreed: Bool {
+        get { usingHome ? HomeClaude.shared.agreed : openAIAgreed }
+        nonmutating set { if usingHome { HomeClaude.shared.agreed = newValue } else { openAIAgreed = newValue } }
+    }
     private var prompts: [String] {
         if scope.task != nil { return [String(localized: "Draft an email"), String(localized: "Break it into steps")] }
         if scope.list?.kind == .packing { return [String(localized: "What’s left to pack?"), String(localized: "Make a new packing list")] }
@@ -127,7 +135,7 @@ struct ChatView: View {
                 OpenAIKeyView().toolbar { Button("Done") { showKey = false } }
             }
         }
-        .alert("Let \(usingClaude ? "Claude" : "OpenAI") manage your household?", isPresented: $consent) {
+        .alert("Let \(service) manage your household?", isPresented: $consent) {
             Button("Continue") {
                 // A late attachment, dictation result or household change needs a fresh tap.
                 if let waiting, waiting.draft === draft, waiting.text == draft.text, waiting.images == draft.images,
@@ -140,7 +148,7 @@ struct ChatView: View {
             Button("Cancel", role: .cancel) { waiting = nil }
         } message: {
             Text(
-                "Each question sends this chat’s tasks, notes, routines and memory to \(usingClaude ? "Claude" : "OpenAI"). To look something up, it also searches the web, with only the search words. Huushold then adds, changes, completes and deletes things for you right away, and shows every change under its reply with Undo."
+                "Each question sends this chat’s tasks, notes, routines and memory to \(service). To look something up, it also searches the web, with only the search words. Huushold then adds, changes, completes and deletes things for you right away, and shows every change under its reply with Undo."
             )
         }
     }
@@ -230,7 +238,8 @@ struct ChatView: View {
     private var answersFrom: some View {
         Menu {
             // What's really used: a choice that's no longer set up falls back to this iPhone.
-            Picker("Answers from", selection: Binding(get: { remote ? source : "local" }, set: { source = $0 })) {
+            Picker("Answers from", selection: Binding(get: { usingHome ? "home" : remote ? source : "local" }, set: { choose($0) })) {
+                if HomeClaude.shared.bridge != nil { Text("Claude at home").tag("home") }
                 Text("This iPhone").tag("local")
                 if account.canUsePlan { Text("ChatGPT plan").tag("plan") }
                 if apiKey.isReady { Text("My OpenAI key (\(apiKey.model))").tag("key") }
@@ -239,7 +248,9 @@ struct ChatView: View {
             Divider()
             Button(account.isConnected ? "ChatGPT account" : "Sign in with ChatGPT") { showAccount = true }
             Button(apiKey.hasKey ? "OpenAI API key" : "Add an OpenAI API key") { showKey = true }
-            if usingKey {
+            if usingHome {
+                EmptyView()
+            } else if usingKey {
                 Link("Usage", destination: OpenAIKey.usageURL)
             } else if usingPlan {
                 Link("Manage usage", destination: ChatGPTAccount.usageURL)
@@ -247,6 +258,11 @@ struct ChatView: View {
         } label: {
             Label("Answers from", systemImage: "sparkles")
         }.accessibilityIdentifier("ask.source")
+    }
+
+    private func choose(_ answerer: String) {
+        HomeClaude.shared.used = answerer == "home" || HomeClaude.shared.bridge == nil
+        if answerer != "home" { source = answerer } else if source == "claude" { source = "local" }
     }
 
     private func recent(_ count: Int) -> [ChatLine] { showsAll ? messages : Array(messages.suffix(count)) }
@@ -437,6 +453,11 @@ struct ChatView: View {
                 }
                 ReplyText(text: line.text, line: line)
                     .padding(.leading, isDiscussion ? 38 : 0)
+                // With a computer at home it isn't always the same one who answers.
+                if HomeClaude.shared.bridge != nil, !line.via.isEmpty {
+                    Text(line.via).font(.nest(13, .regular)).foregroundStyle(Color.muted)
+                        .padding(.leading, isDiscussion ? 38 : 0).accessibilityIdentifier("reply.via")
+                }
                 if let card = line.suggestion {
                     ReviewCard(messageID: line.id, card: card)
                 }

@@ -324,6 +324,28 @@ group('Cleaning', () => {
   screen('canuse-acid', 'An acidic cleaner: not on marble', 'CleanersView', then(go('household'), sheet('canuse', () => ({}), { product: 'acid' })))
 })
 
+group('The home’s AI', () => {
+  const as = (more, ...steps) => then((app, store) => { withKey(app, store); sampleBrain(store, { spare: true, ...more }) }, go('household', { name: 'homeai' }), ...steps), none = { paired: false, spare: false }
+  screen('homeai', 'Claude answers from home', 'HomeAIView', as({}))
+  screen('homeai-none', 'No computer yet', 'HomeAIView', (app, store) => go('household', { name: 'homeai' })(app, store))
+  screen('homeai-looking', 'Looking for the computer', 'HomeAIView', as({ reach: null }))
+  screen('homeai-asleep', 'The computer is asleep: OpenAI', 'HomeAIView', as({ reach: 'silent' }))
+  screen('homeai-away', 'Not on the home’s Wi-Fi', 'HomeAIView', as({ reach: 'away' }))
+  screen('homeai-alone', 'Neither: this iPhone alone', 'HomeAIView', as({ reach: 'silent', spare: false }))
+  screen('homeai-no-key', 'The spare without a key', 'HomeAIView', as({ reach: 'silent', exampleKey: null }))
+  screen('homeai-again', 'The computer has a new code', 'HomeAIView', as({ reach: 'refused' }))
+  screen('homeai-chosen', 'This iPhone answers another way', 'HomeAIView', as({ home: false }))
+  screen('homeai-unpair', 'Unpairing', 'HomeAIView', as({}, tapped('homeai.unpair')))
+  screen('homeai-pair', 'Pairing: the code', 'PairSheet', as(none, sheet('pair')))
+  screen('homeai-trying', 'Pairing: looking for the computer', 'PairSheet', as(none, sheet('pair', undefined, { trying: true })))
+  screen('homeai-failed', 'Pairing: no answer', 'PairSheet', as(none, app => sheet('pair', undefined, { problem: L('Can’t reach the computer. Check that this iPhone is on the same Wi-Fi, and that Huushold may use the local network in iOS Settings.') })(app)))
+  screen('homeai-found', 'Pairing: with the whole home', 'PairSheet', as(none, app => sheet('pair', undefined, { found: sampleBridge() })(app)))
+  screen('homeai-allow', 'Asking before OpenAI', 'SpareSheet', as({ reach: 'silent', spare: false }, sheet('spare')))
+  screen('homeai-answer', 'An answer says who gave it', 'ChatView', as({ reach: 'silent' }, (app, store) => talk(store, L('What’s on tomorrow?'), fi('Ellalla on kirjastopäivä klo 9.00. Pakkaa kirjaston kirjat jo illalla.', 'Ella has library day at 9:00. Pack the library books tonight.'), { via: homeAnswer({ paired: true, usesHome: true, reach: 'silent', spare: true }).via }), (app, store) => { store.path = []; store.tab = 'ask' }))
+  screen('homeai-consent', 'Letting Claude manage the household', 'ChatView', as({}, (app, store) => { store.path = []; store.tab = 'ask'; store.draft('general').text = L('What’s on tomorrow?') }, tapped('chat.send')))
+})
+
+// Not in the app yet. See views-draft.js.
 group('Draft: the briefing and emptying your head', () => {
   const as = (...steps) => then((app, store) => { sampleHelp(store, 'Mikko'); sampleRecap(store); sampleKitchen(store); sampleGuides(store); samplePlan(store); sampleBriefs(store) }, ...steps)
   const notice = kind => (app, store) => { app.local.notice = { kind, did: '' }; app.special = SPECIAL.notice }
@@ -336,7 +358,6 @@ group('Draft: the briefing and emptying your head', () => {
   draft('dump-sorted', 'What came of it', as(app => openDump(app, 'sorted')))
 })
 
-// Not in the app yet. See views-draft.js.
 group('Draft: the week as a house', () => {
   const week = (name, ...more) => then((app, store) => { sampleHelp(store, name); sampleRecap(store) }, ...more)
   const page = (n, more) => (app, store) => { openRecap(app); Object.assign(app.local.recap, { page: n }, more) }
@@ -397,19 +418,6 @@ group('Draft: laundry', () => {
   draft('laundry-home', 'On the helper’s Home', as('Mikko', {}))
   draft('laundry-taken', 'On the owner’s Home, when help is coming', as('Anna', {}, app => takeStep(app.store, 'hang', 'Mikko')))
   draft('laundry-notice', 'The reminder to help', as('Mikko', {}, app => { app.local.notice = { kind: 'laundry', did: '' }; app.special = SPECIAL.notice }))
-})
-
-group('Draft: the home’s AI', () => {
-  const as = (more, ...steps) => then((app, store) => { sampleHelp(store, 'Mikko'); sampleKitchen(store); sampleBrain(store, more) }, go('household', { name: 'brain' }), ...steps)
-  draft('brain', 'Claude answers from home', as({}))
-  draft('brain-none', 'No computer yet', as({ paired: false, spare: false }))
-  draft('brain-pair', 'Pairing: the code', as({ paired: false, spare: false }, sheet('pair')))
-  draft('brain-found', 'Pairing: with the whole home', as({ paired: false, spare: false }, sheet('pair', undefined, { found: true })))
-  draft('brain-away', 'Away: through the kitchen display', as({ place: 'away' }))
-  draft('brain-asleep', 'The computer is asleep: OpenAI', as({ place: 'asleep' }))
-  draft('brain-alone', 'Neither: this iPhone alone', as({ place: 'asleep', spare: false }))
-  draft('brain-allow', 'Asking before OpenAI', as({ place: 'asleep', spare: false }, sheet('spare')))
-  draft('brain-answer', 'An answer says who gave it', as({ place: 'asleep' }, app => tryBrain(app)))
 })
 
 group('Draft: every idea, to choose from', () => {
