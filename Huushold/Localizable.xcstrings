@@ -193,6 +193,16 @@
         }
       }
     },
+    "%@ did it. Thank you!" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tekijä: %@. Kiitos!"
+          }
+        }
+      }
+    },
     "%@ does it alone" : {
       "localizations" : {
         "fi" : {
@@ -619,6 +629,16 @@
         }
       }
     },
+    "%@’s own phone" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Oma puhelin: %@"
+          }
+        }
+      }
+    },
     "%@’s turn next" : {
       "localizations" : {
         "fi" : {
@@ -698,6 +718,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld tehty"
+          }
+        }
+      }
+    },
+    "%lld d" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld pv"
           }
         }
       }
@@ -1067,6 +1097,16 @@
     },
     "%lld. %@" : {
       "shouldTranslate" : false
+    },
+    "(you)" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "(sinä)"
+          }
+        }
+      }
     },
     ", due %@" : {
       "localizations" : {
@@ -1601,6 +1641,16 @@
         }
       }
     },
+    "Accept the family calendar invitation too, or the day stays empty. Then keep the phone on its charger." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hyväksy myös perhekalenterin kutsu, muuten päivän menot eivät näy. Jätä puhelin sitten laturiin."
+          }
+        }
+      }
+    },
     "Acid eats into the stone" : {
       "localizations" : {
         "fi" : {
@@ -1747,6 +1797,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Lisää tieto"
+          }
+        }
+      }
+    },
+    "Add a display" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lisää näyttö"
           }
         }
       }
@@ -2401,6 +2461,16 @@
         }
       }
     },
+    "Adult · sees and does everything" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aikuinen · näkee ja tekee kaiken"
+          }
+        }
+      }
+    },
     "Alert" : {
       "localizations" : {
         "fi" : {
@@ -2654,6 +2724,16 @@
         }
       }
     },
+    "An old iPhone in the kitchen can show the day to everyone at home." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vanha iPhone keittiössä voi näyttää päivän kaikille kotona."
+          }
+        }
+      }
+    },
     "an ordinary routine" : {
       "localizations" : {
         "fi" : {
@@ -2710,6 +2790,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Vastaaja"
+          }
+        }
+      }
+    },
+    "Anyone can tick" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kuka tahansa voi kuitata"
           }
         }
       }
@@ -3260,6 +3350,16 @@
         }
       }
     },
+    "Bring: %@" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mukaan: %@"
+          }
+        }
+      }
+    },
     "Brush and dustpan." : {
       "localizations" : {
         "fi" : {
@@ -3386,6 +3486,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Kalenterit Koti-näkymässä"
+          }
+        }
+      }
+    },
+    "Calendars on the display" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Näytön kalenterit"
           }
         }
       }
@@ -3770,6 +3880,16 @@
         }
       }
     },
+    "Chats, memory and what messages say are never shown. A line such as “Bring: library books” in an event’s notes shows under the event." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keskustelut, muisti ja viestien sisältö eivät näy koskaan. Jos tapahtuman muistiinpanoissa on vaikka rivi ”Mukaan: kirjaston kirjat”, se näkyy tapahtuman alla."
+          }
+        }
+      }
+    },
     "Check %@" : {
       "localizations" : {
         "fi" : {
@@ -3906,6 +4026,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Valitse tuleva ajankohta."
+          }
+        }
+      }
+    },
+    "Choose calendars" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Valitse kalenterit"
           }
         }
       }
@@ -5378,6 +5508,16 @@
         }
       }
     },
+    "Dim at night" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Himmennä yöksi"
+          }
+        }
+      }
+    },
     "Dinner at Grandma’s" : {
       "localizations" : {
         "fi" : {
@@ -5538,6 +5678,16 @@
         }
       }
     },
+    "Display · connected" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Näyttö · yhdistetty"
+          }
+        }
+      }
+    },
     "Do it" : {
       "localizations" : {
         "fi" : {
@@ -5574,6 +5724,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tehty tänään"
+          }
+        }
+      }
+    },
+    "Done together. Thank you!" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Teitte yhdessä. Kiitos!"
           }
         }
       }
@@ -6784,6 +6944,16 @@
         }
       }
     },
+    "Give the phone its own Apple account" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tee puhelimelle oma Apple-tili"
+          }
+        }
+      }
+    },
     "Gives “%@” to %@" : {
       "localizations" : {
         "fi" : {
@@ -6880,6 +7050,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Saumat"
+          }
+        }
+      }
+    },
+    "Guests see the kitchen too. On your own phones you both still see everything." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vieraatkin näkevät keittiön. Omista puhelimistanne näette molemmat yhä kaiken."
           }
         }
       }
@@ -7100,6 +7280,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Hei,\n\notan yhteyttä asiasta: %@. %@\n\nMikä teille sopisi parhaiten?\n\nTerveisin\n%@"
+          }
+        }
+      }
+    },
+    "Hide" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Piilota"
           }
         }
       }
@@ -7637,6 +7827,26 @@
         }
       }
     },
+    "In progress now" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Työn alla nyt"
+          }
+        }
+      }
+    },
+    "In the iPhone’s Calendar app. Huushold doesn’t send calendars between phones." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPhonen Kalenteri-sovelluksessa. Huushold ei siirrä kalentereita puhelimesta toiseen."
+          }
+        }
+      }
+    },
     "In the morning of a laundry day" : {
       "localizations" : {
         "fi" : {
@@ -7757,12 +7967,52 @@
         }
       }
     },
+    "Invite the display" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kutsu näyttö"
+          }
+        }
+      }
+    },
+    "Invited by %@." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kutsuja: %@."
+          }
+        }
+      }
+    },
+    "Invited, not opened yet" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kutsuttu, ei vielä avattu"
+          }
+        }
+      }
+    },
     "Is there still some left?" : {
       "localizations" : {
         "fi" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Onko sitä vielä jäljellä?"
+          }
+        }
+      }
+    },
+    "It asks who did it." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Näyttö kysyy, kuka teki."
           }
         }
       }
@@ -7783,6 +8033,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Siihen tarvitaan oma OpenAI-avaimesi tai ChatGPT-tilisi."
+          }
+        }
+      }
+    },
+    "It shows the day to everyone at home and belongs to neither one." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se näyttää päivän kaikille kotona eikä ole kummankaan oma."
           }
         }
       }
@@ -7987,6 +8247,16 @@
         }
       }
     },
+    "Join as the other adult" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Liity toisena aikuisena"
+          }
+        }
+      }
+    },
     "Join this household?" : {
       "localizations" : {
         "fi" : {
@@ -8073,6 +8343,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Säilyttää jokaisen rivin sellaisenaan."
+          }
+        }
+      }
+    },
+    "Keeps the rest away" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pitää muun poissa"
           }
         }
       }
@@ -9011,12 +9291,62 @@
         }
       }
     },
+    "No calendar is chosen on this phone yet." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tästä puhelimesta ei ole vielä valittu kalenteria."
+          }
+        }
+      }
+    },
+    "No chats, memory or messages on the screen." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keskustelut, muisti ja viestien sisältö eivät näy."
+          }
+        }
+      }
+    },
     "No computer has been paired." : {
       "localizations" : {
         "fi" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tietokonetta ei ole paritettu."
+          }
+        }
+      }
+    },
+    "No connection right now." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Juuri nyt ei ole yhteyttä."
+          }
+        }
+      }
+    },
+    "No connection. Last updated at %@." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ei yhteyttä. Päivitetty viimeksi klo %@."
+          }
+        }
+      }
+    },
+    "No connection. Last updated on %@." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ei yhteyttä. Päivitetty viimeksi %@."
           }
         }
       }
@@ -9171,12 +9501,32 @@
         }
       }
     },
+    "Not in the kitchen" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ei keittiöön"
+          }
+        }
+      }
+    },
     "Not on the paper: %@." : {
       "localizations" : {
         "fi" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Paperista puuttui: %@."
+          }
+        }
+      }
+    },
+    "Not part of this home" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ei enää osa tätä kotia"
           }
         }
       }
@@ -9211,6 +9561,16 @@
         }
       }
     },
+    "Nothing changes on your other phones." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Muissa puhelimissanne mikään ei muutu."
+          }
+        }
+      }
+    },
     "Nothing here yet. Add what suits you with one tap, and change it as you like." : {
       "localizations" : {
         "fi" : {
@@ -9227,6 +9587,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ei mikään erityisesti"
+          }
+        }
+      }
+    },
+    "Nothing in the calendar." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kalenterissa ei ole mitään."
           }
         }
       }
@@ -9261,12 +9631,32 @@
         }
       }
     },
+    "Nothing today. Enjoy." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tänään ei mitään. Nauttikaa."
+          }
+        }
+      }
+    },
     "Nuts" : {
       "localizations" : {
         "fi" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Pähkinä"
+          }
+        }
+      }
+    },
+    "On the display" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Näytöllä"
           }
         }
       }
@@ -9321,6 +9711,26 @@
         }
       }
     },
+    "One small thing" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Päivän pieni siivous"
+          }
+        }
+      }
+    },
+    "One small thing to clean" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Päivän pieni siivous"
+          }
+        }
+      }
+    },
     "One thing per line" : {
       "localizations" : {
         "fi" : {
@@ -9347,6 +9757,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Yksi pyyhkäisy."
+          }
+        }
+      }
+    },
+    "Only %@ can send the invitation, because the home is in their iCloud. Ask them to do it on their own phone." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kutsun voi lähettää vain %@, koska koti on hänen iCloudissaan. Pyydä häntä tekemään se omalla puhelimellaan."
           }
         }
       }
@@ -9437,6 +9857,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Avaa ovi"
+          }
+        }
+      }
+    },
+    "Open the invitation on the old phone and choose “Use as the home’s display”." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avaa kutsu vanhassa puhelimessa ja valitse ”Käytä kodin näyttönä”."
           }
         }
       }
@@ -9891,6 +10321,16 @@
         }
       }
     },
+    "Ready for tomorrow" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Valmiiksi huomiseen"
+          }
+        }
+      }
+    },
     "Refresh" : {
       "localizations" : {
         "fi" : {
@@ -9927,6 +10367,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "muistutus kello %@"
+          }
+        }
+      }
+    },
+    "Remove the display" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Poista näyttö"
+          }
+        }
+      }
+    },
+    "Remove the display from this home?" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Poistetaanko näyttö kodista?"
           }
         }
       }
@@ -10171,12 +10631,32 @@
         }
       }
     },
+    "See what it shows" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Katso, mitä se näyttää"
+          }
+        }
+      }
+    },
     "Send a reminder" : {
       "localizations" : {
         "fi" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Muistuta"
+          }
+        }
+      }
+    },
+    "Send it the invitation" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lähetä sille kutsu"
           }
         }
       }
@@ -10207,6 +10687,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "lähetti viestin %@"
+          }
+        }
+      }
+    },
+    "Settings of this phone" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tämän puhelimen asetukset"
+          }
+        }
+      }
+    },
+    "Share the family calendar with it" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jaa sille perhekalenteri"
           }
         }
       }
@@ -10271,6 +10771,16 @@
         }
       }
     },
+    "Show the steps and invite again" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Näytä ohjeet ja kutsu uudelleen"
+          }
+        }
+      }
+    },
     "Shower glass" : {
       "localizations" : {
         "fi" : {
@@ -10297,6 +10807,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Suihkun lasit kuiviksi"
+          }
+        }
+      }
+    },
+    "Shows the day" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Näyttää päivän"
           }
         }
       }
@@ -10381,6 +10901,16 @@
         }
       }
     },
+    "Somebody has already joined this household. If this is the old phone on the wall, use it as the home’s display. Joining replaces the current household on this iPhone." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Joku on jo liittynyt tähän kotiin. Jos tämä on seinälle tuleva vanha puhelin, käytä sitä kodin näyttönä. Liittyminen korvaa tämän iPhonen nykyisen kotitalouden."
+          }
+        }
+      }
+    },
     "Something that runs out" : {
       "localizations" : {
         "fi" : {
@@ -10427,6 +10957,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Käynnistä tietokoneella Huusholdin silta. Se näyttää koodin. Osoita koodia kameralla."
+          }
+        }
+      }
+    },
+    "Start showing" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aloita näyttäminen"
           }
         }
       }
@@ -10487,6 +11027,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Vielä jäljellä"
+          }
+        }
+      }
+    },
+    "Stop being the display" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lopeta käyttö näyttönä"
           }
         }
       }
@@ -13860,6 +14410,26 @@
         }
       }
     },
+    "The day’s events" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Päivän menot"
+          }
+        }
+      }
+    },
+    "The day’s events come from this phone’s own calendars." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Päivän menot tulevat tämän puhelimen omista kalentereista."
+          }
+        }
+      }
+    },
     "the details of %@" : {
       "localizations" : {
         "fi" : {
@@ -13896,6 +14466,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Kodin tiedot"
+          }
+        }
+      }
+    },
+    "The home’s display" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kodin näyttö"
           }
         }
       }
@@ -14090,6 +14670,16 @@
         }
       }
     },
+    "The old phone stops showing your home once it’s online. If you no longer have it, also remove its Apple account in Household settings, where you manage sharing." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vanha puhelin lakkaa näyttämästä kotianne, kun se on verkossa. Jos puhelinta ei enää ole, poista sen Apple-tili myös kodin asetuksissa, missä jakoa hallitaan."
+          }
+        }
+      }
+    },
     "The original items have changed. Check the note before trying again." : {
       "localizations" : {
         "fi" : {
@@ -14260,6 +14850,16 @@
         }
       }
     },
+    "Then neither one’s messages or photos are in the kitchen. The phone needs iOS 18: iPhone XS, XR or newer." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Silloin kummankaan viestit ja kuvat eivät ole keittiössä. Puhelin tarvitsee iOS 18:n: iPhone XS, XR tai uudempi."
+          }
+        }
+      }
+    },
     "There are no new steps to add." : {
       "localizations" : {
         "fi" : {
@@ -14346,6 +14946,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tämä on muuttunut sen jälkeen, joten tässä ei ole enää tehtävää."
+          }
+        }
+      }
+    },
+    "This home is no longer shared with this phone." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tätä kotia ei enää jaeta tämän puhelimen kanssa."
           }
         }
       }
@@ -14446,6 +15056,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tämä muistio on poistettu. Valitse toinen pitämällä painettuna."
+          }
+        }
+      }
+    },
+    "This phone" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tämä puhelin"
+          }
+        }
+      }
+    },
+    "This phone becomes the home’s display" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tästä puhelimesta tulee kodin näyttö"
+          }
+        }
+      }
+    },
+    "This phone is no longer the home’s display" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tämä puhelin ei ole enää kodin näyttö"
+          }
+        }
+      }
+    },
+    "This phone is the home’s display. Use your own phone for this." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tämä puhelin on kodin näyttö. Tee tämä omalla puhelimellasi."
           }
         }
       }
@@ -14841,6 +15491,16 @@
         }
       }
     },
+    "Turn on iCloud sync first, so the display can see your home." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ota ensin iCloud-synkronointi käyttöön, niin näyttö näkee kotinne."
+          }
+        }
+      }
+    },
     "Turn on the note button in Settings, then tap it on any screen." : {
       "shouldTranslate" : false
     },
@@ -14850,6 +15510,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Täyttää %lld"
+          }
+        }
+      }
+    },
+    "Two things on this phone" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kaksi asiaa tässä puhelimessa"
           }
         }
       }
@@ -15050,6 +15720,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Käyttö ja rajat"
+          }
+        }
+      }
+    },
+    "Use as the home’s display" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Käytä kodin näyttönä"
           }
         }
       }
@@ -15487,6 +16167,16 @@
         }
       }
     },
+    "What is this phone from now on?" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mikä tämä puhelin on jatkossa?"
+          }
+        }
+      }
+    },
     "What it includes" : {
       "localizations" : {
         "fi" : {
@@ -15703,6 +16393,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mitä huomenna on?"
+          }
+        }
+      }
+    },
+    "What’s on, what to bring and what each is doing." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mitä tänään on, mitä otetaan mukaan ja mitä kumpikin tekee."
           }
         }
       }
@@ -16059,6 +16759,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Millä ja miten"
+          }
+        }
+      }
+    },
+    "With what and how?" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Millä ja miten?"
           }
         }
       }

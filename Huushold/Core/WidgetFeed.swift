@@ -7,7 +7,8 @@ enum WidgetFeed {
     static func update(_ store: NestStore) {
         guard !store.ephemeral, let folder = WidgetFolder.shared else { return }
         let before = folder.read()
-        let after = store.started ? board(store, previous: before) : nil
+        // The display is nobody's phone, so its widgets show and tick nothing.
+        let after = store.started && !store.isDisplay ? board(store, previous: before) : nil
         guard before != after else { return }
         folder.write(after)
         WidgetCenter.shared.reloadAllTimelines()
@@ -15,7 +16,7 @@ enum WidgetFeed {
 
     /// Save the ticks waiting from the widgets.
     static func receive(_ store: NestStore) {
-        guard !store.ephemeral, store.started, let ticks = WidgetFolder.shared?.takeTicks(), !ticks.isEmpty else { return }
+        guard !store.ephemeral, store.started, !store.isDisplay, let ticks = WidgetFolder.shared?.takeTicks(), !ticks.isEmpty else { return }
         for tick in ticks { apply(tick, to: store) }
         SpokenSync.send(store)
     }
