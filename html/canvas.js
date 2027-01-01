@@ -183,7 +183,7 @@ live.drawn = () => { const { key, bridge } = AI, is = JSON.stringify([key.value.
 // MARK: Buttons
 
 const DO = {
-  draft: () => open(SCREENS.find(s => !s.swift.length).id),
+  draft: () => open(DRAFT),
   in: () => zoom(1.25), out: () => zoom(0.8), actual: () => zoom(1 / camera.z), fit: fitAll,
   full: button => { const on = $('#stage').classList.toggle('full'); button.setAttribute('aria-pressed', on) },
   design: button => { const on = document.body.classList.toggle('designing'); button.setAttribute('aria-pressed', on); saved.set('designing', on || null); if (on) design() },

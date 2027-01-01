@@ -38,7 +38,7 @@ A native iOS app (SwiftUI) for two people running a home, with a widget and a sh
 
 ### Trying a design first in HTML
 
-When asked to try something out, change only `html/` and say that the app doesn't have it yet. Put its views in a **Draft** group at the end of `html/screens.js` with `draft(…)`, and its code and texts in `views-draft.js`, so the ordinary views stay the same as the app. The **Draft** button opens the first one. Responsibilities (Vastuut) are there now. Once it's approved, write the same into SwiftUI. Text pasted from **Copy changes** in the page lists design values to change in both `Palette.swift` or `Style.swift` and `html/app.css`.
+When asked to try something out, change only `html/` and say that the app doesn't have it yet. Put its views in a **Draft** group at the end of `html/screens.js` with `draft(…)`, and its code and texts in `views-draft.js`, so the ordinary views stay the same as the app. The **Draft** button opens `DRAFT` in `screens.js`, the newest one. Responsibilities (Vastuut) and the weekly recap (Viikkomme) are there now. Once it's approved, write the same into SwiftUI. Text pasted from **Copy changes** in the page lists design values to change in both `Palette.swift` or `Style.swift` and `html/app.css`.
 
 ### Looking at it
 

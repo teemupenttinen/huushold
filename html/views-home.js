@@ -13,7 +13,7 @@ PAGES.home = () => {
   const today = now(), events = store.eventsOn(today)
   return scroll('home', `<div class="page edge"><div class="v gap">
     ${pageHeader(upper(fmt(today, 'weekday')), fmt(today, 'dayMonth'))}
-    ${helpHome(store)}
+    ${recapHome(store)}${helpHome(store)}
     ${when(store.shared.length, () => `<button class="h g14 m44" style="width:100%" ${tap(() => A.present('review', { item: store.shared[0] }), 'shared.waiting')}><span class="w22 violet">${icon('tray.and.arrow.down', 17)}</span><span class="v g2 grow"><span class="s16 w4">${store.shared.length === 1 ? T('1 thing to review') : T('%lld things to review', store.shared.length)}</span><span class="detail one">${esc(headline(store.shared[0]))}</span></span><span class="faint">${icon('chevron.right', 12, '', 2.2)}</span></button>`)}
     <div class="v">${linkHeading(L('Calendar'), () => store.path.push({ name: 'calendar' }), 'calendar.open', L('Add event'), () => A.present('event', {}), 'event.add')}
       ${!store.calendarReady ? chooseCalendars() : events.length ? each(events, eventRow) : `<div class="m36 h s15 w4 muted">${T('No events today')}</div>`}</div>

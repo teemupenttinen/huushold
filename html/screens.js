@@ -253,6 +253,22 @@ group('Draft: responsibilities', () => {
   draft('week-answer', 'Weekly: what the other one said', as('Mikko', told, sheet('helpweek')))
 })
 
+group('Draft: the week as a house', () => {
+  const week = (name, ...more) => then((app, store) => { sampleHelp(store, name); sampleRecap(store) }, ...more)
+  const page = (n, more) => (app, store) => { openRecap(app); Object.assign(app.local.recap, { page: n }, more) }
+  draft('recap-home', 'Home after a good week', week('Mikko'))
+  draft('recap-house', 'The week’s windows', week('Mikko', page(0)))
+  draft('recap-day', 'One day, tapped', week('Mikko', page(0, { day: 0 })))
+  draft('recap-free', 'A day off, tapped', week('Mikko', page(0, { day: 4 })))
+  draft('recap-dust', 'What cleaning did', week('Mikko', page(1)))
+  draft('recap-forget', 'Off your minds, with thanks', week('Mikko', (app, store) => { store.recap.done.find(d => d.off && d.who === 'Anna').thanked = true }, page(2)))
+  draft('recap-moment', 'Choosing a moment', week('Mikko', (app, store) => { store.recap.moment = store.recap.moments[1] }, page(3)))
+  draft('recap-card', 'The week’s card', week('Mikko', (app, store) => { store.recap.moment = store.recap.moments[1] }, page(4)))
+  draft('weeks', 'Earlier weeks', week('Mikko', (app, store) => { store.recap.moment = store.recap.moments[1] }, go('household', { name: 'weeks' })))
+})
+/// What the Draft button opens: the newest one.
+const DRAFT = 'draft-recap-home'
+
 /// Brings what is at the end of a page into view.
 function toEnd(app) { app.draw(); app.drawnEnd = true }
 function scrolled(app) { toEnd(app) }
