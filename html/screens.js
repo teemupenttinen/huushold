@@ -266,8 +266,22 @@ group('Draft: the week as a house', () => {
   draft('recap-card', 'The week’s card', week('Mikko', (app, store) => { store.recap.moment = store.recap.moments[1] }, page(4)))
   draft('weeks', 'Earlier weeks', week('Mikko', (app, store) => { store.recap.moment = store.recap.moments[1] }, go('household', { name: 'weeks' })))
 })
-/// What the Draft button opens: the newest one.
-const DRAFT = 'draft-recap-home'
+group('Draft: everything in sight, and messages together', () => {
+  const as = (name, ...more) => then((app, store) => { sampleHelp(store, name); sampleRecap(store); store.recap.opened = true }, ...more)
+  const message = (n, more) => (app, store) => { store.tab = 'household'; Object.assign(store.letters[n], more); store.path = [{ name: 'messages' }, { name: 'message', id: store.letters[n].id }] }
+  draft('now-home', 'Home: what both are doing', as('Mikko'))
+  draft('now-all', 'Everything open', as('Mikko', go('home', { name: 'open' })))
+  draft('now-partner', 'Everything open, the other one’s', as('Mikko', go('home', { name: 'open' }), app => seed(app, 'open', { who: 'Anna' })))
+  draft('now-task', 'A task in progress', as('Mikko', (app, store) => { store.path = [{ name: 'task', id: store.board.tasks.find(t => t.owner === 'Mikko' && t.doing).id }] }))
+  draft('messages', 'Messages', as('Mikko', go('household', { name: 'messages' })))
+  draft('messages-empty', 'No messages yet', as('Mikko', (app, store) => { store.letters = [] }, go('household', { name: 'messages' })))
+  draft('message-ideas', 'Gathering what to say', as('Mikko', message(1)))
+  draft('message', 'Editing the same text', as('Mikko', message(0)))
+  draft('message-send', 'Choosing where to send it', as('Mikko', message(0), tapped('message.send')))
+  draft('message-sent', 'Sent, waiting for a reply', as('Mikko', message(2)))
+})
+/// What the Draft button opens: the newest one, which has the earlier ones in it too.
+const DRAFT = 'draft-now-home'
 
 /// Brings what is at the end of a page into view.
 function toEnd(app) { app.draw(); app.drawnEnd = true }

@@ -1,4 +1,5 @@
 // A DRAFT, not in the app yet: responsibilities ("Vastuut"), where one keeps theirs and the other sees early where a hand is useful.
+// Everything open is always visible to both. “I’ll do it” only means that no help is needed.
 // It shows only in the Draft views of screens.js, which set store.help. Its texts are here, not in the app's catalog, until it's approved.
 'use strict'
 
@@ -28,6 +29,10 @@ function sampleHelp(store, viewer = 'Mikko') {
   add('clothes', D('Buy winter boots for Ella, size 32', 'Osta Ellalle talvikengät, koko 32'), { due: day(5), why: D('The old ones are getting small', 'Vanhat käyvät pieniksi') })
   add('party', D('Ella’s birthday party', 'Ellan synttärit'), { due: day(18), help: 'ask', steps: [step(D('Send the invitations', 'Lähetä kutsut'), 'Anna'), step(D('Book the place', 'Varaa tila'), 'Anna', true), step(D('Order the cake', 'Tilaa kakku'), 'Anna'), step(D('Gift ideas for grandparents', 'Lahjaideat isovanhemmille'), 'Anna')] })
   add('hobbies', D('Sign up for spring swimming', 'Ilmoita kevään uimakouluun'), { due: day(11) })
+  add('health', D('Book my own doctor’s appointment', 'Varaa oma lääkäriaika'), { help: 'own' })
+  add('days', D('Take the bike in for service', 'Vie pyörä huoltoon'), { doing: true })
+  store.board.tasks.find(t => t.area === areas.hobbies.id).doing = true
+  store.letters = sampleMessages(areas)
   store.viewer = viewer
   store.help = { areas: Object.values(areas), done: null, later: {}, week: { sent: null, words: '' } }
   return areas
@@ -42,7 +47,7 @@ const openSteps = (task, name) => task.steps.filter(s => !s.done && s.owner === 
 /// Why a task of the other one is worth bringing up now, or null. The most useful has the lowest rank.
 function helpReason(store, task) {
   const area = areaOf(store, task.area)
-  if (!area || area.own || task.completed || task.help === 'own' || task.helping || task.owner !== store.partner || task.steps.some(s => !s.done && s.owner === store.me)) return null
+  if (!area || area.own || task.completed || (task.doing && task.help !== 'ask') || task.help === 'own' || task.helping || task.owner !== store.partner || task.steps.some(s => !s.done && s.owner === store.me)) return null
   const waited = task.waiting ? between(task.waiting, now()) : 0, left = task.due ? between(now(), task.due) : null
   const text = [
     task.help === 'ask' && D(`${task.owner} would like help`, `${task.owner} toivoo apua`),
@@ -59,6 +64,7 @@ const helpful = store => store.board.tasks.filter(t => !store.help.later[t.id]).
 function takeHelp(store, task, item) {
   const thing = item ?? task, from = thing.owner, { help } = task
   thing.owner = store.me
+  task.doing = item ? task.doing : false
   if (!item) task.helping = from
   store.help.done = {
     text: D(`You’re on “${thing.title}”. ${from} can see it.`, `Hoidat: ${thing.title}. ${from} näkee tämän.`),
@@ -86,24 +92,26 @@ function helpHome(store) {
   if (!store.help) return ''
   const list = helpful(store), taken = store.board.tasks.filter(t => !t.completed && (t.helping === store.me || t.steps.some(s => !s.done && s.owner === store.partner && t.owner === store.me)))
   const more = list.length - 2
-  return draftStrip(store) + when(taken.length, () => `<div class="v">${heading(D(`${store.partner} is helping`, `${store.partner} auttaa`))}${each(taken, t => `<button class="row" ${tap(() => store.open({ kind: 'task', id: t.id }), 'help.taken')}><span class="w22 violet">${icon('checkmark.circle', 17)}</span>${rowText({ title: t.helping ? t.title : openSteps(t, store.partner).map(s => s.title).join(', '), detail: t.helping ? areaOf(store, t.area)?.title : t.title, owner: store.partner })}</button>`)}</div>`)
+  return draftStrip(store) + nowHome(store) + when(taken.length, () => `<div class="v">${heading(D(`${store.partner} is helping`, `${store.partner} auttaa`))}${each(taken, t => `<button class="row" ${tap(() => store.open({ kind: 'task', id: t.id }), 'help.taken')}><span class="w22 violet">${icon('checkmark.circle', 17)}</span>${rowText({ title: t.helping ? t.title : openSteps(t, store.partner).map(s => s.title).join(', '), detail: t.helping ? areaOf(store, t.area)?.title : t.title, owner: store.partner })}</button>`)}</div>`)
     + when(list.length || store.help.done || !taken.length, () => `<div class="v">${heading(D('You could help', 'Voisit auttaa'), `<button ${tap(() => { store.tab = 'household'; store.path = [{ name: 'areas' }] }, 'areas.open')}>${more > 0 ? X(`${more} more`, `${more} muuta`) : T('See all')}</button>`)}${helpDone(store)}${each(list.slice(0, 2), helpCard)}${when(!list.length && !store.help.done, `<div class="h s15 w4 muted" style="min-height:36px">${X('Nothing needs a hand right now.', 'Juuri nyt mikään ei kaipaa apua.')}</div>`)}</div>`)
 }
-const helpLinks = store => !store.help ? '' : linkRow(D('Responsibilities', 'Vastuut'), 'person.2', () => store.path.push({ name: 'areas' }), 'areas.open') + linkRow(D('What’s heavy this week?', 'Mikä painaa tällä viikolla?'), 'heart', () => A.present('helpweek'), 'help.week')
+const helpLinks = store => !store.help ? '' : linkRow(D('Messages together', 'Viestit yhdessä'), 'bubble.left', () => store.path.push({ name: 'messages' }), 'messages.open') + linkRow(D('Responsibilities', 'Vastuut'), 'person.2', () => store.path.push({ name: 'areas' }), 'areas.open') + linkRow(D('What’s heavy this week?', 'Mikä painaa tällä viikolla?'), 'heart', () => A.present('helpweek'), 'help.week')
 
 /// On a task's page: taking it, or for its owner how much the other one is asked in.
 function helpTask(store, task) {
   const area = store.help && areaOf(store, task.area)
   if (!area || task.completed) return ''
   const open = `<button class="h g8 s15 w4 muted m36" ${tap(() => A.push('area', area.id), 'area.open')}>${icon(area.icon, 15)}${esc(area.title)}</button>`
-  if (task.helping) return `${open}<p class="s15 w4 muted">${X(`${task.owner} is helping ${task.helping}.`, `${task.owner} hoitaa tämän. Vastuu: ${task.helping}.`)}</p>`
+  const doing = task.owner === store.me ? `<button class="h m44 s16 w4" role="switch" aria-checked="${!!task.doing}" ${tap(() => { task.doing = !task.doing }, 'task.doing')}><span class="grow">${X('I’m on it now', 'Työn alla nyt')}</span><span class="toggle ${task.doing ? 'on' : ''}"></span></button>` : task.doing ? `<span class="h g8 s15 violet">${icon('clock', 15)}${X(`${task.owner} is on it now`, `${task.owner} tekee tätä nyt`)}</span>` : ''
+  const write = `<div>${little(D('Write a message together', 'Kirjoittakaa viesti yhdessä'), () => startMessage(store, { to: '', about: task.title, area: area.id }), { id: 'message.fromTask' })}</div>`
+  if (task.helping) return `${open}${doing}<p class="s15 w4 muted">${X(`${task.owner} is helping ${task.helping}.`, `${task.owner} hoitaa tämän. Vastuu: ${task.helping}.`)}</p>`
   if (task.owner !== store.me) {
     const why = helpReason(store, task)
-    return open + helpDone(store) + (why ? `<div class="panel v g12">${when(why.text, `<p class="s15 w4">${esc(why.text)}</p>`)}<div>${little(openSteps(task, task.owner).length ? D('Take a part', 'Otan osan') : D('I’ll do this', 'Hoidan tämän'), () => offerHelp(store, task), { dark: true, id: 'help.take' })}</div></div>` : '')
+    return open + doing + helpDone(store) + (why ? `<div class="panel v g12">${when(why.text, `<p class="s15 w4">${esc(why.text)}</p>`)}<div>${little(openSteps(task, task.owner).length ? D('Take a part', 'Otan osan') : D('I’ll do this', 'Hoidan tämän'), () => offerHelp(store, task), { dark: true, id: 'help.take' })}</div></div>` : '') + write
   }
-  if (area.owner !== store.me) return open
-  return `${open}<div class="panel v g10"><span class="s15">${X(`What does ${store.partner} see?`, `Mitä ${store.partner} näkee?`)}</span>${segments([['show', D('Can help', 'Voi auttaa')], ['ask', D('I’d like help', 'Toivon apua')], ['own', D('I’ll do it', 'Hoidan itse')]], task.help, v => { task.help = v }, 'help.choose')}
-    <button class="h m44 s15 w4" role="switch" aria-checked="${!!task.waiting}" ${tap(() => { task.waiting = task.waiting ? null : now() }, 'help.waiting')}><span class="grow">${X('Waiting for a reply', 'Odottaa vastausta')}</span><span class="toggle ${task.waiting ? 'on' : ''}"></span></button></div>`
+  if (area.owner !== store.me) return open + doing
+  return `${open}${doing}<div class="panel v g10"><span class="s15">${X('Would you like help?', 'Kaipaatko apua?')}</span>${segments([['show', D('Can help', 'Voi auttaa')], ['ask', D('I’d like help', 'Toivon apua')], ['own', D('I’ll do it', 'Hoidan itse')]], task.help, v => { task.help = v }, 'help.choose')}
+    <button class="h m44 s15 w4" role="switch" aria-checked="${!!task.waiting}" ${tap(() => { task.waiting = task.waiting ? null : now() }, 'help.waiting')}><span class="grow">${X('Waiting for a reply', 'Odottaa vastausta')}</span><span class="toggle ${task.waiting ? 'on' : ''}"></span></button><p class="detail">${X(`${store.partner} always sees what’s open, whichever you choose.`, `${store.partner} näkee keskeneräiset aina, valitsitpa minkä tahansa.`)}</p></div>${write}`
 }
 
 // MARK: Pages
@@ -111,9 +119,9 @@ function helpTask(store, task) {
 PAGES.areas = (route, { back, key }) => {
   const { store } = A, { areas } = store.help
   const row = area => {
-    const open = openIn(store, area), waiting = open.filter(t => t.waiting).length, closed = area.own && area.owner !== store.me
-    const detail = closed ? D('Handles this alone', 'Hoitaa tämän itse') : [open.length ? D(`${open.length} open`, `${open.length} kesken`) : D('Nothing open', 'Ei mitään kesken'), waiting && D('waiting for a reply', 'odottaa vastausta')].filter(Boolean).join(' · ')
-    return `<button class="row" ${closed ? 'disabled' : ''} ${tap(() => A.push('area', area.id), 'area.open')}><span class="w22 ${area.heavy ? 'violet' : 'muted'}">${icon(area.icon, 17)}</span>${rowText({ title: area.title, detail, done: closed })}${when(area.heavy, `<span class="s14 violet fix">${X('Heavy now', 'Painaa nyt')}</span>`)}</button>`
+    const open = openIn(store, area), waiting = open.filter(t => t.waiting).length
+    const detail = [open.length ? D(`${open.length} open`, `${open.length} kesken`) : D('Nothing open', 'Ei mitään kesken'), waiting && D('waiting for a reply', 'odottaa vastausta'), area.own && D('no help needed', 'ei tarvitse apua')].filter(Boolean).join(' · ')
+    return `<button class="row" ${tap(() => A.push('area', area.id), 'area.open')}><span class="w22 ${area.heavy ? 'violet' : 'muted'}">${icon(area.icon, 17)}</span>${rowText({ title: area.title, detail })}${when(area.heavy, `<span class="s14 violet fix">${X('Heavy now', 'Painaa nyt')}</span>`)}</button>`
   }
   return navBar({ back }) + scroll(key, `<div class="page edge v g24"><div class="v g4"><h1 class="t-page">${X('Responsibilities', 'Vastuut')}</h1><p class="s15 w4 muted">${X('Each keeps their own. Both see what’s going on, so either can lend a hand early.', 'Kumpikin pitää omansa. Molemmat näkevät, mitä on kesken, joten toinen ehtii auttaa ajoissa.')}</p></div>
     ${each([store.partner, store.me], name => { const list = areas.filter(a => a.owner === name); return when(list.length, () => `<div class="v">${heading(name, avatar(name))}${each(list, row)}</div>`) })}
@@ -123,8 +131,8 @@ PAGES.areas = (route, { back, key }) => {
 PAGES.area = ({ id }, { back, key }) => {
   const { store } = A, area = areaOf(store, id)
   if (!area) return navBar({ back })
-  const mine = area.owner === store.me, open = openIn(store, area), tags = { ask: D('Would like help', 'Toivoo apua'), own: D('Handles this alone', 'Hoitaa itse') }
-  const row = t => { const waited = t.waiting && between(t.waiting, now()); return `<button class="row" ${tap(() => A.push('task', t.id), 'area.task')}>${rowText({ title: t.title, detail: [tags[t.help], t.waiting && (waited ? D(`no reply in ${waited} days`, `ei vastausta ${waited} päivään`) : D('waiting for a reply', 'odottaa vastausta')), t.due && dueDay(t.due)].filter(Boolean).join(' · '), owner: t.owner })}</button>` }
+  const mine = area.owner === store.me, open = openIn(store, area), tags = { ask: D('Would like help', 'Toivoo apua'), own: D('No help needed', 'Ei tarvitse apua') }
+  const row = t => { const waited = t.waiting && between(t.waiting, now()); return `<button class="row" ${tap(() => A.push('task', t.id), 'area.task')}>${rowText({ title: t.title, detail: [t.doing && D('In progress', 'Työn alla'), tags[t.help], t.waiting && (waited ? D(`no reply in ${waited} days`, `ei vastausta ${waited} päivään`) : D('waiting for a reply', 'odottaa vastausta')), t.due && dueDay(t.due)].filter(Boolean).join(' · '), owner: t.owner })}</button>` }
   const piece = text => `<div class="row"><span class="grow s16 w4">${esc(text)}</span>${mine ? '' : little(D('I’ll do this', 'Hoidan tämän'), () => { const task = newTask(text, store.me, { area: area.id, helping: area.owner, help: 'show', waiting: null }); store.board.tasks.push(task); store.help.done = { text: D(`You’re on “${text}”.`, `Hoidat: ${text}.`), undo: () => { store.board.tasks = store.board.tasks.filter(t => t !== task) } } }, { id: 'area.piece', off: open.some(t => t.title === text) })}</div>`
   const toggle = (title, k, tid) => `<button class="h m44 s16 w4" role="switch" aria-checked="${area[k]}" ${tap(() => { area[k] = !area[k]; if (area[k]) area[k === 'own' ? 'heavy' : 'own'] = false }, tid)}><span class="grow">${esc(title)}</span><span class="toggle ${area[k] ? 'on' : ''}"></span></button>`
   return navBar({ back, end: mine ? iconButton('pencil', L('Edit'), () => A.present('area', { id }), { id: 'area.edit' }) : '' }) + scroll(key, `<div class="page edge v g24"><div class="v g10"><h1 class="t-page">${esc(area.title)}</h1><span class="h g7 s14 w4 muted">${avatar(area.owner)}${esc(area.owner)}${when(area.heavy, `<span class="violet"> · ${X('Heavy now', 'Painaa nyt')}</span>`)}</span>${when(area.about, `<p class="s16 w4">${esc(area.about)}</p>`)}</div>
@@ -230,4 +238,97 @@ PAGES.weeks = (route, { back, key }) => {
   const { store } = A, app = A, { recap } = store, { monday } = recap
   const week = (days, n, on) => `<${on ? 'button' : 'div'} class="week-tile" ${on ? tap(on, 'weeks.week') : ''}>${weekHouse(days)}<span class="s15">${X('Week', 'Viikko')} ${weekNumber(addDays(monday, -7 * n))}</span><span class="detail">${esc(!goodWeek(days) ? D('A light week', 'Kevyt viikko') : n ? '' : recap.moment.trim())}</span></${on ? 'button' : 'div'}>`
   return navBar({ back }) + scroll(key, `<div class="page edge v g24"><div class="v g4"><h1 class="t-page">${X('Our weeks', 'Viikkomme')}</h1><p class="s15 w4 muted">${X('A new house for every week.', 'Jokaisesta viikosta oma talonsa.')}</p></div><div class="week-grid">${week(litDays(recap), 0, () => openRecap(app))}${recap.earlier.map((days, i) => week(days, i + 1)).join('')}</div></div>`)
+}
+
+// MARK: Everything open, whoever has it (also a draft)
+
+/// Tasks, parts of them, routines due and messages not finished, each with who has it and how it stands.
+function openThings(store) {
+  const all = [], add = (who, title, state, detail, ic, open) => all.push({ who, title, state, detail, ic, open })
+  const stands = t => t.doing ? 'doing' : t.waiting ? 'waiting' : 'next'
+  for (const t of store.board.tasks.filter(t => !t.completed)) {
+    const area = areaOf(store, t.area), open = () => store.open({ kind: 'task', id: t.id }), waited = t.waiting ? between(t.waiting, now()) : 0
+    add(t.owner, t.title, stands(t), [waited > 0 && D(`${waited} days`, `${waited} päivää`), t.due && dueDay(t.due), area?.title].filter(Boolean).join(' · '), area?.icon ?? 'checkmark.circle', open)
+    for (const s of t.steps) if (!s.done && s.owner !== t.owner) add(s.owner, s.title, 'next', t.title, area?.icon ?? 'checkmark.circle', open)
+  }
+  for (const m of store.letters.filter(m => !isBlank(m) && (!m.sent || m.waiting))) add(m.sent ? m.sentBy : m.by, D(`Message: ${m.to || m.about}`, `Viesti: ${m.to || m.about}`), m.sent ? 'waiting' : 'doing', m.about, 'bubble.left', () => { store.path.push({ name: 'message', id: m.id }) })
+  for (const r of store.board.routines.filter(isDue)) add(r.owner, r.title, 'next', `${r.room} · ${L('%lld min', r.minutes)}`, 'sparkles', () => A.present('routine', { id: r.id }))
+  return all
+}
+function nowHome(store) {
+  const all = openThings(store), looks = store.letters.filter(m => m.look === store.me && !m.sent)
+  const row = name => {
+    const theirs = all.filter(x => x.who === name), now = theirs.filter(x => x.state === 'doing'), rest = theirs.length - now.length
+    return `<button class="h top g14" style="width:100%;padding:9px 0" ${tap(() => { A.state('open', { who: '' }).who = name; store.path.push({ name: 'open' }) }, 'open.person')}><span style="width:30px" class="fix">${avatar(name, 30)}</span><span class="v g4 grow">${now.length ? each(now, x => `<span class="s17 w4">${esc(x.title)}</span>`) : `<span class="s17 w4 muted">${X('Nothing in progress', 'Ei mitään työn alla')}</span>`}<span class="detail">${rest ? X(`${rest} more open`, `${rest} muuta kesken`) : X('Nothing else open', 'Ei muuta kesken')}</span></span></button>`
+  }
+  return `<div class="v">${heading(D('In progress now', 'Työn alla nyt'), `<button ${tap(() => { A.state('open', { who: '' }).who = ''; store.path.push({ name: 'open' }) }, 'open.all')}>${T('See all')}</button>`)}${row(store.partner)}${row(store.me)}</div>`
+    + when(looks.length, () => `<div class="v">${each(looks, m => `<button class="panel h g14" style="width:100%" ${tap(() => store.path.push({ name: 'message', id: m.id }), 'message.look')}><span class="w22 violet">${icon('bubble.left', 18)}</span><span class="v g3 grow"><span class="s16 w4">${X(`${store.partner} asks: does this look right?`, `${store.partner} kysyy: onko tämä hyvä?`)}</span><span class="detail">${esc([m.to, m.about].filter(Boolean).join(' · '))}</span></span>${icon('chevron.right', 13, 'muted', 2)}</button>`)}</div>`)
+}
+PAGES.open = (route, { back, key }) => {
+  const { store } = A, s = A.state('open', { who: '' }), all = openThings(store).filter(x => !s.who || x.who === s.who)
+  const groups = [['doing', D('In progress', 'Työn alla')], ['waiting', D('Waiting for a reply', 'Odottaa vastausta')], ['next', D('Not started', 'Aloittamatta')]].map(([state, title]) => [title, all.filter(x => x.state === state)]).filter(g => g[1].length)
+  return navBar({ back }) + scroll(key, `<div class="page edge v g24"><div class="v g12"><h1 class="t-page">${X('Open', 'Kesken')}</h1><p class="s15 w4 muted">${X('Everything unfinished, whoever has it. You both see the same.', 'Kaikki keskeneräinen, olipa se kummalla tahansa. Näette molemmat saman.')}</p>${segments([['', L('Everyone')], [store.partner, store.partner], [store.me, store.me]], s.who, v => { s.who = v }, 'open.who')}</div>
+    ${each(groups, ([title, list]) => `<div class="v">${heading(title, `<span>${list.length}</span>`)}${each(list, x => `<button class="row" ${tap(x.open, 'open.thing')}><span class="w22 muted">${icon(x.ic, 17)}</span>${rowText({ title: x.title, detail: x.detail, owner: x.who })}</button>`)}</div>`)}
+    ${when(!groups.length, `<p class="s15 w4 muted">${T('Nothing open. Nice.')}</p>`)}</div>`)
+}
+
+// MARK: Messages written together (also a draft)
+
+const newMessage = (by, more = {}) => ({ id: uid(), to: '', about: '', area: null, by, ideas: [], text: '', edited: null, look: null, sent: null, sentBy: null, waiting: false, old: [], ...more })
+const isBlank = m => !m.to.trim() && !m.text.trim() && !m.ideas.length
+const signed = () => D('Best regards,\nAnna and Mikko', 'Terveisin\nAnna ja Mikko')
+function sampleMessages(areas) {
+  return [
+    newMessage('Anna', { to: D('Daycare', 'Päiväkoti'), about: D('Ella’s meeting', 'Ellan vasukeskustelu'), area: areas.school.id, look: 'Mikko', ideas: [{ who: 'Anna', text: D('Tuesday afternoon works for both', 'Tiistai-iltapäivä sopii molemmille') }, { who: 'Mikko', text: D('Thursday doesn’t work', 'Torstai ei käy') }], text: D('Hi!\n\nTuesday afternoon works for both of us for Ella’s meeting. Unfortunately Thursday doesn’t work.\n\n', 'Hei!\n\nEllan vasukeskusteluun sopii meille molemmille tiistai-iltapäivä. Torstai ei valitettavasti käy.\n\n') + signed(), edited: { who: 'Anna', at: new Date(now() - 25 * 60000) } }),
+    newMessage('Anna', { to: D('Guests’ parents', 'Vieraiden vanhemmat'), about: D('Ella’s birthday party', 'Ellan synttärit'), area: areas.party.id, ideas: [{ who: 'Anna', text: D('the party is on Saturday from 2 to 4', 'juhlat ovat lauantaina klo 14–16') }, { who: 'Mikko', text: D('please tell us about allergies', 'kertokaa allergioista') }, { who: 'Anna', text: D('no need to bring a big present', 'isoa lahjaa ei tarvitse tuoda') }] }),
+    newMessage('Anna', { to: D('Housing company', 'Huoltoyhtiö'), about: D('Leaking tap', 'Vuotava hana'), area: areas.home.id, text: D('Hi!\n\nOur kitchen tap is leaking. When could someone come and look at it?\n\n', 'Hei!\n\nKeittiön hanamme vuotaa. Milloin joku pääsisi katsomaan sitä?\n\n') + signed(), edited: { who: 'Mikko', at: addDays(now(), -2) }, sent: addDays(now(), -2), sentBy: 'Mikko', waiting: true }),
+  ]
+}
+function startMessage(store, values) { const m = newMessage(store.me, values); store.letters.unshift(m); A.focus = 'message.to'; A.push('message', m.id) }
+
+/// Stands in for the AI here: joins the ideas into a message, and changes the tone without touching what was written by hand.
+const sentence = text => upper(text.trim()).replace(/([^.!?])$/, '$1.')
+const fromIdeas = m => `${D('Hi!', 'Hei!')}\n\n${m.ideas.map(i => sentence(i.text)).join(' ')}\n\n${signed()}`
+const KIND = () => [D('We hope your week has gone well.', 'Toivottavasti viikkonne on sujunut mukavasti.'), D('Thank you in advance!', 'Kiitos jo etukäteen!')]
+function toned(text, kind) {
+  const [open, close] = KIND()
+  const plain = text.replace(open + ' ', '').replace('\n\n' + close, '')
+  if (!kind) return plain
+  const parts = plain.split('\n\n')
+  if (parts.length < 2) return `${open} ${plain}\n\n${close}`
+  parts[1] = `${open} ${parts[1]}`
+  parts.splice(parts.length > 2 ? -1 : parts.length, 0, close)
+  return parts.join('\n\n')
+}
+function rewrite(store, m, text) { if (text === m.text) return; if (m.text) m.old.push({ text: m.text, edited: m.edited }); m.text = text; m.edited = { who: store.me, at: now() } }
+
+PAGES.messages = (route, { back, key }) => {
+  const { store } = A, list = store.letters.filter(m => !isBlank(m)), open = list.filter(m => !m.sent), sent = list.filter(m => m.sent)
+  const stand = m => m.sent ? (m.waiting ? D(`Waiting for a reply, ${between(m.sent, now())} days`, `Odottaa vastausta, ${between(m.sent, now())} päivää`) : D('Sent', 'Lähetetty')) : m.look === store.me ? D(`${store.partner} asks you to look`, `${store.partner} pyytää sinua katsomaan`) : m.look ? D(`${store.partner} will look`, `${store.partner} katsoo vielä`) : m.text ? D('Draft', 'Luonnos') : D('Ideas', 'Ideoita')
+  const row = m => `<button class="row" ${tap(() => A.push('message', m.id), 'message.open')}>${rowText({ title: m.to || m.about || D('New message', 'Uusi viesti'), detail: [stand(m), m.to && m.about].filter(Boolean).join(' · '), owner: m.edited?.who ?? m.by })}${when(m.look === store.me && !m.sent, '<i class="look-dot"></i>')}</button>`
+  return navBar({ back }) + scroll(key, `<div class="page edge v g24"><div class="v g4"><h1 class="t-page">${X('Messages together', 'Viestit yhdessä')}</h1><p class="s15 w4 muted">${X('Think out loud here. Either of you can edit and send.', 'Ideoikaa täällä. Kumpi tahansa voi muokata ja lähettää.')}</p></div>
+    <div class="v">${each(open, row)}${addRow(D('New message', 'Uusi viesti'), () => startMessage(store, {}), 'message.add')}</div>${when(sent.length, () => `<div class="v">${heading(D('Sent', 'Lähetetyt'))}${each(sent, row)}</div>`)}</div>`)
+}
+
+PAGES.message = ({ id }, { back, key }) => {
+  const { store } = A, app = A, m = store.letters.find(x => x.id === id)
+  if (!m) return navBar({ back })
+  const s = A.state('message' + id, { idea: '', before: null }), addIdea = () => { const text = s.idea.trim(); s.idea = ''; if (text) { m.ideas.push({ who: store.me, text }); app.focus = 'message.idea' } }
+  const sending = name => () => alertBox({ title: D('Did you send it?', 'Lähetitkö viestin?'), text: D(`The app would open ${name} with the text ready. It can’t see whether you sent it.`, `Sovellus avaisi kohteen ${name} teksti valmiina. Se ei näe, lähetitkö viestin.`), buttons: [{ t: D('Not yet', 'En vielä') }, { t: D('Yes', 'Kyllä'), main: true, on: () => Object.assign(m, { sent: now(), sentBy: store.me, waiting: true, look: null }) }] })
+  const send = () => menu([{ t: S('Messages', 'Viestit'), icon: 'bubble.left', on: sending(S('Messages', 'Viestit')) }, { t: 'WhatsApp', icon: 'bubble.left', on: sending('WhatsApp') }, { t: S('Mail', 'Mail'), icon: 'square.and.arrow.up', on: sending('Mail') }, { t: D('Copy, for a daycare app for example', 'Kopioi, esim. päiväkodin sovellukseen'), icon: 'doc.on.doc', on: () => { navigator.clipboard?.writeText(m.text).catch(() => {}); sending(D('the other app', 'toinen sovellus'))() } }])
+  const chip = (title, ic, on, tid) => `<button class="cap" ${tap(on, tid)}>${icon(ic, 14)}${esc(title)}</button>`
+  const remove = () => confirmBox(D('Delete this message?', 'Poistetaanko viesti?'), L('Delete'), () => { store.letters = store.letters.filter(x => x !== m); back.on() })
+  return navBar({ back, end: iconButton('trash', L('Delete'), remove, { id: 'message.delete' }) }) + scroll(key, `<div class="page edge v g24">
+    <div class="v g6">${m.sent ? `<h1 class="t-page">${esc(m.to)}</h1>` : field({ k: 'message.to', id: 'message.to', cls: 't-page', value: m.to, hint: D('Who is it to?', 'Kenelle?'), on: v => { m.to = v } })}${m.sent ? `<p class="s16 w4 muted">${esc(m.about)}</p>` : field({ k: 'message.about', id: 'message.about', value: m.about, hint: D('What is it about?', 'Mitä asia koskee?'), on: v => { m.about = v } })}</div>
+    ${when(m.sent, () => `<div class="panel v g10"><span class="h g8 s15">${avatar(m.sentBy)}${X(`${m.sentBy} sent this`, `${m.sentBy} lähetti`)} · ${esc(dueDay(m.sent))}</span><button class="h m44 s16 w4" role="switch" aria-checked="${m.waiting}" ${tap(() => { m.waiting = !m.waiting }, 'message.waiting')}><span class="grow">${X('Waiting for a reply', 'Odottaa vastausta')}</span><span class="toggle ${m.waiting ? 'on' : ''}"></span></button></div><p class="s17 w4 pre select">${esc(m.text)}</p>`)}
+    ${when(!m.sent, () => `
+    ${when(m.look === store.me, () => `<div class="panel v g12"><span class="h g8 s16 w4">${avatar(store.partner)}${X(`${store.partner} asks: does this look right?`, `${store.partner} kysyy: onko tämä hyvä?`)}</span><div>${little(D('Looks good', 'Hyvä näin'), () => { m.look = null; m.ok = store.me }, { dark: true, id: 'message.ok' })}</div></div>`)}
+    <div class="v">${heading(D('What should it say?', 'Mitä pitäisi sanoa?'))}${each(m.ideas, (i, n) => `<div class="h g12" style="min-height:42px">${avatar(i.who, 22)}<span class="grow s16 w4">${esc(i.text)}</span><button class="sq faint" aria-label="${T('Remove')}" ${tap(() => { m.ideas.splice(n, 1) }, 'message.idea.remove')}>${icon('xmark', 12)}</button></div>`)}
+      <div class="h g12 m44">${icon('plus', 17, 'muted')}${field({ k: 'message.idea', id: 'message.idea', value: s.idea, hint: D('Add an idea', 'Lisää idea'), on: v => { s.idea = v }, enter: addIdea, blur: () => { addIdea(); app.focus = null } })}</div>
+      ${when(m.ideas.length && !m.text, () => `<div style="padding-top:10px">${primary(D('Write it from these', 'Kirjoita näistä viesti'), () => rewrite(store, m, fromIdeas(m)), { ic: 'sparkles', id: 'message.write' })}</div>`)}</div>
+    ${when(m.text || !m.ideas.length, () => `<div class="v g12">${heading(D('The message', 'Viesti'), m.old.length ? `<button ${tap(() => { const last = m.old.pop(); m.text = last.text; m.edited = last.edited }, 'message.previous')}>${X('Previous version', 'Edellinen versio')}</button>` : '')}
+      ${field({ k: 'message.text', id: 'message.text', multi: true, rows: 7, cls: 'list-field', value: m.text, hint: D('Write here', 'Kirjoita tähän'), focus: () => { s.before = { text: m.text, edited: m.edited } }, on: v => { m.text = v; m.edited = { who: store.me, at: now() } }, blur: () => { if (s.before?.text && s.before.text !== m.text) m.old.push(s.before); s.before = null } })}
+      ${when(m.edited, () => `<span class="h g7 detail">${avatar(m.edited.who, 18)}${X(`Edited by ${m.edited.who}`, `Muokkasi ${m.edited.who}`)} · ${esc(ago(m.edited.at))}${m.ok ? ` · ${X(`${m.ok} says it’s good`, `Hyvä näin: ${m.ok}`)}` : ''}</span>`)}
+      ${when(m.text, () => `<div class="h wrap g8">${m.ideas.length ? chip(D('Rewrite from ideas', 'Kirjoita ideoista uudelleen'), 'sparkles', () => rewrite(store, m, fromIdeas(m)), 'message.rewrite') : ''}${chip(D('Warmer', 'Ystävällisempi'), 'heart', () => rewrite(store, m, toned(toned(m.text), true)), 'message.warmer')}${chip(D('Shorter', 'Lyhyempi'), 'minus', () => rewrite(store, m, toned(m.text)), 'message.shorter')}</div>`)}</div>`)}
+    ${when(m.text, () => `<div class="v g10">${primary(D('Send', 'Lähetä'), send, { ic: 'square.and.arrow.up', id: 'message.send' })}${m.look === store.partner ? `<p class="s15 w4 muted center m36">${X(`${store.partner} has been asked to look.`, `${store.partner} sai pyynnön katsoa.`)}</p>` : m.look ? '' : primary(D(`Ask ${store.partner} to look`, `Kysy vielä: ${store.partner}`), () => { m.look = store.partner; m.ok = null }, { plain: true, id: 'message.ask' })}</div>`)}`)}</div>`)
 }
