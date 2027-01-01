@@ -74,7 +74,7 @@ struct SettingsView: View {
                     }
                 }
                 Section("iCloud") {
-                    Toggle("Sync with iCloud", isOn: Binding(get: { store.syncEnabled }, set: store.setCloud))
+                    Toggle("Sync with iCloud", isOn: Binding(get: { store.syncEnabled }, set: { store.setCloud($0) }))
                         .disabled(!store.cloud.isConfigured || store.demo || store.syncing)
                     if store.demo {
                         Text("Sample data stays on this iPhone. Create your own household to use iCloud.")
