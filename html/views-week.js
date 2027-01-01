@@ -85,7 +85,7 @@ PAGES.weeks = (route, { back, key }) => {
 const openBrief = (app, part) => { app.local.brief = { part, playing: false }; app.special = SPECIAL.brief }
 function briefLines(store, part) {
   const line = (ic, title, text) => ({ ic, title, text }), { bring } = store.kitchen, out = [], evening = part === 'evening', date = evening ? addDays(now(), 1) : now()
-  const tasks = store.board.tasks.filter(t => !t.completed), due = store.board.routines.filter(r => isDue(r) && r.owner === store.me && r.id !== store.plan.round), done = [...store.board.routines.filter(doneToday).map(r => r.title), ...store.board.tasks.filter(t => t.completed && isToday(t.completed)).map(t => t.title)]
+  const tasks = store.board.tasks.filter(t => !t.completed), due = store.board.routines.filter(r => isDue(r) && r.owner === store.me && !isDaily(r)), done = [...store.board.routines.filter(doneToday).map(r => r.title), ...store.board.tasks.filter(t => t.completed && isToday(t.completed)).map(t => t.title)]
   if (evening) out.push(line('checkmark.circle', D('Today', 'Tänään'), done.length ? D(`You two got done: ${done.join(', ')}.`, `Saitte tehtyä: ${done.join(', ')}.`) : D('It was an ordinary day, and that’s enough.', 'Tavallinen päivä, ja se riittää.')))
   for (const e of store.eventsOn(date)) out.push(line('calendar', e.title, `${e.allDay ? '' : D(`At ${fmt(e.start, 'time')}`, `Klo ${fmt(e.start, 'time')}`)}, ${e.members.join(D(' and ', ' ja '))}.${bring[e.id] ? D(` Bring: ${bring[e.id]}.`, ` Mukaan: ${bring[e.id]}.`) : ''}`))
   const waiting = tasks.filter(t => t.waiting).sort((a, b) => a.waiting - b.waiting)[0]

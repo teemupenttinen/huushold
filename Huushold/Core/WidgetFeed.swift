@@ -51,16 +51,12 @@ enum WidgetFeed {
         // The ones with a date first, so a long list without dates doesn't push them out.
         tasks = tasks.filter { $0.due != nil }.sorted { $0.due! < $1.due! } + tasks.filter { $0.due == nil }
 
-        let calendar = Calendar.current
         let routines = store.board.routines.filter { !$0.paused }.map { routine in
             // A routine just ticked keeps its row as it was: its next turn may be the other person's.
             if !routine.due, let row = ticked[routine.id] { return row }
-            let from = routine.lastDone.flatMap {
-                calendar.date(byAdding: .day, value: routine.interval, to: calendar.startOfDay(for: $0))
-            }
             return WidgetBoard.Row(
                 kind: .routine, id: routine.id, title: routine.title, detail: routine.room, owner: routine.owner,
-                due: from ?? calendar.startOfDay(for: now))
+                due: routine.dueDay(at: now))
         }
 
         let notes = SpokenActions.lists(store).map { list in

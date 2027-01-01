@@ -92,7 +92,7 @@ private struct LinksOnTop: ViewModifier {
                 Group {
                     switch peek {
                     case .page(let route): PeekPage(route: route)
-                    case .routine(let routine): RoutineEditor(routine: routine)
+                    case .routine(let routine): RoutineGuideView(routine: routine)
                     case .date(let item): DateEditor(item: item, existing: true)
                     case .memory(let memory):
                         MemoryEditor(memory: memory, existing: true) { store.board.memories[id: $0.id] = $0 }

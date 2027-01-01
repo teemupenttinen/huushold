@@ -2,7 +2,9 @@ import SwiftUI
 
 struct HouseholdView: View {
     @Environment(NestStore.self) private var store
+    /// A new one being written.
     @State private var edited: Routine?
+    @State private var opened: Routine?
     @State private var allRoutines = false
     @State private var expandedRoom: String?
     @State private var planning = false
@@ -103,8 +105,9 @@ struct HouseholdView: View {
         .task(id: store.focusRoutine) {
             guard let id = store.focusRoutine else { return }
             store.focusRoutine = nil
-            edited = store.board.routines[id: id]
+            opened = store.board.routines[id: id]
         }
+        .sheet(item: $opened) { RoutineGuideView(routine: $0) }
         .sheet(isPresented: $planning) { CleaningSession() }
         .sheet(isPresented: $cleaners) { CleanersView() }
     }
@@ -159,18 +162,18 @@ struct HouseholdView: View {
         } else if routine.due {
             subtitle = inRoom ? String(localized: "To do") : routine.room
         } else {
-            subtitle = routine.interval == 1 ? String(localized: "Daily") : String(localized: "Every \(routine.interval) days")
+            subtitle = routine.rhythmText
         }
         return HStack(spacing: 14) {
             TickButton(done, label: "Complete \(routine.title)") { store.finishRoutine(routine) }
                 .disabled(done || routine.paused)
             Button {
-                edited = routine
+                opened = routine
             } label: {
                 RowText(
                     title: routine.title, detail: "\(subtitle) · \(routine.minutes) min", owner: routine.owner,
                     done: done || routine.paused)
-            }.buttonStyle(.plain)
+            }.buttonStyle(.plain).accessibilityIdentifier("routine.open")
         }
     }
 }

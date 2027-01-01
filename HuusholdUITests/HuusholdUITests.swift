@@ -326,7 +326,7 @@ final class HuusholdUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Complete Clean the shower"].exists)
     }
 
-    func testHomeRoutineNamesOpenTheirEditors() {
+    func testHomeRoutineNamesOpenTheirInstructions() {
         let app = launch()
         for (title, minutes) in [("Clean the shower", 15), ("Change the sheets", 10)] {
             let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch
@@ -334,11 +334,19 @@ final class HuusholdUITests: XCTestCase {
             XCTAssertTrue(row.label.contains("\(minutes) min"), row.label)
             scroll(to: row, in: app)
             row.tap()
+            let edit = app.buttons["clean.edit"]
+            XCTAssertTrue(edit.waitForExistence(timeout: 4))
+            XCTAssertTrue(app.buttons["clean.suggest"].exists, "the app knows how this is done")
+            scroll(to: edit, in: app)
+            edit.tap()
             let editor = app.staticTexts["Edit routine"]
             XCTAssertTrue(editor.waitForExistence(timeout: 4))
             XCTAssertTrue(app.textFields.matching(NSPredicate(format: "value == %@", title)).firstMatch.exists)
-            app.buttons["Close"].firstMatch.tap()
+            // The instructions' own is under this one.
+            app.buttons.matching(identifier: "Close").allElementsBoundByIndex.last { $0.isHittable }?.tap()
             XCTAssertTrue(editor.waitForNonExistence(timeout: 4))
+            app.buttons["Close"].firstMatch.tap()
+            XCTAssertTrue(edit.waitForNonExistence(timeout: 4))
             XCTAssertTrue(app.buttons["tab.Home"].isSelected)
             XCTAssertTrue(app.buttons["Complete \(title)"].exists, "opening a routine leaves it due")
         }
@@ -1244,7 +1252,7 @@ final class HuusholdUITests: XCTestCase {
         XCTAssertTrue(discussion.waitForNonExistence(timeout: 5), "a swipe down closes it too")
         XCTAssertTrue(routine.isHittable, "only the page went, not the chat")
         routine.tap()
-        XCTAssertTrue(app.staticTexts["Edit routine"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["clean.edit"].waitForExistence(timeout: 5))
     }
 
     func testSuggestionsWithClaudeOnThisMac() async throws {
