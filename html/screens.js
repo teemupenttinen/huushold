@@ -333,6 +333,15 @@ group('Draft: the plan, reminders, briefing and emptying your head', () => {
   draft('dump', 'Emptying your head, hands free', as(app => openDump(app)))
   draft('dump-sorted', 'What came of it', as(app => openDump(app, 'sorted')))
 })
+group('Draft: laundry', () => {
+  const as = (me, more, ...steps) => then((app, store) => { sampleHelp(store, me); sampleGuides(store); samplePlan(store); sampleLaundry(store, more) }, ...steps), page = go('household', { name: 'laundry' })
+  draft('laundry', 'For the one who helps', as('Mikko', {}, page))
+  draft('laundry-owner', 'For the one who looks after it', as('Anna', {}, app => takeStep(app.store, 'hang', 'Mikko'), page))
+  draft('laundry-empty', 'Nothing in the machine', as('Anna', { stage: 'none' }, page))
+  draft('laundry-home', 'On the helper’s Home', as('Mikko', {}))
+  draft('laundry-taken', 'On the owner’s Home, when help is coming', as('Anna', {}, app => takeStep(app.store, 'hang', 'Mikko')))
+  draft('laundry-notice', 'The reminder to help', as('Mikko', {}, app => { app.local.notice = { kind: 'laundry', did: '' }; app.special = SPECIAL.notice }))
+})
 group('Draft: the home’s AI', () => {
   const as = (more, ...steps) => then((app, store) => { sampleHelp(store, 'Mikko'); sampleKitchen(store); sampleBrain(store, more) }, go('household', { name: 'brain' }), ...steps)
   draft('brain', 'Claude answers from home', as({}))

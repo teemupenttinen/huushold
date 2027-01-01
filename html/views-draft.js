@@ -95,7 +95,7 @@ function helpHome(store) {
   return draftStrip(store) + nowHome(store) + when(taken.length, () => `<div class="v">${heading(D(`${store.partner} is helping`, `${store.partner} auttaa`))}${each(taken, t => `<button class="row" ${tap(() => store.open({ kind: 'task', id: t.id }), 'help.taken')}><span class="w22 violet">${icon('checkmark.circle', 17)}</span>${rowText({ title: t.helping ? t.title : openSteps(t, store.partner).map(s => s.title).join(', '), detail: t.helping ? areaOf(store, t.area)?.title : t.title, owner: store.partner })}</button>`)}</div>`)
     + when(list.length || store.help.done || !taken.length, () => `<div class="v">${heading(D('You could help', 'Voisit auttaa'), `<button ${tap(() => { store.tab = 'household'; store.path = [{ name: 'areas' }] }, 'areas.open')}>${more > 0 ? X(`${more} more`, `${more} muuta`) : T('See all')}</button>`)}${helpDone(store)}${each(list.slice(0, 2), helpCard)}${when(!list.length && !store.help.done, `<div class="h s15 w4 muted" style="min-height:36px">${X('Nothing needs a hand right now.', 'Juuri nyt mikään ei kaipaa apua.')}</div>`)}</div>`)
 }
-const helpLinks = store => !store.help ? '' : planLink(store) + brainLink(store) + canuseLink(store) + membersLink(store) + linkRow(D('Messages together', 'Viestit yhdessä'), 'bubble.left', () => store.path.push({ name: 'messages' }), 'messages.open') + linkRow(D('Responsibilities', 'Vastuut'), 'person.2', () => store.path.push({ name: 'areas' }), 'areas.open') + linkRow(D('What’s heavy this week?', 'Mikä painaa tällä viikolla?'), 'heart', () => A.present('helpweek'), 'help.week')
+const helpLinks = store => !store.help ? '' : planLink(store) + laundryLink(store) + brainLink(store) + canuseLink(store) + membersLink(store) + linkRow(D('Messages together', 'Viestit yhdessä'), 'bubble.left', () => store.path.push({ name: 'messages' }), 'messages.open') + linkRow(D('Responsibilities', 'Vastuut'), 'person.2', () => store.path.push({ name: 'areas' }), 'areas.open') + linkRow(D('What’s heavy this week?', 'Mikä painaa tällä viikolla?'), 'heart', () => A.present('helpweek'), 'help.week')
 
 /// On a task's page: taking it, or for its owner how much the other one is asked in.
 function helpTask(store, task) {
@@ -567,15 +567,16 @@ const NOTICES = store => {
   return {
     routine: { time: 1200, title: bath.title, text: D('15 min, or only 5. Everything you need is listed.', '15 min tai vain 5. Ohje kertoo, mitä tarvitset.'), acts: act },
     refill: { time: 1080, title: fresh?.title ?? '', text: D('The last one was changed 4 weeks ago.', 'Edellinen vaihdettiin 4 viikkoa sitten.'), acts: [act[0], D('Still some left', 'Vielä jäljellä'), D('Add to groceries', 'Lisää ostoksiin')] },
+    ...(store.laundry && { laundry: { time: store.laundry.ready, title: D('The laundry is done', 'Pyykit ovat valmiit'), text: D(`${store.laundry.owner} put the machine on. Could you hang it?`, `${store.laundry.owner} laittoi koneen päälle. Ehditkö ripustaa?`), acts: [D('I’ll hang it', 'Minä ripustan'), D('In 30 min', '30 min päästä'), D('Can’t now', 'En ehdi')] } }),
     morning: { time: 435, title: D('Good morning. One minute for the day?', 'Huomenta. Minuutti päivälle?'), text: D('Concert at 17:00, bring indoor shoes.', 'Konsertti klo 17.00, mukaan sisäkengät.'), acts: [D('Read', 'Lue'), D('Listen', 'Kuuntele')] },
   }
 }
 SPECIAL.notice = () => {
   const { store } = A, app = A, s = A.state('notice', { kind: 'routine', did: '' }), n = NOTICES(store)[s.kind]
-  const act = (title, i) => { if (s.kind === 'morning') { openBrief(app, 'morning'); if (i) app.local.brief.playing = true } else s.did = title }
+  const act = (title, i) => { if (s.kind === 'morning') { openBrief(app, 'morning'); if (i) app.local.brief.playing = true } else { s.did = title; if (s.kind === 'laundry' && !i) takeStep(store, 'hang', store.me) } }
   return `<div class="wall" style="padding-top:104px;gap:4px"><span class="s18">${esc(upper(fmt(now(), 'full')))}</span><span style="font:600 104px/1.05 var(--system)">${esc(clockText(n.time))}</span>
     <div class="note-card"><div class="h g10"><span class="display-mark" style="width:36px;height:36px;border-radius:9px">${icon('house', 19)}</span><span class="v grow"><span class="s16">${esc(n.title)}</span><span class="s15 w4">${esc(n.text)}</span></span></div>${s.did ? `<p class="s15 w4 h g8">${icon('checkmark', 14, '', 2.4)}${esc(s.did)}</p>` : `<div class="h g8">${each(n.acts, (title, i) => `<button ${tap(() => act(title, i), 'notice.act')}>${esc(title)}</button>`)}</div>`}</div>
-    <div class="notice-draft v g8"><span class="detail">${X('Draft: which reminder?', 'Vedos: mikä muistutus?')}</span>${segments([['routine', D('Cleaning', 'Siivous')], ['refill', D('Runs out', 'Loppuva')], ['morning', D('Morning', 'Aamu')]], s.kind, v => { s.kind = v; s.did = '' }, 'notice.kind')}<button class="detail m44" ${tap(() => { app.special = null }, 'notice.close')}>${X('Back to the app', 'Takaisin sovellukseen')}</button></div></div><div class="home-bar"></div>`
+    <div class="notice-draft v g8"><span class="detail">${X('Draft: which reminder?', 'Vedos: mikä muistutus?')}</span>${segments([['routine', D('Cleaning', 'Siivous')], ['refill', D('Runs out', 'Loppuva')], ...(store.laundry ? [['laundry', D('Laundry', 'Pyykki')]] : []), ['morning', D('Morning', 'Aamu')]], s.kind, v => { s.kind = v; s.did = '' }, 'notice.kind')}<button class="detail m44" ${tap(() => { app.special = null }, 'notice.close')}>${X('Back to the app', 'Takaisin sovellukseen')}</button></div></div><div class="home-bar"></div>`
 }
 
 // MARK: Emptying your head (also a draft)
@@ -662,6 +663,7 @@ const IDEAS = () => [
     ['days', D('Weekdays and reminders', 'Viikonpäivät ja muistutukset'), D('Such as Thursdays at 20, from Huushold.', 'Esim. torstaisin klo 20, suoraan Huusholdista.'), 'draft-rhythm'],
     ['refill', D('Things that run out', 'Loppuvat tarvikkeet'), D('Such as the toilet freshener every four weeks.', 'Esim. WC-raikastin neljän viikon välein.'), 'draft-notice-refill'],
     ['how', D('With what and how', 'Millä ja miten'), D('What to take out, in which order, and a 5-minute version.', 'Mitä otat esiin, järjestys ja 5 minuutin versio.'), 'draft-clean'],
+    ['laundry', D('Laundry', 'Pyykit'), D('One looks after it, the other is reminded to help.', 'Toinen hoitaa, toinen saa muistutuksen auttaa.'), 'draft-laundry'],
     ['canuse', D('Can I use this here?', 'Käykö tämä aine tähän?'), D('Cleaners and surfaces, yes or no.', 'Aineet ja pinnat, käy tai ei.'), 'draft-canuse'],
   ]],
   [D('Rhythm of the day', 'Päivän rytmi'), [
@@ -749,3 +751,30 @@ SHEETS.spare = { view: (props, sheet) => {
   const app = A, { brain: b } = A.store
   return scroll(sheet.id, `<div class="page v g24" style="padding-top:12px">${sheetTop(D('OpenAI as the spare?', 'OpenAI varalle?'))}<p class="s17 w4">${X('When Claude at home can’t be reached, your question and the tasks, notes and dates it needs go to OpenAI.', 'Kun kodin Claudeen ei saa yhteyttä, kysymys ja siihen tarvittavat tehtävät, muistiot ja päivät menevät OpenAI:lle.')}</p><p class="s16 w4 muted">${X('It uses your own OpenAI key or ChatGPT account. You can turn this off at any time.', 'Käytössä on oma OpenAI-avaimesi tai ChatGPT-tilisi. Voit ottaa tämän pois milloin vain.')}</p><div class="v g6">${primary(D('Allow', 'Salli'), () => { b.spare = true; app.dismiss() }, { id: 'spare.allow' })}<button class="s16 muted m44 center" ${tap(() => app.dismiss(), 'spare.no')}>${X('Not now', 'Ei nyt')}</button></div></div>`)
 } }
+
+// MARK: Laundry: one looks after it, the other is there at the right moment (also a draft)
+// The owner keeps the whole and says where help is welcome. The other gets the reminder, so the owner doesn't have to ask.
+
+const sampleLaundry = (store, more) => { store.laundry = { owner: 'Anna', helper: 'Mikko', days: [1, 3, 5], ready: 690, stage: 'washing', steps: [
+  { id: 'wash', title: D('Sort and wash', 'Lajittelu ja pesu'), welcome: false, by: null }, { id: 'hang', title: D('Hang up to dry', 'Ripustus'), welcome: true, by: null },
+  { id: 'fold', title: D('Fold', 'Viikkaus'), welcome: true, by: null }, { id: 'away', title: D('Put away', 'Paikoilleen vienti'), welcome: true, by: null }], tell: { day: false, ready: true, fold: true }, ...more } }
+const laundryLink = store => when(store.laundry, () => linkRow(D('Laundry', 'Pyykit'), 'tshirt', () => store.path.push({ name: 'laundry' }), 'laundry.open'))
+const laundryText = l => l.stage === 'none' ? D('Nothing in the machine.', 'Kone on tyhjä.') : l.stage === 'washing' ? D(`The machine is done around ${clockText(l.ready)}.`, `Kone on valmis noin klo ${clockText(l.ready)}.`) : D('The machine is done.', 'Kone on valmis.')
+const takeStep = (store, id, name) => { const step = store.laundry.steps.find(x => x.id === id); step.by = step.by === name ? null : name }
+/// On the helper's Home on laundry day, until something has been taken.
+const laundryHome = store => {
+  const l = store.laundry, hang = l?.steps[1]
+  if (!l || l.stage === 'none') return ''
+  if (store.me === l.owner) return hang.by ? `<div class="panel h g14">${avatar(hang.by, 32)}<span class="v g3 grow"><span class="s17">${X(`${hang.by} will hang the laundry`, `${hang.by} ripustaa pyykit`)}</span><span class="detail">${esc(laundryText(l))}</span></span></div>` : ''
+  return `<div class="panel v g12"><button class="h g14 top" style="text-align:left" ${tap(() => store.path.push({ name: 'laundry' }), 'laundry.home')}><span class="w22 brief-ic">${icon('tshirt', 20)}</span><span class="v g3 grow"><span class="s17">${X(`${l.owner}’s laundry day`, `${l.owner} pesee tänään pyykkiä`)}</span><span class="s15 w4 muted">${esc(laundryText(l))}</span></span></button><div>${hang.by === store.me ? `<button class="s15 h g8 m36" ${tap(() => takeStep(store, 'hang', store.me), 'laundry.undo')}><span class="violet">${icon('checkmark', 14, '', 2.4)}</span>${X('You’ll hang it. Change', 'Sinä ripustat. Muuta')}</button>` : little(D('I’ll hang it', 'Minä ripustan'), () => takeStep(store, 'hang', store.me), { dark: true, id: 'laundry.take' })}</div></div>`
+}
+
+PAGES.laundry = (route, { back, key }) => {
+  const { store } = A, app = A, { laundry: l } = store, mine = store.me === l.owner
+  const step = x => `<div class="h g12 dump-row"><span class="v g3 grow"><span class="s17 w4">${esc(x.title)}</span><span class="detail">${esc(x.by ? D(`${x.by} does this`, `${x.by} hoitaa tämän`) : x.welcome ? D('Help is welcome', 'Apu on tervetullutta') : D(`${l.owner} likes to do this`, `${l.owner} tekee tämän mielellään itse`))}</span></span>${x.by ? avatar(x.by, 28) : ''}${mine ? when(!x.by, () => little(x.welcome ? D('I’ll do it', 'Teen itse') : D('Help welcome', 'Apu käy'), () => { x.welcome = !x.welcome }, { id: 'laundry.welcome.' + x.id })) : when(x.welcome && l.stage !== 'none', () => little(x.by === store.me ? D('Undo', 'Peru') : D('I’ll take it', 'Otan tämän'), () => takeStep(store, x.id, store.me), { id: 'laundry.step.' + x.id }))}</div>`
+  return navBar({ back }) + scroll(key, `<div class="page edge v g24"><div class="v g8"><h1 class="t-page">${X('Laundry', 'Pyykit')}</h1><p class="s16 w4 muted">${mine ? X(`This is yours. ${l.helper} is reminded of the parts where help is welcome.`, `Tämä on sinun. ${l.helper} saa muistutuksen kohdista, joihin apu käy.`) : X(`${l.owner} looks after this. You’re reminded when a hand is useful.`, `${l.owner} huolehtii tästä. Saat muistutuksen, kun avusta on hyötyä.`)}</p></div>
+    <div class="panel v g12"><div class="h g14"><span class="w22 brief-ic">${icon('tshirt', 20)}</span><span class="s17 grow">${esc(laundryText(l))}</span></div>${when(mine, () => `<div>${l.stage === 'none' ? little(D('Machine on', 'Kone päälle'), () => { l.stage = 'washing' }, { dark: true, id: 'laundry.start' }) : little(D('All put away', 'Kaikki paikoillaan'), () => { l.stage = 'none'; l.steps.forEach(x => { x.by = null }) }, { id: 'laundry.end' })}</div>`)}</div>
+    <div class="v">${heading(D('This load', 'Tämä koneellinen'))}${each(l.steps, step)}</div>
+    <div class="v g12">${heading(D('Laundry days', 'Pyykkipäivät'))}<div class="day-row">${each(WEEK, d => { const on = l.days.includes(d); return `<button class="${on ? 'on' : ''}" aria-pressed="${on}" aria-label="${esc(dayName(d))}" ${mine ? '' : 'disabled'} ${tap(() => { l.days = on ? l.days.filter(x => x !== d) : [...l.days, d].sort() }, 'laundry.day')}>${esc(dayShort(d))}</button>` })}</div>${when(!mine, () => `<p class="detail">${X(`${l.owner} chooses the days.`, `${l.owner} valitsee päivät.`)}</p>`)}</div>
+    ${when(!mine, () => cells([['day', D('In the morning of a laundry day', 'Pyykkipäivän aamuna')], ['ready', D('When the machine is done', 'Kun kone on valmis')], ['fold', D('When it’s dry and can be folded', 'Kun pyykit ovat kuivia')]].map(([k, title]) => cellToggle(title, l.tell[k], v => { l.tell[k] = v }, { id: 'laundry.tell.' + k })), { head: D('Remind me', 'Muistuta minua'), foot: D(`Only you get these. If ${l.owner} has already done it, nothing comes.`, `Muistutus tulee vain sinulle. Jos ${l.owner} on jo ehtinyt, sitä ei tule.`) }))}</div>`)
+}
