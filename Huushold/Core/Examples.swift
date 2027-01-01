@@ -111,6 +111,23 @@ extension Board {
             KeyDate(title: String(localized: "Car inspection"), kind: .inspection, day: ahead(27), lead: 30),
             KeyDate(title: String(localized: "Mikko’s passport"), kind: .passport, day: ahead(84), years: 5, lead: 90),
         ]
+        // Without end days, as those would also be among the dates to remember.
+        b.affairs = [
+            Affair(
+                group: .insurance, title: String(localized: "Home insurance"), company: String(localized: "Insurance company"), price: 264, yearly: true,
+                owner: "Mikko"),
+            Affair(group: .bill, title: String(localized: "Electricity"), company: String(localized: "Electricity company"), price: 74, owner: "Mikko", auto: true),
+            Affair(group: .contract, title: String(localized: "Home internet"), company: String(localized: "Operator"), price: 30, owner: "Anna", auto: true),
+        ]
+        b.people = [
+            Person(
+                name: "Ella",
+                facts: [
+                    .init(name: String(localized: "School or daycare"), value: String(localized: "First grade")),
+                    .init(name: String(localized: "Allergies"), value: String(localized: "Nuts")),
+                    .init(name: String(localized: "Size"), value: "128"),
+                ])
+        ]
         return b
     }
 }

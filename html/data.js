@@ -20,6 +20,8 @@ const newMemory = (text, source, more = {}) => ({ id: uid(), text, source, topic
 const newDate = (title, kind, day, more = {}) => ({ id: uid(), title, kind, day, years: KINDS[kind].years, lead: KINDS[kind].lead, notes: '', added: now(), skipped: null, ...more })
 /// The child's clothes, hobbies and so on: what one of the two looks after.
 const newDuty = (title, icon, owner, more = {}) => ({ id: uid(), title, icon, owner, about: '', pieces: [], know: '', heavy: false, own: false, created: now(), ...more })
+const newAffair = (group, title, owner, more = {}) => ({ id: uid(), group, title, company: '', price: null, yearly: false, due: null, owner, auto: false, notes: '', added: now(), ...more })
+const newPerson = (name, facts, more = {}) => ({ id: uid(), name, facts: facts.map(([name, value = '']) => ({ id: uid(), name, value })), added: now(), ...more })
 const newLine = (author, text, more = {}) => ({ id: uid(), author, text, assistant: false, created: now(), via: '', suggestion: null, actions: null, listID: null, taskID: null, topic: null, replyTo: null, chatName: null, ...more })
 
 const emptyBoard = (first, second) => ({
@@ -96,6 +98,13 @@ function exampleBoard() {
     newDate(L('Car inspection'), 'inspection', dayText(ahead(27)), { lead: 30 }),
     newDate(L('Mikko’s passport'), 'passport', dayText(ahead(84)), { years: 5, lead: 90 }),
   ]
+  // Without end days, as those would also be among the dates to remember.
+  board.affairs = [
+    newAffair('insurance', L('Home insurance'), 'Mikko', { company: L('Insurance company'), price: 264, yearly: true }),
+    newAffair('bill', L('Electricity'), 'Mikko', { company: L('Electricity company'), price: 74, auto: true }),
+    newAffair('contract', L('Home internet'), 'Anna', { company: L('Operator'), price: 30, auto: true }),
+  ]
+  board.people = [newPerson('Ella', [[L('School or daycare'), L('First grade')], [L('Allergies'), L('Nuts')], [L('Size'), '128']])]
   return board
 }
 

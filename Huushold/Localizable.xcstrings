@@ -113,6 +113,16 @@
         }
       }
     },
+    "%@ a year" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ vuodessa"
+          }
+        }
+      }
+    },
     "%@ always sees what’s open, whichever you choose." : {
       "localizations" : {
         "fi" : {
@@ -323,6 +333,16 @@
         }
       }
     },
+    "%@ This was read on your iPhone instead." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Tiedot luettiin iPhonellasi."
+          }
+        }
+      }
+    },
     "%@ turns %lld %@. There’s no task for a gift yet." : {
       "localizations" : {
         "fi" : {
@@ -375,6 +395,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@, poistettu"
+          }
+        }
+      }
+    },
+    "%@/month" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@/kk"
+          }
+        }
+      }
+    },
+    "%@/year" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@/vuosi"
           }
         }
       }
@@ -1101,6 +1141,16 @@
         }
       }
     },
+    "A child" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lapsi"
+          }
+        }
+      }
+    },
     "A copy becomes your own household in your iCloud, and you can invite someone to it." : {
       "localizations" : {
         "fi" : {
@@ -1117,6 +1167,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Koti asioille,\njoita teette yhdessä."
+          }
+        }
+      }
+    },
+    "A month" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kuukaudessa"
           }
         }
       }
@@ -1147,6 +1207,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ehdotus voi näkyä jo tänään (alkaen %@)."
+          }
+        }
+      }
+    },
+    "A year" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vuodessa"
           }
         }
       }
@@ -1291,6 +1361,16 @@
         }
       }
     },
+    "Add a detail" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lisää tieto"
+          }
+        }
+      }
+    },
     "Add a household task with a time. Your iPhone alerts you when it’s due." : {
       "localizations" : {
         "fi" : {
@@ -1327,6 +1407,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Kirjoita muistiinpano itsellesi"
+          }
+        }
+      }
+    },
+    "Add a person" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lisää henkilö"
           }
         }
       }
@@ -1481,6 +1571,16 @@
         }
       }
     },
+    "Add from a photo" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lisää kuvasta"
+          }
+        }
+      }
+    },
     "Add one or more things to a household note, such as Groceries." : {
       "localizations" : {
         "fi" : {
@@ -1547,6 +1647,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Lisää tekstiä kuvasta tai tiedostosta"
+          }
+        }
+      }
+    },
+    "Add the first" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lisää ensimmäinen"
           }
         }
       }
@@ -1924,6 +2034,16 @@
         }
       }
     },
+    "Allergies" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Allergiat"
+          }
+        }
+      }
+    },
     "Allow calendar access" : {
       "localizations" : {
         "fi" : {
@@ -1990,6 +2110,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Vuorottelu on käytössä"
+          }
+        }
+      }
+    },
+    "Altogether a month" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yhteensä kuukaudessa"
+          }
+        }
+      }
+    },
+    "An adult" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aikuinen"
           }
         }
       }
@@ -2317,12 +2457,32 @@
         }
       }
     },
+    "Bills" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Laskut"
+          }
+        }
+      }
+    },
     "Birthday" : {
       "localizations" : {
         "fi" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Syntymäpäivä"
+          }
+        }
+      }
+    },
+    "Birthdays, allergies, passports and sizes, where both of you find them." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Syntymäpäivät, allergiat, passit ja koot, josta molemmat ne löytävät."
           }
         }
       }
@@ -2363,6 +2523,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Kirjat"
+          }
+        }
+      }
+    },
+    "Born" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Syntynyt"
+          }
+        }
+      }
+    },
+    "Both of you see these. Only the name and end day go to the AI you use, like other dates to remember. Don’t save passwords or card numbers here." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Näette nämä molemmat. Tekoälylle menevät vain nimi ja päättymispäivä, kuten muutkin tärkeät päivät. Älä tallenna tänne salasanoja tai korttien numeroita."
           }
         }
       }
@@ -2770,6 +2950,16 @@
         }
       }
     },
+    "Check these" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tarkista tiedot"
+          }
+        }
+      }
+    },
     "Checking with OpenAI…" : {
       "localizations" : {
         "fi" : {
@@ -2790,12 +2980,32 @@
         }
       }
     },
+    "Child or adult" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lapsi vai aikuinen"
+          }
+        }
+      }
+    },
     "Chilled" : {
       "localizations" : {
         "fi" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Kylmätuotteet"
+          }
+        }
+      }
+    },
+    "Choose a photo or PDF" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Valitse kuva tai PDF"
           }
         }
       }
@@ -3089,6 +3299,16 @@
         }
       }
     },
+    "Comes up on Home a month before." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nousee Kotiin kuukautta ennen."
+          }
+        }
+      }
+    },
     "Coming up" : {
       "localizations" : {
         "fi" : {
@@ -3105,6 +3325,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Kommentit"
+          }
+        }
+      }
+    },
+    "company" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "yhtiö"
           }
         }
       }
@@ -3265,6 +3495,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Jatka ChatGPT:llä"
+          }
+        }
+      }
+    },
+    "Contracts and subscriptions" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sopimukset ja tilaukset"
           }
         }
       }
@@ -3535,6 +3775,16 @@
         }
       }
     },
+    "Day" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Päivä"
+          }
+        }
+      }
+    },
     "Day, e.g. Friday 25 Dec" : {
       "localizations" : {
         "fi" : {
@@ -3765,6 +4015,26 @@
         }
       }
     },
+    "Delete the details of %@" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Poista tiedot: %@"
+          }
+        }
+      }
+    },
+    "Delete the details of %@?" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Poistetaanko tiedot: %@?"
+          }
+        }
+      }
+    },
     "Delete this column" : {
       "localizations" : {
         "fi" : {
@@ -3951,6 +4221,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Kuvaus"
+          }
+        }
+      }
+    },
+    "Detail" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tieto"
           }
         }
       }
@@ -4388,6 +4668,36 @@
         }
       }
     },
+    "Electricity" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sähkö"
+          }
+        }
+      }
+    },
+    "Electricity company" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sähköyhtiö"
+          }
+        }
+      }
+    },
+    "Electricity contract" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sähkösopimus"
+          }
+        }
+      }
+    },
     "Eligible Ask Huushold requests use your allowance or available credits. You can turn this off anytime." : {
       "localizations" : {
         "fi" : {
@@ -4504,6 +4814,66 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ota vuorottelu käyttöön"
+          }
+        }
+      }
+    },
+    "end day" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "päättymispäivä"
+          }
+        }
+      }
+    },
+    "ends %@" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "päättyy %@"
+          }
+        }
+      }
+    },
+    "Ends in %lld days" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Päättyy %lld päivän päästä"
+          }
+        }
+      }
+    },
+    "Ends or renews on a day" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Päättyy tai uusiutuu tiettynä päivänä"
+          }
+        }
+      }
+    },
+    "Ends today" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Päättyy tänään"
+          }
+        }
+      }
+    },
+    "Ends tomorrow" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Päättyy huomenna"
           }
         }
       }
@@ -4638,6 +5008,16 @@
         }
       }
     },
+    "Family" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Perhe"
+          }
+        }
+      }
+    },
     "Feedback note button" : {
       "shouldTranslate" : false
     },
@@ -4674,6 +5054,26 @@
         }
       }
     },
+    "Fill it in yourself" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Täytä itse"
+          }
+        }
+      }
+    },
+    "Filled in from the paper. Nothing is saved yet." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Täytetty paperista. Mitään ei ole vielä tallennettu."
+          }
+        }
+      }
+    },
     "Finish check-in" : {
       "localizations" : {
         "fi" : {
@@ -4700,6 +5100,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ensiapulaukku"
+          }
+        }
+      }
+    },
+    "First grade" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1. luokka"
           }
         }
       }
@@ -4824,6 +5234,16 @@
         }
       }
     },
+    "From a photo" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lisää kuvasta"
+          }
+        }
+      }
+    },
     "From your calendar" : {
       "localizations" : {
         "fi" : {
@@ -4880,6 +5300,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Hanki kuusi"
+          }
+        }
+      }
+    },
+    "Get offers: %@" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kilpailuta: %@"
           }
         }
       }
@@ -5154,6 +5584,16 @@
         }
       }
     },
+    "Home internet" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kodin netti"
+          }
+        }
+      }
+    },
     "Home reset" : {
       "localizations" : {
         "fi" : {
@@ -5374,6 +5814,16 @@
         }
       }
     },
+    "Huushold sends the paper to %@, which fills in the details. Nothing else from your home goes with it. Cover your personal identity code and account numbers first." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Huushold lähettää paperin palveluun %@, joka täyttää tiedot. Mitään muuta kodistanne ei lähde mukaan. Peitä ensin henkilötunnus ja tilinumerot."
+          }
+        }
+      }
+    },
     "Huushold sends what you capture, any photos, and your tasks, notes, routines and memory to OpenAI. It then files everything right away and shows each change with Undo." : {
       "localizations" : {
         "fi" : {
@@ -5543,6 +5993,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Vakuutus"
+          }
+        }
+      }
+    },
+    "Insurance company" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vakuutusyhtiö"
+          }
+        }
+      }
+    },
+    "Insurance policies" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vakuutukset"
           }
         }
       }
@@ -6191,6 +6661,16 @@
         }
       }
     },
+    "Make a task" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tee tehtävä"
+          }
+        }
+      }
+    },
     "Make the note" : {
       "localizations" : {
         "fi" : {
@@ -6361,6 +6841,16 @@
         }
       }
     },
+    "New" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uusi"
+          }
+        }
+      }
+    },
     "New message" : {
       "localizations" : {
         "fi" : {
@@ -6461,6 +6951,16 @@
         }
       }
     },
+    "Not on the paper: %@." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paperista puuttui: %@."
+          }
+        }
+      }
+    },
     "Nothing in particular" : {
       "localizations" : {
         "fi" : {
@@ -6477,6 +6977,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ei mitään kesken"
+          }
+        }
+      }
+    },
+    "Nuts" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pähkinä"
           }
         }
       }
@@ -6501,12 +7011,32 @@
         }
       }
     },
+    "Only on this iPhone" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vain tällä iPhonella"
+          }
+        }
+      }
+    },
     "Open Ask" : {
       "localizations" : {
         "fi" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Avaa Kysy-näkymä"
+          }
+        }
+      }
+    },
+    "Operator" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Operaattori"
           }
         }
       }
@@ -6541,6 +7071,56 @@
         }
       }
     },
+    "paid automatically" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "maksu hoituu itsestään"
+          }
+        }
+      }
+    },
+    "Paid automatically" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maksu hoituu itsestään"
+          }
+        }
+      }
+    },
+    "Passport expires" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Passi vanhenee"
+          }
+        }
+      }
+    },
+    "Payments" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maksut"
+          }
+        }
+      }
+    },
+    "PDF file" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PDF-tiedosto"
+          }
+        }
+      }
+    },
     "Person" : {
       "localizations" : {
         "fi" : {
@@ -6561,12 +7141,82 @@
         }
       }
     },
+    "Phone plan" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Puhelinliittymä"
+          }
+        }
+      }
+    },
+    "Photograph a bill, a policy or a contract. Huushold fills in the details and you check them." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kuvaa lasku, vakuutuskirja tai sopimus. Huushold täyttää tiedot, ja sinä tarkistat ne."
+          }
+        }
+      }
+    },
+    "Photos" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kuvat"
+          }
+        }
+      }
+    },
+    "price" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "hinta"
+          }
+        }
+      }
+    },
+    "Price in euros" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hinta euroina"
+          }
+        }
+      }
+    },
+    "Put the paper on a table in good light and fit all of it in the picture." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Laita paperi pöydälle hyvään valoon ja ota koko sivu kuvaan."
+          }
+        }
+      }
+    },
     "Read this week’s messages" : {
       "localizations" : {
         "fi" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Lue viikon viestit"
+          }
+        }
+      }
+    },
+    "Reading the details…" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Luetaan tietoja…"
           }
         }
       }
@@ -6661,6 +7311,16 @@
         }
       }
     },
+    "School or daycare" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Koulu tai päiväkoti"
+          }
+        }
+      }
+    },
     "sent the message %@" : {
       "localizations" : {
         "fi" : {
@@ -6691,6 +7351,16 @@
         }
       }
     },
+    "Size" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Koko"
+          }
+        }
+      }
+    },
     "Size 128, shoes 32." : {
       "localizations" : {
         "fi" : {
@@ -6707,6 +7377,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Koot, puuttuvat vaatteet, hankinnat ja pieneksi jääneiden kierrätys."
+          }
+        }
+      }
+    },
+    "Start with one, such as the home insurance. You’ll be reminded a month before it ends." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aloita yhdestä, vaikka kotivakuutuksesta. Saat muistutuksen kuukautta ennen kuin se päättyy."
           }
         }
       }
@@ -6731,12 +7411,32 @@
         }
       }
     },
+    "Take a new photo" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ota uusi kuva"
+          }
+        }
+      }
+    },
     "Take a part" : {
       "localizations" : {
         "fi" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Otan osan"
+          }
+        }
+      }
+    },
+    "Take a photo" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ota kuva"
           }
         }
       }
@@ -6757,6 +7457,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Vuorotellaanko tästä lähtien?"
+          }
+        }
+      }
+    },
+    "Task added" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tehtävä lisätty"
           }
         }
       }
@@ -9840,6 +10550,16 @@
         }
       }
     },
+    "The AI may use these" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tekoäly saa käyttää näitä"
+          }
+        }
+      }
+    },
     "the details of %@" : {
       "localizations" : {
         "fi" : {
@@ -9960,6 +10680,16 @@
         }
       }
     },
+    "The photo goes to the AI you use. Huushold doesn’t keep it. Cover your personal identity code and account numbers." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kuva menee käyttämällesi tekoälylle. Huushold ei säilytä sitä. Peitä henkilötunnus ja tilinumerot."
+          }
+        }
+      }
+    },
     "The reply was interrupted. No changes were made." : {
       "localizations" : {
         "fi" : {
@@ -9986,6 +10716,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Kodin rutiinit."
+          }
+        }
+      }
+    },
+    "The text is read on this iPhone, and the photo isn’t kept. Cover your personal identity code and account numbers." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Teksti luetaan tällä iPhonella, eikä kuvaa säilytetä. Peitä henkilötunnus ja tilinumerot."
+          }
+        }
+      }
+    },
+    "The text wasn’t clear enough" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tekstistä ei saanut selvää"
           }
         }
       }
@@ -10267,6 +11017,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Jos haluat lisätä tapahtumia kalenteriin, valitse kalenteri kodin asetuksissa. Siihen asti ne lisätään tehtävinä."
+          }
+        }
+      }
+    },
+    "To be reminded of a birthday or a passport in good time, add it to Dates to remember." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kun haluat muistutuksen syntymäpäivästä tai passista ajoissa, lisää se tärkeisiin päiviin."
           }
         }
       }
@@ -10847,6 +11607,16 @@
         }
       }
     },
+    "What kind" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mikä"
+          }
+        }
+      }
+    },
     "What needs doing?" : {
       "localizations" : {
         "fi" : {
@@ -10923,6 +11693,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mitä haluat muistaa?"
+          }
+        }
+      }
+    },
+    "What, like shoe size" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mikä, esimerkiksi kengännumero"
           }
         }
       }
@@ -11020,6 +11800,16 @@
         }
       }
     },
+    "When you ask something, these details can go to the AI that answers." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kun kysyt jotain, nämä tiedot voivat mennä vastaavalle tekoälylle."
+          }
+        }
+      }
+    },
     "When you choose to use your plan, Huushold sends your question and relevant context to OpenAI. Everyone in your household can see the questions and replies in Huushold." : {
       "localizations" : {
         "fi" : {
@@ -11032,6 +11822,16 @@
     },
     "Where: %@" : {
       "shouldTranslate" : false
+    },
+    "Which company?" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Missä yhtiössä?"
+          }
+        }
+      }
     },
     "Which note?" : {
       "localizations" : {
@@ -11059,6 +11859,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Kuka teki sen?"
+          }
+        }
+      }
+    },
+    "Who looks after it?" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kumpi huolehtii?"
           }
         }
       }
@@ -11153,6 +11963,16 @@
         }
       }
     },
+    "Worth a look now" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nyt ajankohtaista"
+          }
+        }
+      }
+    },
     "Would like help" : {
       "localizations" : {
         "fi" : {
@@ -11239,6 +12059,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Kirjoita jotain"
+          }
+        }
+      }
+    },
+    "Write the price in numbers, such as 264,50." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kirjoita hinta numeroina, esimerkiksi 264,50."
           }
         }
       }

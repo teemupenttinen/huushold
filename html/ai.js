@@ -166,6 +166,18 @@ const AI = {
     })
   },
 
+  /// The details of a bill, a policy or a contract (AffairReader). Null when the AI saw nothing to fill in.
+  async affair(app, text) {
+    const { store } = app, string = { type: 'string' }
+    const properties = { kind: { type: 'string', enum: ['insurance', 'bill', 'contract'] }, title: string, company: string, price: string, per: { type: 'string', enum: ['month', 'year'] }, end: string, automatic: { type: 'boolean' }, notes: string }
+    const raw = await this.structured({
+      instructions: PROMPTS.affair, input: [{ role: 'user', content: [{ type: 'input_text', text: `Today: ${dayText(now())}\n\nText on the paper:\n${text}` }] }],
+    }, 'affair', { type: 'object', additionalProperties: false, required: Object.keys(properties).sort(), properties }, this.route(store), 60)
+    const clean = (words, limit) => dropPrivate(words).trim().slice(0, limit), price = readEuros(raw.price) || null, end = dayDate(raw.end.trim())
+    const found = newAffair(raw.kind, clean(raw.title, 80), store.me, { company: clean(raw.company, 80), price, yearly: raw.per === 'year' && price !== null, due: end && end >= startOf(now()) ? dayText(end) : null, auto: raw.automatic, notes: clean(raw.notes, 500) })
+    return found.title || found.company || found.price !== null || found.due ? found : null
+  },
+
   /// The daily look for what's coming, missing or stuck (AheadWriter). "Worth noticing" is left out: it needs a history the mock household doesn't have.
   async lookAhead(app) {
     const { store } = app, { ahead } = store, route = this.route(store)

@@ -391,7 +391,7 @@ struct TextAttachmentButton: View {
 
 
 /// The system document camera: finds the page edges and straightens them.
-private struct DocumentScanner: UIViewControllerRepresentable {
+struct DocumentScanner: UIViewControllerRepresentable {
     var done: ([UIImage]) -> Void
 
     func makeCoordinator() -> Coordinator { Coordinator(done: done) }

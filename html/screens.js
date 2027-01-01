@@ -260,6 +260,46 @@ group('Responsibilities and helping', () => {
   screen('week-help-answer', 'Weekly: what the other one said', 'WeekHelpView', as('Mikko', told, heavy, sheet('helpweek')))
 })
 
+/// More of them than in the sample household, some ending soon.
+function sampleHomefile(store) {
+  const ahead = n => dayText(addDays(now(), n)), mutual = L('Insurance company')
+  store.board.affairs = []
+  for (const x of [
+    newAffair('insurance', L('Home insurance'), 'Mikko', { company: mutual, price: 264, yearly: true, due: ahead(41) }),
+    newAffair('insurance', fi('Autovakuutus', 'Car insurance'), 'Mikko', { company: mutual, price: 612, yearly: true, due: ahead(152) }),
+    newAffair('insurance', fi('Ellan tapaturmavakuutus', 'Ella’s accident insurance'), 'Anna', { company: fi('Toinen yhtiö', 'Another company'), price: 96, yearly: true, due: ahead(210) }),
+    newAffair('bill', L('Electricity'), 'Mikko', { company: L('Electricity company'), price: 74.5, auto: true }),
+    newAffair('bill', fi('Vesi', 'Water'), 'Anna', { company: fi('Taloyhtiö', 'Housing company'), price: 48 }),
+    newAffair('bill', fi('Iltapäiväkerho', 'After-school club'), 'Anna', { company: fi('Kaupunki', 'City'), price: 120, auto: true }),
+    newAffair('contract', L('Home internet'), 'Mikko', { company: L('Operator'), price: 30, due: ahead(18), auto: true, notes: fi('Määräaikainen hinta päättyy. Kysy uusi tarjous.', 'The fixed price ends, so ask for a new offer.') }),
+    newAffair('contract', fi('Suoratoisto', 'Streaming'), 'Anna', { price: 14, auto: true }),
+  ]) saveAffair(store, x)
+  store.board.people.push(newPerson('Mikko', [[L('Passport expires'), fmt(addDays(now(), 84), 'digits')]]))
+}
+group('The home’s details', () => {
+  const at = part => then((app, store) => sampleHomefile(store), go('household', { name: 'homefile' }), app => seed(app, 'homefile', { part })), as = (...steps) => then(at('money'), ...steps)
+  const read = (app, store) => ({ affair: findAffair(samplePaper(), store.me), problem: null })
+  screen('homefile', 'Insurance, bills and contracts', 'HomeDetailsView AffairsPart EndingAffairRow', as())
+  screen('homefile-all', 'The rest of the list', 'AffairsPart DetailsPermission', as(scrolled))
+  screen('homefile-task', 'A task made of one that ends soon', 'EndingAffairRow', as(tapped('homefile.task')))
+  screen('homefile-ai', 'The AI may use these', 'DetailsPermission', as((app, store) => { store.board.setup = { detailsToAI: true } }, scrolled))
+  screen('homefile-empty', 'Nothing saved yet', 'AffairsPart', then(emptyHousehold, go('household', { name: 'homefile' })))
+  screen('homefile-edit', 'An insurance', 'AffairEditor DetailsSheetPage', as((app, store) => app.present('affair', { id: store.board.affairs[0].id })))
+  screen('homefile-new', 'Adding a bill', 'AffairEditor', as(sheet('affair', () => ({ group: 'bill' }))))
+  screen('homefile-price', 'A price that isn’t one', 'AffairEditor', as(sheet('affair', () => ({ group: 'bill' })), app => { app.draw(); app.type('affair.title', L('Electricity')); app.type('affair.price', fi('noin 70', 'about 70')) }))
+  screen('homefile-scan', 'From a photo', 'AffairScan PaperSketch', as(sheet('scan')))
+  screen('homefile-scan-ai', 'From a photo, with the AI', 'AffairScan', then(withKey, as(sheet('scan'))))
+  screen('homefile-consent', 'Letting the AI read the paper', 'AffairScan', then(withKey, (app, store) => { store.prefs.agreed = false }, as(sheet('scan'), tapped('scan.photo'))))
+  screen('homefile-reading', 'Reading the photo', 'AffairScan', as(sheet('scan', undefined, { stage: 'reading' })))
+  screen('homefile-check', 'Checking what was read', 'AffairEditor PaperNote', as((app, store) => app.present('affair', { read: read(app, store) })))
+  screen('homefile-check-local', 'Read on the iPhone when the AI didn’t answer', 'PaperNote', as((app, store) => app.present('affair', { read: { ...read(app, store), problem: L('%@ This was read on your iPhone instead.', L('No connection to ChatGPT. Check your connection and try again.')) } })))
+  screen('homefile-unclear', 'The photo can’t be read', 'AffairScan', as(sheet('scan', undefined, { stage: 'failed' })))
+  screen('homefile-people', 'The family', 'PeoplePart PersonFacts FactRow', at('people'))
+  screen('homefile-people-empty', 'Nobody added yet', 'PeoplePart', then(at('people'), (app, store) => { store.board.people = [] }))
+  screen('homefile-person', 'Adding a person', 'PersonAdder', then(at('people'), sheet('person')))
+  screen('homefile-fact', 'Adding a detail', 'FactAdder', then(at('people'), sheet('fact', store => ({ id: store.board.people[0].id }))))
+})
+
 // Not in the app yet. See views-draft.js.
 group('Draft: the week as a house', () => {
   const week = (name, ...more) => then((app, store) => { sampleHelp(store, name); sampleRecap(store) }, ...more)
@@ -280,6 +320,7 @@ group('Draft: the week as a house', () => {
   draft('recap-card', 'The week’s card', week('Mikko', (app, store) => { store.recap.moment = store.recap.moments[1] }, page(4)))
   draft('weeks', 'Earlier weeks', week('Mikko', (app, store) => { store.recap.moment = store.recap.moments[1] }, go('household', { name: 'weeks' })))
 })
+
 group('Draft: everything in sight, and messages together', () => {
   const as = (name, ...more) => then((app, store) => { sampleHelp(store, name); sampleRecap(store) }, ...more)
   const message = (n, more) => (app, store) => { store.tab = 'household'; Object.assign(store.board.letters[n], more); store.path = [{ name: 'messages' }, { name: 'message', id: store.board.letters[n].id }] }
@@ -293,6 +334,7 @@ group('Draft: everything in sight, and messages together', () => {
   draft('message-send', 'Choosing where to send it', as('Mikko', message(0), tapped('message.send')))
   draft('message-sent', 'Sent, waiting for a reply', as('Mikko', message(2)))
 })
+
 group('Draft: the home’s display', () => {
   const as = (more, ...steps) => then((app, store) => { sampleHelp(store, 'Mikko'); sampleRecap(store); sampleKitchen(store, more) }, ...steps), on = (more, ...steps) => as(more, app => openKitchen(app), ...steps)
   draft('kitchen', 'In the kitchen, by day', on({}))
@@ -309,6 +351,7 @@ group('Draft: the home’s display', () => {
   draft('kitchen-join', 'On the old phone: the invitation', on({ stage: 'invited' }))
   draft('kitchen-settings', 'What the display shows', as({}, go('household', { name: 'members' }, { name: 'kitchen' })))
 })
+
 group('Draft: with what and how to clean', () => {
   const as = (...steps) => then((app, store) => { sampleHelp(store, 'Mikko'); sampleRecap(store); sampleKitchen(store); sampleGuides(store) }, ...steps)
   const clean = (title, values) => (app, store) => { store.tab = 'household'; app.present('clean', { id: store.board.routines.find(r => r.title === title()).id }); if (values) seed(app, app.sheets.at(-1).id, values(store)) }
@@ -321,6 +364,7 @@ group('Draft: with what and how to clean', () => {
   draft('canuse-acid', 'An acidic cleaner: not on marble', as((app, store) => { store.tab = 'household' }, sheet('canuse', () => ({}), { product: 'acid' })))
   draft('clean-kitchen', 'The same on the kitchen display', as((app, store) => { store.kitchen.how = true }, app => openKitchen(app)))
 })
+
 group('Draft: the plan, reminders, briefing and emptying your head', () => {
   const as = (...steps) => then((app, store) => { sampleHelp(store, 'Mikko'); sampleRecap(store); sampleKitchen(store); sampleGuides(store); samplePlan(store); sampleBriefs(store) }, ...steps)
   const routine = (find, values) => (app, store) => { store.tab = 'household'; store.path = [{ name: 'plan' }]; app.present('routine', { id: store.board.routines.find(find).id }) }
@@ -340,6 +384,7 @@ group('Draft: the plan, reminders, briefing and emptying your head', () => {
   draft('dump', 'Emptying your head, hands free', as(app => openDump(app)))
   draft('dump-sorted', 'What came of it', as(app => openDump(app, 'sorted')))
 })
+
 group('Draft: laundry', () => {
   const as = (me, more, ...steps) => then((app, store) => { sampleHelp(store, me); sampleGuides(store); samplePlan(store); sampleLaundry(store, more) }, ...steps), page = go('household', { name: 'laundry' })
   draft('laundry', 'For the one who helps', as('Mikko', {}, page))
@@ -349,20 +394,7 @@ group('Draft: laundry', () => {
   draft('laundry-taken', 'On the owner’s Home, when help is coming', as('Anna', {}, app => takeStep(app.store, 'hang', 'Mikko')))
   draft('laundry-notice', 'The reminder to help', as('Mikko', {}, app => { app.local.notice = { kind: 'laundry', did: '' }; app.special = SPECIAL.notice }))
 })
-group('Draft: the home’s details', () => {
-  const as = (more, ...steps) => then((app, store) => { sampleHelp(store, 'Mikko'); sampleHomefile(store, more) }, go('household', { name: 'homefile' }), ...steps), part = name => app => seed(app, 'homefile', { part: name })
-  draft('homefile', 'Insurance, bills and contracts', as({}))
-  draft('homefile-all', 'The rest of the list', as({}, scrolled))
-  draft('homefile-empty', 'Nothing saved yet', as({ things: [] }))
-  draft('homefile-edit', 'An insurance', as({}, (app, store) => app.present('affair', { id: store.homefile.things[0].id })))
-  draft('homefile-new', 'Adding a bill', as({}, sheet('affair', () => ({ group: 'bill' }))))
-  draft('homefile-scan', 'From a photo', as({}, sheet('scan')))
-  draft('homefile-reading', 'Reading the photo', as({}, sheet('scan', undefined, { stage: 'reading' })))
-  draft('homefile-check', 'Checking what was read', as({}, sheet('affair', () => ({ read: sampleRead() }))))
-  draft('homefile-unclear', 'The photo can’t be read', as({}, sheet('scan', undefined, { stage: 'failed' })))
-  draft('homefile-home', 'Where things are', as({}, part('home')))
-  draft('homefile-people', 'The family', as({}, part('people')))
-})
+
 group('Draft: the home’s AI', () => {
   const as = (more, ...steps) => then((app, store) => { sampleHelp(store, 'Mikko'); sampleKitchen(store); sampleBrain(store, more) }, go('household', { name: 'brain' }), ...steps)
   draft('brain', 'Claude answers from home', as({}))
@@ -375,12 +407,14 @@ group('Draft: the home’s AI', () => {
   draft('brain-allow', 'Asking before OpenAI', as({ place: 'asleep', spare: false }, sheet('spare')))
   draft('brain-answer', 'An answer says who gave it', as({ place: 'asleep' }, app => tryBrain(app)))
 })
+
 group('Draft: every idea, to choose from', () => {
   const as = (...steps) => then((app, store) => { sampleHelp(store, 'Mikko'); sampleBriefs(store); store.path = [{ name: 'ideas' }] }, ...steps)
   draft('ideas', 'Every idea', as())
   draft('ideas-some', 'Some chosen', as(app => { if (app.frame) app.local.ideas = { ids: ['plan', 'morning', 'open', 'kitchen'] } }))
   draft('ideas-chosen', 'The choices as text', as(sheet('chosen')))
 })
+
 /// What the Draft button opens: the list of every idea, with a way to each.
 const DRAFT = 'draft-ideas'
 
