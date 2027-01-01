@@ -333,6 +333,18 @@ group('Draft: the plan, reminders, briefing and emptying your head', () => {
   draft('dump', 'Emptying your head, hands free', as(app => openDump(app)))
   draft('dump-sorted', 'What came of it', as(app => openDump(app, 'sorted')))
 })
+group('Draft: the home’s AI', () => {
+  const as = (more, ...steps) => then((app, store) => { sampleHelp(store, 'Mikko'); sampleKitchen(store); sampleBrain(store, more) }, go('household', { name: 'brain' }), ...steps)
+  draft('brain', 'Claude answers from home', as({}))
+  draft('brain-none', 'No computer yet', as({ paired: false, spare: false }))
+  draft('brain-pair', 'Pairing: the code', as({ paired: false, spare: false }, sheet('pair')))
+  draft('brain-found', 'Pairing: with the whole home', as({ paired: false, spare: false }, sheet('pair', undefined, { found: true })))
+  draft('brain-away', 'Away: through the kitchen display', as({ place: 'away' }))
+  draft('brain-asleep', 'The computer is asleep: OpenAI', as({ place: 'asleep' }))
+  draft('brain-alone', 'Neither: this iPhone alone', as({ place: 'asleep', spare: false }))
+  draft('brain-allow', 'Asking before OpenAI', as({ place: 'asleep', spare: false }, sheet('spare')))
+  draft('brain-answer', 'An answer says who gave it', as({ place: 'asleep' }, app => tryBrain(app)))
+})
 group('Draft: every idea, to choose from', () => {
   const as = (...steps) => then((app, store) => { sampleHelp(store, 'Mikko'); sampleBriefs(store); store.path = [{ name: 'ideas' }] }, ...steps)
   draft('ideas', 'Every idea', as())
