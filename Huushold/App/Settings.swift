@@ -143,6 +143,8 @@ struct SettingsView: View {
                             if let url = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(url) }
                         }
                     }
+                    NavigationLink { BriefingSettings() } label: { Label("Morning and evening briefing", systemImage: "sun.max") }
+                        .accessibilityIdentifier("settings.briefing")
                 } header: {
                     Text("Reminders")
                 } footer: {

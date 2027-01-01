@@ -133,6 +133,26 @@
         }
       }
     },
+    "%@ at %@." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ klo %@."
+          }
+        }
+      }
+    },
+    "%@ at %@. Bring: %@." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ klo %@. Mukaan: %@."
+          }
+        }
+      }
+    },
     "%@ copy" : {
       "localizations" : {
         "fi" : {
@@ -199,6 +219,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@: määräaika on %@. Aikaa ei ole vielä varattu."
+          }
+        }
+      }
+    },
+    "%@ is on it" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ tekee parhaillaan"
           }
         }
       }
@@ -283,6 +313,26 @@
         }
       }
     },
+    "%@ will see your thanks." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ näkee kiitoksesi."
+          }
+        }
+      }
+    },
+    "%@ would like help" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ toivoo apua"
+          }
+        }
+      }
+    },
     "%@ · %@" : {
       "shouldTranslate" : false
     },
@@ -315,6 +365,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@, poistettu"
+          }
+        }
+      }
+    },
+    "%@. Bring: %@." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@. Mukaan: %@."
+          }
+        }
+      }
+    },
+    "%@: %lld days." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: %lld päivää."
+          }
+        }
+      }
+    },
+    "%@: since yesterday." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: eilisestä asti."
           }
         }
       }
@@ -578,6 +658,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld min yhteensä"
+          }
+        }
+      }
+    },
+    "%lld minutes" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld minuuttia"
+          }
+        }
+      }
+    },
+    "%lld minutes of cleaning in all, a little at a time." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Siivousta yhteensä %lld minuuttia, vähän kerrallaan."
           }
         }
       }
@@ -1011,6 +1111,16 @@
         }
       }
     },
+    "A calm day" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rauhallinen päivä"
+          }
+        }
+      }
+    },
     "A copy becomes your own household in your iCloud, and you can invite someone to it." : {
       "localizations" : {
         "fi" : {
@@ -1021,12 +1131,42 @@
         }
       }
     },
+    "A day off. Those are part of the week too." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vapaapäivä. Nekin kuuluvat viikkoon."
+          }
+        }
+      }
+    },
     "A home for the things\nyou do together." : {
       "localizations" : {
         "fi" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Koti asioille,\njoita teette yhdessä."
+          }
+        }
+      }
+    },
+    "A light was on for one day" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Valo syttyi yhtenä päivänä"
+          }
+        }
+      }
+    },
+    "A new house for every week." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jokaisesta viikosta oma talonsa."
           }
         }
       }
@@ -1884,6 +2024,16 @@
         }
       }
     },
+    "And %lld more." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ja %lld muuta."
+          }
+        }
+      }
+    },
     "Another iCloud update is in progress. Try again shortly." : {
       "localizations" : {
         "fi" : {
@@ -2124,6 +2274,16 @@
         }
       }
     },
+    "At %@" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klo %@"
+          }
+        }
+      }
+    },
     "At start" : {
       "localizations" : {
         "fi" : {
@@ -2153,6 +2313,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Babypinaattia"
+          }
+        }
+      }
+    },
+    "Back" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Takaisin"
           }
         }
       }
@@ -2260,6 +2430,16 @@
     "Bridge" : {
       "shouldTranslate" : false
     },
+    "Briefing" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Briefaus"
+          }
+        }
+      }
+    },
     "Bring it up" : {
       "localizations" : {
         "fi" : {
@@ -2286,6 +2466,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ota piparkakkumuotit mukaan"
+          }
+        }
+      }
+    },
+    "Bring this every evening at %@" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tuo tämä joka ilta klo %@"
+          }
+        }
+      }
+    },
+    "Bring this every morning at %@" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tuo tämä joka aamu klo %@"
+          }
+        }
+      }
+    },
+    "Bring: %@." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mukaan: %@."
+          }
+        }
+      }
+    },
+    "Bring: indoor shoes" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mukaan: sisäkengät"
           }
         }
       }
@@ -2925,6 +3145,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Kahvipapuja"
+          }
+        }
+      }
+    },
+    "Comes as a notification to this iPhone. Each of you chooses your own times." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tulee ilmoituksena tähän iPhoneen. Kumpikin valitsee omat aikansa."
           }
         }
       }
@@ -4068,6 +4298,16 @@
         }
       }
     },
+    "Each window is a day when you got something done. Tap one." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jokainen ikkuna on päivä, jona saitte jotain tehtyä. Napauta ikkunaa."
+          }
+        }
+      }
+    },
     "Edit" : {
       "localizations" : {
         "fi" : {
@@ -4294,6 +4534,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tärkeimmät"
+          }
+        }
+      }
+    },
+    "Even one window shows in the dark. Tap it." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yksikin ikkuna näkyy pimeässä. Napauta sitä."
+          }
+        }
+      }
+    },
+    "Evening" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ilta"
           }
         }
       }
@@ -4554,6 +4814,16 @@
         }
       }
     },
+    "Fresh home" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kodin raikkaus"
+          }
+        }
+      }
+    },
     "Fresh produce" : {
       "localizations" : {
         "fi" : {
@@ -4690,6 +4960,66 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Vaihtaa tehtävän ”%@” tekijän: %@"
+          }
+        }
+      }
+    },
+    "Good evening, %@" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hyvää iltaa, %@"
+          }
+        }
+      }
+    },
+    "Good evening. A look at tomorrow?" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hyvää iltaa. Katsotaanko huomista?"
+          }
+        }
+      }
+    },
+    "Good morning, %@" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hyvää huomenta, %@"
+          }
+        }
+      }
+    },
+    "Good morning. One minute for the day?" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Huomenta. Minuutti päivälle?"
+          }
+        }
+      }
+    },
+    "Good night" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hyvää yötä"
+          }
+        }
+      }
+    },
+    "Good to do tonight" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hyvä tehdä jo tänään"
           }
         }
       }
@@ -5207,6 +5537,26 @@
         }
       }
     },
+    "In the evening" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Illalla"
+          }
+        }
+      }
+    },
+    "In the morning" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aamulla"
+          }
+        }
+      }
+    },
     "In the past seven days you also took care of %lld routines together." : {
       "localizations" : {
         "fi" : {
@@ -5267,12 +5617,32 @@
         }
       }
     },
+    "Is something on your mind?" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pyöriikö jokin mielessä?"
+          }
+        }
+      }
+    },
     "It comes back when it’s marked as done." : {
       "localizations" : {
         "fi" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tehtävä palaa listalle, kun se merkitään tehdyksi."
+          }
+        }
+      }
+    },
+    "It was an ordinary day, and that’s enough." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tavallinen päivä, ja se riittää."
           }
         }
       }
@@ -5297,12 +5667,42 @@
         }
       }
     },
+    "It’s dry and ready to fold." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pyykit ovat kuivia ja valmiita viikattaviksi."
+          }
+        }
+      }
+    },
+    "It’s hanging to dry." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pyykit ovat kuivumassa."
+          }
+        }
+      }
+    },
     "It’s on both %@." : {
       "localizations" : {
         "fi" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Se on molemmissa: %@."
+          }
+        }
+      }
+    },
+    "It’s ready to be hung up." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pyykit odottavat ripustamista."
           }
         }
       }
@@ -5403,6 +5803,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Säilytä kohteet"
+          }
+        }
+      }
+    },
+    "Keep this week" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tallenna viikko"
           }
         }
       }
@@ -5641,6 +6051,16 @@
         }
       }
     },
+    "Lights were on for %lld days" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Valo syttyi %lld päivänä"
+          }
+        }
+      }
+    },
     "Likes skating and horses. Wears size 128." : {
       "localizations" : {
         "fi" : {
@@ -5707,6 +6127,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Linkit"
+          }
+        }
+      }
+    },
+    "Listen" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kuuntele"
           }
         }
       }
@@ -5961,6 +6391,26 @@
         }
       }
     },
+    "Morning" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aamu"
+          }
+        }
+      }
+    },
+    "Morning and evening briefing" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aamun ja illan briefaus"
+          }
+        }
+      }
+    },
     "New message" : {
       "localizations" : {
         "fi" : {
@@ -5977,6 +6427,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Seuraavana %@"
+          }
+        }
+      }
+    },
+    "Next week just needs one small thing at a time." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ensi viikollakin riittää yksi pieni asia kerrallaan."
           }
         }
       }
@@ -6001,6 +6461,56 @@
         }
       }
     },
+    "Nothing in the calendar today." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kalenterissa ei ole tänään mitään."
+          }
+        }
+      }
+    },
+    "Nothing in the calendar tomorrow." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kalenterissa ei ole huomenna mitään."
+          }
+        }
+      }
+    },
+    "Nothing is waiting for you today." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tänään mikään ei odota sinua."
+          }
+        }
+      }
+    },
+    "Off we go" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Päivä käyntiin"
+          }
+        }
+      }
+    },
+    "On your list" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sinun listallasi"
+          }
+        }
+      }
+    },
     "Once a day and when you open the app with new tasks, Huushold sends %@ your tasks, notes, archived notes, routines, memory and dates. It also sends how often tasks were put off and groceries bought, which suggestions you took or turned down, and the next four months of the calendars you chose. Nothing changes until you tap a suggestion. You can turn this off under Dates to remember." : {
       "localizations" : {
         "fi" : {
@@ -6017,6 +6527,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Huushold tarkistaa kerran päivässä tehtävistä, muistioista, muistista ja kalenterista, mitä puuttuu, mikä on jumissa ja mitä on tulossa. Saat enintään kolme ehdotusta päivässä. Mikään ei muutu, ennen kuin napautat ehdotusta."
+          }
+        }
+      }
+    },
+    "one minute" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "yksi minuutti"
+          }
+        }
+      }
+    },
+    "One small thing" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Päivän pieni siivous"
           }
         }
       }
@@ -6041,12 +6571,42 @@
         }
       }
     },
+    "Or write your own" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tai kirjoita oma"
+          }
+        }
+      }
+    },
     "Our weeks" : {
       "localizations" : {
         "fi" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Viikkomme"
+          }
+        }
+      }
+    },
+    "Pick one moment for the week’s card." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Valitse yksi hetki viikon korttiin."
+          }
+        }
+      }
+    },
+    "Read" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lue"
           }
         }
       }
@@ -6067,6 +6627,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Päivitä ehdotukset"
+          }
+        }
+      }
+    },
+    "Reminders are off on this iPhone, so a briefing can’t come either." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Muistutukset ovat pois päältä tässä iPhonessa, joten briefauskaan ei voi tulla."
           }
         }
       }
@@ -6121,6 +6691,16 @@
         }
       }
     },
+    "Say it out loud" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sano se ääneen"
+          }
+        }
+      }
+    },
     "sent the message %@" : {
       "localizations" : {
         "fi" : {
@@ -6131,12 +6711,42 @@
         }
       }
     },
+    "Set out for tomorrow: %@." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Huomiseksi valmiiksi: %@."
+          }
+        }
+      }
+    },
     "Show on Home" : {
       "localizations" : {
         "fi" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Näytä Koti-näkymässä"
+          }
+        }
+      }
+    },
+    "Skating together after daycare" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Luistelu yhdessä päiväkodin jälkeen"
+          }
+        }
+      }
+    },
+    "Something got done that day." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sinä päivänä saitte jotain tehtyä."
           }
         }
       }
@@ -6157,6 +6767,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Vuorotellaanko tästä lähtien?"
+          }
+        }
+      }
+    },
+    "Taken care of, so nobody has to keep them in mind." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hoidettu, joten kenenkään ei tarvitse pitää niitä mielessä."
           }
         }
       }
@@ -9240,12 +9860,42 @@
         }
       }
     },
+    "The dust bunny made some room" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pölypupu teki vähän tilaa"
+          }
+        }
+      }
+    },
+    "The dust bunny packed its bags" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pölypupu pakkasi laukkunsa"
+          }
+        }
+      }
+    },
     "The file couldn’t be opened." : {
       "localizations" : {
         "fi" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tiedostoa ei voitu avata."
+          }
+        }
+      }
+    },
+    "The home was looked after this week." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kodista pidettiin tällä viikolla huolta."
           }
         }
       }
@@ -9316,6 +9966,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "pyykit"
+          }
+        }
+      }
+    },
+    "The machine is done at %@." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kone on valmis klo %@."
           }
         }
       }
@@ -9651,6 +10311,16 @@
         }
       }
     },
+    "Today is laundry day." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tänään on pyykkipäivä."
+          }
+        }
+      }
+    },
     "Together" : {
       "localizations" : {
         "fi" : {
@@ -9667,6 +10337,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Huomenna"
+          }
+        }
+      }
+    },
+    "Tomorrow is laundry day." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Huomenna on pyykkipäivä."
           }
         }
       }
@@ -9747,6 +10427,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Muuta tehtäväksi"
+          }
+        }
+      }
+    },
+    "Turn on reminders" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ota muistutukset käyttöön"
           }
         }
       }
@@ -10067,6 +10757,16 @@
         }
       }
     },
+    "Waiting for a reply" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odottaa vastausta"
+          }
+        }
+      }
+    },
     "Water bottles" : {
       "localizations" : {
         "fi" : {
@@ -10113,6 +10813,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Viikko"
+          }
+        }
+      }
+    },
+    "Week %lld" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Viikko %lld"
           }
         }
       }
@@ -10207,6 +10917,16 @@
         }
       }
     },
+    "What stayed with you?" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mikä jäi mieleen?"
+          }
+        }
+      }
+    },
     "What stays private" : {
       "localizations" : {
         "fi" : {
@@ -10296,6 +11016,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Milloin"
+          }
+        }
+      }
+    },
+    "When a week with anything done is over, its house appears here." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kun viikko on ohi ja jotain tuli tehtyä, sen talo ilmestyy tähän."
+          }
+        }
+      }
+    },
+    "When does this come?" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Milloin tämä tulee?"
           }
         }
       }
@@ -10473,6 +11213,16 @@
         }
       }
     },
+    "Write it in your own words" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kirjoita se omin sanoin"
+          }
+        }
+      }
+    },
     "Write something" : {
       "localizations" : {
         "fi" : {
@@ -10543,6 +11293,16 @@
         }
       }
     },
+    "You can forget these now" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nämä saa jo unohtaa"
+          }
+        }
+      }
+    },
     "You finished %lld tasks" : {
       "localizations" : {
         "fi" : {
@@ -10563,6 +11323,26 @@
         }
       }
     },
+    "You got started %lld times. That’s the hardest part." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aloitit %lld kertaa. Se on vaikein osa."
+          }
+        }
+      }
+    },
+    "You got started once. That’s the hardest part." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aloitit kerran. Se on vaikein osa."
+          }
+        }
+      }
+    },
     "You said" : {
       "localizations" : {
         "fi" : {
@@ -10579,6 +11359,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Et enää näe toisen muutoksia (%@), eikä hän näe sinun."
+          }
+        }
+      }
+    },
+    "You two got done: %@" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saitte tehtyä: %@"
           }
         }
       }
@@ -10729,6 +11519,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Istuntosi vanhentui. Kirjaudu ChatGPT:hen uudelleen."
+          }
+        }
+      }
+    },
+    "Your week" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Teidän viikkonne"
           }
         }
       }

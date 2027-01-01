@@ -97,6 +97,13 @@ extension Board {
             KeyDate(title: String(localized: "Car inspection"), kind: .inspection, day: ahead(27), lead: 30),
             KeyDate(title: String(localized: "Mikko’s passport"), kind: .passport, day: ahead(84), years: 5, lead: 90),
         ]
+        // Two and three weeks ago.
+        let monday = WeekDone.start(of: .now)
+        func week(_ back: Int) -> String { Day.text(calendar.date(byAdding: .day, value: -7 * back, to: monday)!) }
+        b.weeks = [
+            WeekRecord(id: week(2), lit: [0, 1, 3, 6], moment: String(localized: "Skating together after daycare")),
+            WeekRecord(id: week(3), lit: [2, 5]),
+        ]
         return b
     }
 }
