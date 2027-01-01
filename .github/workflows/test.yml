@@ -1,0 +1,43 @@
+# Builds the app and runs its tests in an iPhone simulator. No signing, no secrets.
+name: Test
+on:
+  push:
+    branches: [claude/zealous-lovelace-rkm5xg]
+    paths-ignore: ['**.md', 'html/**', 'design-assets/**', 'prototype/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  test:
+    runs-on: macos-26
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [HuusholdTests, HuusholdUITests]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build and test
+        run: |
+          set -o pipefail
+          id=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; d=json.load(sys.stdin)["devices"]; print([x["udid"] for k in sorted(d) if "iOS" in k for x in d[k] if x["name"].startswith("iPhone") and "Pro" in x["name"]][-1])')
+          xcodebuild -version
+          xcodebuild test -project Huushold.xcodeproj -scheme Huushold -destination "id=$id" \
+            -only-testing:${{ matrix.suite }} -resultBundlePath result.xcresult \
+            CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO > build.log 2>&1 || failed=1
+          grep -E "error:|✘|Test Case .*failed|Executed |Test run with|\*\* " build.log | sort -u | head -80 || true
+          # The first failures also go to the run's annotations
+          grep -E "error:|✘" build.log | sort -u | sed "s|$PWD/||" | head -9 | while read -r line; do echo "::error::$line"; done
+          echo "::notice::$(grep -E 'Executed |Test run with|\*\* ' build.log | sort -u | tail -4 | tr '\n' ' ')"
+          test -z "$failed"
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: log-${{ matrix.suite }}
+          path: build.log
+          retention-days: 3
