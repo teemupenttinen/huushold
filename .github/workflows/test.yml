@@ -31,6 +31,7 @@ jobs:
             -only-testing:${{ matrix.suite }} -resultBundlePath result.xcresult \
             CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO > build.log 2>&1 || failed=1
           grep -E "error:|✘|Test Case .*failed|Executed |Test run with|\*\* " build.log | sort -u | head -80 || true
+          if test -n "$failed"; then echo "--- The end of the log"; tail -60 build.log | cut -c1-600; fi
           # The first failures also go to the run's annotations
           grep -E "error:|✘" build.log | sort -u | sed "s|$PWD/||" | head -9 | while read -r line; do echo "::error::$line"; done
           echo "::notice::$(grep -E 'Executed |Test run with|\*\* ' build.log | sort -u | tail -4 | tr '\n' ' ')"
