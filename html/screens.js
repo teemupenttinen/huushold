@@ -314,8 +314,33 @@ group('Draft: with what and how to clean', () => {
   draft('canuse-acid', 'An acidic cleaner: not on marble', as((app, store) => { store.tab = 'household' }, sheet('canuse', () => ({}), { product: 'acid' })))
   draft('clean-kitchen', 'The same on the kitchen display', as((app, store) => { store.kitchen.how = true }, app => openKitchen(app)))
 })
-/// What the Draft button opens: Home in the newest draft, which has the earlier ones in it too.
-const DRAFT = 'draft-clean-home'
+group('Draft: the plan, reminders, briefing and emptying your head', () => {
+  const as = (...steps) => then((app, store) => { sampleHelp(store, 'Mikko'); sampleRecap(store); sampleKitchen(store); sampleGuides(store); samplePlan(store); sampleBriefs(store) }, ...steps)
+  const routine = (find, values) => (app, store) => { store.tab = 'household'; store.path = [{ name: 'plan' }]; app.present('routine', { id: store.board.routines.find(find).id }) }
+  const notice = kind => (app, store) => { app.local.notice = { kind, did: '' }; app.special = SPECIAL.notice }
+  draft('today', 'Home with everything in it', as())
+  draft('plan', 'The cleaning plan by day', as(go('household', { name: 'plan' })))
+  draft('plan-rooms', 'The cleaning plan by room', as(go('household', { name: 'plan' }), app => seed(app, 'plan', { by: 'rooms' })))
+  draft('rhythm', 'A routine on a weekday, with a reminder', as(routine(r => r.days?.length === 1)))
+  draft('rhythm-every', 'A routine counted from the last time', as(routine(r => r.interval === 28 && r.remind != null)))
+  draft('plan-round', 'The little things of every day', as((app, store) => { store.tab = 'household'; store.path = [{ name: 'plan' }]; app.present('clean', { id: store.plan.round }) }))
+  draft('notice', 'A reminder to clean', as(notice('routine')))
+  draft('notice-refill', 'Something has run out', as(notice('refill')))
+  draft('notice-morning', 'The morning briefing arrives', as(notice('morning')))
+  draft('brief', 'The morning briefing', as(app => openBrief(app, 'morning')))
+  draft('brief-evening', 'The evening briefing', as(app => openBrief(app, 'evening')))
+  draft('brief-settings', 'When the briefings come', as(sheet('briefset')))
+  draft('dump', 'Emptying your head, hands free', as(app => openDump(app)))
+  draft('dump-sorted', 'What came of it', as(app => openDump(app, 'sorted')))
+})
+group('Draft: every idea, to choose from', () => {
+  const as = (...steps) => then((app, store) => { sampleHelp(store, 'Mikko'); sampleBriefs(store); store.path = [{ name: 'ideas' }] }, ...steps)
+  draft('ideas', 'Every idea', as())
+  draft('ideas-some', 'Some chosen', as(app => { if (app.frame) app.local.ideas = { ids: ['plan', 'morning', 'open', 'kitchen'] } }))
+  draft('ideas-chosen', 'The choices as text', as(sheet('chosen')))
+})
+/// What the Draft button opens: the list of every idea, with a way to each.
+const DRAFT = 'draft-ideas'
 
 /// Brings what is at the end of a page into view.
 function toEnd(app) { app.draw(); app.drawnEnd = true }

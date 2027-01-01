@@ -7,7 +7,7 @@
 PAGES.household = () => {
   const { store } = A, { routines } = store.board, s = A.state('household', { all: false, room: null }), due = routines.filter(isDue), active = routines.filter(r => !r.paused), together = routines.some(r => r.pausedTogether)
   const row = (r, inRoom = false) => {
-    const done = doneToday(r), sub = r.paused ? L('Paused') : done ? L('Done today') : isDue(r) ? (inRoom ? L('To do') : r.room) : r.interval === 1 ? L('Daily') : L('Every %lld days', r.interval)
+    const done = doneToday(r), sub = r.paused ? L('Paused') : done ? L('Done today') : isDue(r) ? (inRoom ? L('To do') : r.room) : r.days?.length ? rhythmText(r) : r.interval === 1 ? L('Daily') : L('Every %lld days', r.interval)
     return `<div class="row">${tickButton(done, r.title, () => store.finishRoutine(r), { off: done || r.paused, id: 'routine.tick' })}<button class="grow" ${tap(() => A.present(routineSheet(A.store), { id: r.id }), 'routine.open')}>${rowText({ title: r.title, detail: `${sub} · ${L('%lld min', r.minutes)}`, owner: r.owner, done: done || r.paused })}</button></div>`
   }
   const status = routineStatus(routines), rooms = [...new Set(routines.map(r => r.room))].sort((a, b) => a.localeCompare(b, LANG)), add = room => A.present('routine', { room, added: () => { s.all = true } })
@@ -23,12 +23,12 @@ PAGES.household = () => {
 
 SHEETS.routine = { view: ({ id, room, added }, sheet) => {
   const { store } = A, known = id && store.find('routine', id), s = A.state(sheet.id, {}), r = s.routine ??= known ? { ...known } : newRoutine('', room ?? '', store.me, { started: now() })
-  const save = () => { const paused = r.paused; r.title = r.title.trim(); r.room = r.room.trim(); if (known) { for (const k of ['title', 'room', 'interval', 'minutes', 'owner', 'alternating']) known[k] = r[k]; pauseRoutine(known, paused) } else { r.paused = false; pauseRoutine(r, paused); store.board.routines.push(r); added?.() } A.dismiss() }
+  const save = () => { const paused = r.paused; r.title = r.title.trim(); r.room = r.room.trim(); if (known) { for (const k of ['title', 'room', 'interval', 'minutes', 'owner', 'alternating', ...rhythmKeys(store)]) known[k] = r[k]; pauseRoutine(known, paused) } else { r.paused = false; pauseRoutine(r, paused); store.board.routines.push(r); added?.() } A.dismiss() }
   const rooms = [...new Set([...store.board.routines.map(x => x.room), ...['Kitchen', 'Living room', 'Bedroom', 'Bathroom', 'Whole home'].map(n => L(n))])].sort((a, b) => a.localeCompare(b, LANG))
   const step = (title, value, set, by, min, max) => `<div class="h" style="min-height:40px"><span class="grow">${esc(title)}</span><span class="stepper"><button aria-label="−" ${tap(() => set(Math.max(min, value - by)))}>−</button><button aria-label="+" ${tap(() => set(Math.min(max, value + by)))}>+</button></span></div>`
   const toggle = (title, k) => `<button class="h" style="min-height:40px" ${tap(() => { r[k] = !r[k] }, 'routine.' + k)}><span class="grow">${esc(title)}</span><span class="toggle ${r[k] ? 'on' : ''}"></span></button>`
   return libraryFrame(sheet.id, known ? L('Edit routine') : L('New routine'), `${field({ k: 'title', id: 'routine.title', cls: 'list-field', value: r.title, hint: L('What needs doing?'), on: v => { r.title = v } })}${pickField(r.room, v => { r.room = v }, L('Room'), rooms, 'room')}
-    ${step(r.interval === 1 ? L('Every day') : L('Every %lld days', r.interval), r.interval, v => { r.interval = v }, 1, 1, 365)}${step(L('%lld min', r.minutes), r.minutes, v => { r.minutes = v }, 5, 5, 240)}${segments([[store.me, store.me], [store.partner, store.partner]], r.owner, v => { r.owner = v })}${toggle(L('Alternate turns'), 'alternating')}${toggle(L('Pause this routine'), 'paused')}
+    ${store.plan ? rhythmFields(store, r, step) : step(r.interval === 1 ? L('Every day') : L('Every %lld days', r.interval), r.interval, v => { r.interval = v }, 1, 1, 365)}${step(L('%lld min', r.minutes), r.minutes, v => { r.minutes = v }, 5, 5, 240)}${segments([[store.me, store.me], [store.partner, store.partner]], r.owner, v => { r.owner = v })}${toggle(L('Alternate turns'), 'alternating')}${toggle(L('Pause this routine'), 'paused')}
     ${when(known, () => `${when(known.lastDone, () => `<p class="s14 muted">${T('Last done · %@', fmt(known.lastDone, 'shortYear'))}</p>`)}<button class="h g8 red" ${tap(() => confirmBox(L('Delete this routine?'), L('Delete routine'), () => { store.board.routines = store.board.routines.filter(x => x !== known); A.dismiss() }), 'routine.delete')}>${icon('trash', 16)}${T('Delete routine')}</button>`)}`, L('Save routine'), save, !r.title.trim() || !r.room.trim())
 } }
 

@@ -141,7 +141,7 @@ class App {
     this.handlers = []
     this.fields = {}
     this.redrawing = true
-    try { el.innerHTML = phoneView(this) } catch (error) { el.innerHTML = `<pre class="broken">${esc(error.stack)}</pre>`; console.error(error) }
+    try { el.innerHTML = phoneView(this) + ideasPill(this) } catch (error) { el.innerHTML = `<pre class="broken">${esc(error.stack)}</pre>`; console.error(error) }
     for (const s of el.querySelectorAll('[data-scroll]')) { const old = scrolls.get(s.dataset.scroll); if (old) [s.scrollTop, s.scrollLeft] = old }
     el.querySelectorAll('textarea').forEach(grow)
     el.querySelectorAll('canvas[data-dust]').forEach(drawDust)

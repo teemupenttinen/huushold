@@ -85,7 +85,7 @@ function helpCard({ task, area, text }) {
   return `<div class="v g10" style="padding:10px 0"><button class="h top g14" style="width:100%" ${tap(() => store.open({ kind: 'task', id: task.id }), 'help.open')}><span class="w22 violet" style="padding-top:2px">${icon(area.icon, 17)}</span><span class="v g4 grow"><span class="s17 w4">${esc(task.title)}</span><span class="detail">${esc([text, area.title].filter(Boolean).join(' · '))}</span></span></button>
     <div class="h g8" style="padding-left:36px">${little(part ? D('Take a part', 'Otan osan') : D('I’ll do this', 'Hoidan tämän'), () => offerHelp(store, task), { dark: true, id: 'help.take' })}${little(L('Not now'), () => { store.help.later[task.id] = true }, { id: 'help.later' })}</div></div>`
 }
-const draftStrip = store => `<div class="panel v g8" style="margin-bottom:12px;border-radius:16px"><span class="detail">${X('Draft. Whose phone are you looking at?', 'Vedos. Kenen puhelinta katsot?')}</span>${segments([...[store.board.household.second, store.board.household.first].map(n => [n, n]), ...(store.kitchen && store.kitchen.stage !== 'none' ? [['kitchen', D('Kitchen', 'Keittiö')]] : [])], store.me, name => { if (name === 'kitchen') return openKitchen(A); store.viewer = name; store.help.done = null }, 'help.viewer')}${when(store.recap, () => `<span class="detail" style="padding-top:6px">${X('How many days did something get done last week?', 'Monenako päivänä viime viikolla tehtiin jotain?')}</span>${segments([0, 1, 3, 6].map(n => [n, String(n)]), store.recap.count, n => sampleRecap(store, n), 'recap.count')}`)}</div>`
+const draftStrip = store => `<div class="panel v g8" style="margin-bottom:12px;border-radius:16px"><span class="detail">${X('Draft. Whose phone are you looking at?', 'Vedos. Kenen puhelinta katsot?')}</span>${segments([...[store.board.household.second, store.board.household.first].map(n => [n, n]), ...(store.kitchen && store.kitchen.stage !== 'none' ? [['kitchen', D('Kitchen', 'Keittiö')]] : [])], store.me, name => { if (name === 'kitchen') return openKitchen(A); store.viewer = name; store.help.done = null }, 'help.viewer')}${when(store.recap, () => `<span class="detail" style="padding-top:6px">${X('How many days did something get done last week?', 'Monenako päivänä viime viikolla tehtiin jotain?')}</span>${segments([0, 1, 3, 6].map(n => [n, String(n)]), store.recap.count, n => sampleRecap(store, n), 'recap.count')}`)}${ideasLink(store)}</div>`
 
 /// At the top of Home: where a hand is useful, or what the other one has taken on.
 function helpHome(store) {
@@ -95,7 +95,7 @@ function helpHome(store) {
   return draftStrip(store) + nowHome(store) + when(taken.length, () => `<div class="v">${heading(D(`${store.partner} is helping`, `${store.partner} auttaa`))}${each(taken, t => `<button class="row" ${tap(() => store.open({ kind: 'task', id: t.id }), 'help.taken')}><span class="w22 violet">${icon('checkmark.circle', 17)}</span>${rowText({ title: t.helping ? t.title : openSteps(t, store.partner).map(s => s.title).join(', '), detail: t.helping ? areaOf(store, t.area)?.title : t.title, owner: store.partner })}</button>`)}</div>`)
     + when(list.length || store.help.done || !taken.length, () => `<div class="v">${heading(D('You could help', 'Voisit auttaa'), `<button ${tap(() => { store.tab = 'household'; store.path = [{ name: 'areas' }] }, 'areas.open')}>${more > 0 ? X(`${more} more`, `${more} muuta`) : T('See all')}</button>`)}${helpDone(store)}${each(list.slice(0, 2), helpCard)}${when(!list.length && !store.help.done, `<div class="h s15 w4 muted" style="min-height:36px">${X('Nothing needs a hand right now.', 'Juuri nyt mikään ei kaipaa apua.')}</div>`)}</div>`)
 }
-const helpLinks = store => !store.help ? '' : canuseLink(store) + membersLink(store) + linkRow(D('Messages together', 'Viestit yhdessä'), 'bubble.left', () => store.path.push({ name: 'messages' }), 'messages.open') + linkRow(D('Responsibilities', 'Vastuut'), 'person.2', () => store.path.push({ name: 'areas' }), 'areas.open') + linkRow(D('What’s heavy this week?', 'Mikä painaa tällä viikolla?'), 'heart', () => A.present('helpweek'), 'help.week')
+const helpLinks = store => !store.help ? '' : planLink(store) + canuseLink(store) + membersLink(store) + linkRow(D('Messages together', 'Viestit yhdessä'), 'bubble.left', () => store.path.push({ name: 'messages' }), 'messages.open') + linkRow(D('Responsibilities', 'Vastuut'), 'person.2', () => store.path.push({ name: 'areas' }), 'areas.open') + linkRow(D('What’s heavy this week?', 'Mikä painaa tällä viikolla?'), 'heart', () => A.present('helpweek'), 'help.week')
 
 /// On a task's page: taking it, or for its owner how much the other one is asked in.
 function helpTask(store, task) {
@@ -500,3 +500,204 @@ SHEETS.canuse = { view: (props, sheet) => {
     ${neverMix()}<p class="detail">${X('The label on the bottle and the surface’s own care instructions come first.', 'Pakkauksen ohje ja pinnan oma hoito-ohje menevät aina tämän edelle.')}</p></div>`)
 } }
 const canuseLink = store => when(store.guides, () => linkRow(D('Cleaners and surfaces', 'Pesuaineet ja pinnat'), 'sparkles', () => A.present('canuse'), 'canuse.open'))
+
+// MARK: Days, reminders and the cleaning plan (also a draft)
+// A routine can have weekdays instead of a number of days, and a time when whoever's turn it is gets a reminder. `remind` is minutes from midnight.
+
+const WEEK = [0, 1, 2, 3, 4, 5, 6], weekdayOf = date => (date.getDay() + 6) % 7
+const dayShort = day => upper(fmt(new Date(2026, 0, 5 + day), 'narrow'))
+const clockText = minutes => fmt(at(now(), Math.floor(minutes / 60), minutes % 60), 'time')
+/// Due since its latest day, until ticked. A missed one waits and isn't counted twice.
+function dueOnDays(r) {
+  const today = startOf(now()), back = WEEK.find(n => r.days.includes(weekdayOf(addDays(today, -n)))), since = addDays(today, -back), from = [r.lastDone, r.started].filter(Boolean).sort((a, b) => b - a)[0]
+  return !from || from < since
+}
+const rhythmText = r => {
+  const time = r.remind != null ? D(` at ${clockText(r.remind)}`, ` klo ${clockText(r.remind)}`) : ''
+  return (r.days?.length === 7 || (!r.days?.length && r.interval === 1) ? L('Daily') : r.days?.length ? r.days.map(dayShort).join(', ') : L('Every %lld days', r.interval)) + time
+}
+const rhythmKeys = store => store.plan ? ['days', 'remind'] : []
+function rhythmFields(store, r, step) {
+  const byDay = !!r.days?.length
+  return `<div class="v g10">${segments([[true, D('On weekdays', 'Viikonpäivinä')], [false, D('Every so many days', 'Päivien välein')]], byDay, v => { r.days = v ? [weekdayOf(now())] : [] }, 'routine.rhythm')}
+    ${byDay ? `<div class="day-row">${each(WEEK, d => { const on = r.days.includes(d); return `<button class="${on ? 'on' : ''}" aria-pressed="${on}" aria-label="${esc(dayName(d))}" ${tap(() => { const next = on ? r.days.filter(x => x !== d) : [...r.days, d].sort(); if (next.length) r.days = next }, 'routine.day')}>${esc(dayShort(d))}</button>` })}</div>`
+      : step(r.interval === 1 ? L('Every day') : L('Every %lld days', r.interval), r.interval, v => { r.interval = v }, 1, 1, 365) + `<p class="detail">${X('Counted from when it was last ticked. Good for things that run out.', 'Lasketaan siitä, kun se viimeksi kuitattiin. Sopii asioille, jotka loppuvat.')}</p>`}
+    <button class="h" style="min-height:40px" role="switch" aria-checked="${r.remind != null}" ${tap(() => { r.remind = r.remind == null ? 1200 : null }, 'routine.remind')}><span class="grow">${X('Remind me', 'Muistuta')}</span><span class="toggle ${r.remind != null ? 'on' : ''}"></span></button>
+    ${when(r.remind != null, () => step(D(`At ${clockText(r.remind)}`, `Klo ${clockText(r.remind)}`), r.remind, v => { r.remind = v }, 15, 300, 1425) + `<p class="detail">${X('The reminder goes to whoever’s turn it is, from Huushold.', 'Muistutus tulee Huusholdista sille, jonka vuoro on.')}</p>`)}</div>`
+}
+
+function samplePlan(store) {
+  const ago = n => addDays(now(), -n), add = (title, room, owner, minutes, more) => { const r = newRoutine(title, room, owner, { minutes, days: [], remind: null, lastDone: ago(3), ...more }); store.board.routines.push(r); return r }
+  const bath = store.board.routines[0]
+  Object.assign(bath, { days: [3], remind: 1200 })
+  store.board.routines = [bath]
+  const kids = D('Ella’s room', 'Ellan huone'), all = L('Whole home')
+  const round = add(D('Evening round', 'Iltakierros'), all, 'Mikko', 15, { days: WEEK, remind: 1110, lastDone: ago(1) })
+  const step = (title, how, quick = false) => ({ id: uid(), title, how, quick })
+  store.guides[round.id] = { take: [], own: '', kid: D('Toys into the boxes, racing the timer.', 'Lelut laatikoihin kilpaa ajastimen kanssa.'), steps: [step(D('Kitchen tops and table', 'Tasot ja ruokapöytä'), D('A damp cloth, a drop of dish soap', 'Kostea liina, tippa astianpesuainetta'), true), step(D('Crumbs under the table', 'Murut pöydän alta'), D('Brush and dustpan', 'Harja ja rikkalapio'), true), step(D('Bathroom sink', 'Lavuaari'), D('One wipe', 'Yksi pyyhkäisy')), step(D('Shower glass', 'Suihkun lasit'), D('Dry with the squeegee', 'Kuivaksi lastalla')), step(D('Toys and shoes', 'Lelut ja kengät'), D('Into their boxes and rack', 'Laatikoihin ja telineeseen'), true)] }
+  store.plan = { round: round.id }
+  add(D('Dust', 'Pyyhi pölyt'), L('Living room'), 'Mikko', 15, { days: [0], remind: 1200 })
+  add(D('Hob, hood and nearest cabinets', 'Liesi, tuuletin ja lähikaapit'), L('Kitchen'), 'Mikko', 15, { days: [1], remind: 1200, lastDone: ago(2) })
+  add(D('Dust and tidy', 'Pölyt ja tavarat'), kids, 'Anna', 15, { days: [2], remind: 1200, lastDone: ago(1) })
+  add(D('Vacuum and mop', 'Imuroi ja pese lattiat'), all, 'Mikko', 60, { days: [5], remind: 600, lastDone: ago(5) })
+  add(D('Change the sheets', 'Vaihda lakanat'), L('Bedroom'), 'Anna', 10, { interval: 14, alternating: true, lastDone: ago(11) })
+  add(D('Change the toilet freshener', 'Vaihda WC-raikastin'), L('Bathroom'), 'Mikko', 5, { interval: 28, remind: 1080, lastDone: ago(22) })
+  add(D('Dishwasher filter', 'Tiskikoneen suodatin'), L('Kitchen'), 'Mikko', 5, { interval: 14, lastDone: ago(9) })
+  add(D('Shower glass and drain', 'Suihkun lasit ja lattiakaivo'), L('Bathroom'), 'Mikko', 15, { interval: 28, lastDone: ago(12) })
+  add(D('Cabinet doors', 'Kaapinovet'), L('Kitchen'), 'Anna', 20, { interval: 28, lastDone: ago(19) })
+}
+const planLink = store => when(store.plan, () => linkRow(D('Cleaning plan', 'Siivousohjelma'), 'calendar', () => store.path.push({ name: 'plan' }), 'plan.open'))
+
+PAGES.plan = (route, { back, key }) => {
+  const { store } = A, app = A, s = A.state('plan', { by: 'week' }), { routines } = store.board, today = weekdayOf(now()), round = routines.find(r => r.id === store.plan.round)
+  const edit = r => () => app.present('routine', { id: r.id }), row = (r, detail) => `<button class="row" ${tap(edit(r), 'plan.routine')}>${rowText({ title: r.title, detail, owner: r.owner })}</button>`
+  const weekly = routines.filter(r => r.days?.length && r !== round), rest = routines.filter(r => !r.days?.length && !r.paused).sort((a, b) => a.interval - elapsed(a) - b.interval + elapsed(b)), minutes = weekly.reduce((sum, r) => sum + r.minutes * r.days.length, 0)
+  const left = r => { const n = r.interval - elapsed(r); return n <= 0 ? L('Today') : D(`in ${n} days`, `${n} päivän päästä`) }
+  const week = () => `${when(round, () => `<button class="panel v g8" style="width:100%;text-align:left" ${tap(() => app.present(routineSheet(store), { id: round.id }), 'plan.round')}><span class="h between"><span class="s17">${X('Every day, along the way', 'Joka päivä muun ohessa')}</span><span class="s14 muted num">${esc(L('%lld min', round.minutes))}</span></span><span class="s15 w4 muted">${esc((store.guides[round.id]?.steps ?? []).map(x => x.title).join(' · '))}</span></button>`)}
+    <div class="v">${each(WEEK, d => { const list = weekly.filter(r => r.days.includes(d)); return `<div class="plan-day ${d === today ? 'today' : ''}"><span class="plan-name">${esc(dayShort(d))}</span><div class="v grow">${list.length ? each(list, r => row(r, [r.room, L('%lld min', r.minutes), r.remind != null && clockText(r.remind)].filter(Boolean).join(' · '))) : `<span class="s16 w4 muted m44 h">${X('Free', 'Vapaa')}</span>`}</div></div>` })}</div>
+    <p class="s15 w4 muted">${X(`${minutes} minutes a week, besides the daily things.`, `Viikossa ${minutes} minuuttia päivittäisten lisäksi.`)}</p>
+    <div class="v">${heading(D('Less often', 'Harvemmin'))}${each(rest, r => row(r, `${left(r)} · ${L('Every %lld days', r.interval)}`))}</div>`
+  const rooms = () => each([...new Set(routines.map(r => r.room))].sort((a, b) => a.localeCompare(b, LANG)), name => `<div class="v">${heading(name)}${each(routines.filter(r => r.room === name), r => row(r, `${rhythmText(r)} · ${L('%lld min', r.minutes)}`))}</div>`)
+  return navBar({ back }) + scroll(key, `<div class="page edge v g24"><div class="v g12"><h1 class="t-page">${X('Cleaning plan', 'Siivousohjelma')}</h1>${segments([['week', D('By day', 'Päivittäin')], ['rooms', D('By room', 'Huoneittain')]], s.by, v => { s.by = v }, 'plan.by')}</div>${s.by === 'week' ? week() : rooms()}${addRow(L('Add a routine'), () => app.present('routine', { room: '' }), 'plan.add')}</div>`)
+}
+
+/// What comes to the lock screen. Everything is reminded by Huushold, nothing by Apple's Reminders.
+const NOTICES = store => {
+  const bath = store.board.routines[0], fresh = store.board.routines.find(r => r.interval === 28 && r.remind != null), act = [D('Done', 'Tehty'), D('In an hour', 'Tunnin päästä'), D('Tomorrow', 'Huomenna')]
+  return {
+    routine: { time: 1200, title: bath.title, text: D('15 min, or only 5. Everything you need is listed.', '15 min tai vain 5. Ohje kertoo, mitä tarvitset.'), acts: act },
+    refill: { time: 1080, title: fresh?.title ?? '', text: D('The last one was changed 4 weeks ago.', 'Edellinen vaihdettiin 4 viikkoa sitten.'), acts: [act[0], D('Still some left', 'Vielä jäljellä'), D('Add to groceries', 'Lisää ostoksiin')] },
+    morning: { time: 435, title: D('Good morning. One minute for the day?', 'Huomenta. Minuutti päivälle?'), text: D('Concert at 17:00, bring indoor shoes.', 'Konsertti klo 17.00, mukaan sisäkengät.'), acts: [D('Read', 'Lue'), D('Listen', 'Kuuntele')] },
+  }
+}
+SPECIAL.notice = () => {
+  const { store } = A, app = A, s = A.state('notice', { kind: 'routine', did: '' }), n = NOTICES(store)[s.kind]
+  const act = (title, i) => { if (s.kind === 'morning') { openBrief(app, 'morning'); if (i) app.local.brief.playing = true } else s.did = title }
+  return `<div class="wall" style="padding-top:104px;gap:4px"><span class="s18">${esc(upper(fmt(now(), 'full')))}</span><span style="font:600 104px/1.05 var(--system)">${esc(clockText(n.time))}</span>
+    <div class="note-card"><div class="h g10"><span class="display-mark" style="width:36px;height:36px;border-radius:9px">${icon('house', 19)}</span><span class="v grow"><span class="s16">${esc(n.title)}</span><span class="s15 w4">${esc(n.text)}</span></span></div>${s.did ? `<p class="s15 w4 h g8">${icon('checkmark', 14, '', 2.4)}${esc(s.did)}</p>` : `<div class="h g8">${each(n.acts, (title, i) => `<button ${tap(() => act(title, i), 'notice.act')}>${esc(title)}</button>`)}</div>`}</div>
+    <div class="notice-draft v g8"><span class="detail">${X('Draft: which reminder?', 'Vedos: mikä muistutus?')}</span>${segments([['routine', D('Cleaning', 'Siivous')], ['refill', D('Runs out', 'Loppuva')], ['morning', D('Morning', 'Aamu')]], s.kind, v => { s.kind = v; s.did = '' }, 'notice.kind')}<button class="detail m44" ${tap(() => { app.special = null }, 'notice.close')}>${X('Back to the app', 'Takaisin sovellukseen')}</button></div></div><div class="home-bar"></div>`
+}
+
+// MARK: Emptying your head (also a draft)
+// Holding the middle button already does this in the app. New here: it locks so the finger can go, and what came of it is shown piece by piece.
+
+const KINDS_OF = () => ({ task: [D('Task', 'Tehtävä'), 'checkmark.circle'], event: [D('Calendar', 'Kalenteri'), 'calendar'], note: [D('Groceries', 'Ruokaostokset'), 'note.text'], message: [D('Message draft', 'Viestiluonnos'), 'bubble.left'], routine: [D('Routine', 'Rutiini'), 'sparkles'], unclear: [D('What about this?', 'Mitä tästä tehdään?'), 'questionmark.circle'] })
+const sampleSaid = () => D('Ella needs a new raincoat, and swimming gear for Tuesday. We’re out of milk and dish soap. Someone should ask daycare if Thursday could be a shorter day. The freshener in the toilet, every four weeks or so. And that thing with granny.', 'Ellalle pitäisi ostaa uusi sadetakki, ja tiistaiksi uimakamat. Maito ja astianpesuaine on loppu. Päiväkodilta pitäisi kysyä, voisiko torstai olla lyhyempi päivä. Vessan raikastin joku neljän viikon välein. Ja sitten se juttu mummin kanssa.')
+function openDump(app, phase = 'recording') {
+  const { store } = app, item = (kind, title, more = {}) => ({ id: uid(), kind, title, owner: store.me, ...more })
+  app.local.dump = { phase, items: [item('task', D('Buy Ella a raincoat', 'Osta Ellalle sadetakki')), item('task', D('Pack the swimming gear for Tuesday', 'Pakkaa uimakamat tiistaiksi')), item('note', D('Milk, dish soap', 'Maito, astianpesuaine')), item('message', D('Daycare: could Thursday be a shorter day?', 'Päiväkoti: voisiko torstai olla lyhyempi päivä?')), item('routine', D('Change the toilet freshener, every 28 days', 'Vaihda WC-raikastin, 28 päivän välein')), item('unclear', D('The thing with granny', 'Se juttu mummin kanssa'))] }
+  app.special = SPECIAL.dump
+}
+function keepDump(store, items) {
+  for (const i of items) {
+    if (i.kind === 'task' || i.kind === 'unclear') store.board.tasks.push(newTask(i.title, i.owner, { help: 'show', waiting: null }))
+    if (i.kind === 'note') store.board.lists[0]?.items.push(...i.title.split(', ').map(x => newItem(upper(x))))
+    if (i.kind === 'message') { const [to, text] = i.title.split(': '); store.letters?.unshift(newMessage(store.me, { to, about: '', ideas: [{ who: store.me, text }] })) }
+    if (i.kind === 'routine') store.board.routines.push(newRoutine(i.title.split(',')[0], L('Bathroom'), i.owner, { interval: 28, minutes: 5, started: now(), days: [], remind: null }))
+  }
+}
+SPECIAL.dump = () => {
+  const { store } = A, app = A, s = A.state('dump', { phase: 'recording', items: [] }), kinds = KINDS_OF(), close = () => { app.special = null }, clear = s.items.filter(i => i.kind !== 'unclear'), unclear = s.items.filter(i => i.kind === 'unclear')
+  if (s.phase === 'recording') return `<div class="recap"><div class="h between" style="padding:10px 24px"><span class="s15 w4 muted h g8">${icon('lock', 15)}${X('Locked. You can put the phone down.', 'Lukittu. Voit laskea puhelimen kädestä.')}</span>${closeButton(close)}</div>${scroll('dump', `<div class="recap-page"><div class="waves" aria-hidden="true">${each(Array.from({ length: 21 }, (_, i) => i), i => `<i style="--h:${18 + Math.round(46 * Math.abs(Math.sin(i * 1.7)))}px;--n:${i}"></i>`)}</div><p class="d24">${esc(sampleSaid())}</p><p class="s15 w4 muted">${X('Say it in any order. Nothing has to be sorted now.', 'Sano missä järjestyksessä vain. Mitään ei tarvitse lajitella nyt.')}</p></div>`)}<div style="padding:8px 24px 40px">${primary(D('That’s everything', 'Siinä kaikki'), () => { s.phase = 'sorted' }, { ic: 'checkmark', id: 'dump.stop' })}</div></div>${statusBar()}<div class="home-bar"></div>`
+  const drop = i => { s.items = s.items.filter(x => x !== i) }, other = name => name === store.me ? store.partner : store.me
+  const row = i => `<div class="h g12 dump-row"><span class="w22 violet">${icon(kinds[i.kind][1], 17)}</span><span class="v g3 grow"><span class="s17 w4">${esc(i.title)}</span><span class="detail">${esc(kinds[i.kind][0])}</span></span>${when(i.kind === 'task' || i.kind === 'routine', () => `<button class="sq" style="justify-content:center;width:40px" aria-label="${X('Change who', 'Vaihda tekijä')}: ${esc(i.owner)}" ${tap(() => { i.owner = other(i.owner) }, 'dump.owner')}>${avatar(i.owner, 28)}</button>`)}<button class="sq faint" style="width:30px" aria-label="${T('Remove')}" ${tap(() => drop(i), 'dump.remove')}>${icon('xmark', 13)}</button></div>`
+  return `<div class="recap"><div class="h between" style="padding:10px 24px"><span class="s15 w4 muted">${X('Nothing is saved yet', 'Mitään ei ole vielä tallennettu')}</span>${closeButton(close)}</div>${scroll('dumped', `<div class="page edge v g24" style="padding-top:12px"><h1 class="d30">${X('Off your mind', 'Nyt ne ovat poissa päästä')}</h1><div class="v">${each(clear, row)}</div>
+    ${each(unclear, i => `<div class="panel v g12"><span class="v g3"><span class="detail">${esc(kinds.unclear[0])}</span><span class="s17 w4">“${esc(i.title)}”</span></span><div class="h wrap g8">${little(D('Make it a task', 'Tee tehtävä'), () => { i.kind = 'task' }, { dark: true, id: 'dump.task' })}${little(D('Forget it', 'Unohda'), () => drop(i), { id: 'dump.forget' })}</div><p class="detail">${X('If you leave it, it’s kept as a task to sort out later.', 'Jos jätät tämän, se säilyy tehtävänä myöhempää varten.')}</p></div>`)}</div>`)}
+    <div style="padding:8px 24px 40px">${primary(D(`Save ${s.items.length}`, `Tallenna ${s.items.length}`), () => { keepDump(store, s.items); close() }, { ic: 'checkmark', id: 'dump.save', off: !s.items.length })}</div></div>${statusBar()}<div class="home-bar"></div>`
+}
+
+// MARK: The morning and evening briefing (also a draft)
+
+const openBrief = (app, part) => { app.local.brief = { part, playing: false }; app.special = SPECIAL.brief }
+function briefLines(store, part) {
+  const line = (ic, title, text) => ({ ic, title, text }), { bring } = store.kitchen, out = [], evening = part === 'evening', date = evening ? addDays(now(), 1) : now()
+  const tasks = store.board.tasks.filter(t => !t.completed), due = store.board.routines.filter(r => isDue(r) && r.owner === store.me && r.id !== store.plan.round), done = [...store.board.routines.filter(doneToday).map(r => r.title), ...store.board.tasks.filter(t => t.completed && isToday(t.completed)).map(t => t.title)]
+  if (evening) out.push(line('checkmark.circle', D('Today', 'Tänään'), done.length ? D(`You two got done: ${done.join(', ')}.`, `Saitte tehtyä: ${done.join(', ')}.`) : D('It was an ordinary day, and that’s enough.', 'Tavallinen päivä, ja se riittää.')))
+  for (const e of store.eventsOn(date)) out.push(line('calendar', e.title, `${e.allDay ? '' : D(`At ${fmt(e.start, 'time')}`, `Klo ${fmt(e.start, 'time')}`)}, ${e.members.join(D(' and ', ' ja '))}.${bring[e.id] ? D(` Bring: ${bring[e.id]}.`, ` Mukaan: ${bring[e.id]}.`) : ''}`))
+  const waiting = tasks.filter(t => t.waiting).sort((a, b) => a.waiting - b.waiting)[0]
+  if (waiting) out.push(line('bubble.left', D('Waiting for a reply', 'Odottaa vastausta'), D(`${waiting.title}: ${between(waiting.waiting, now())} days.`, `${waiting.title}: ${between(waiting.waiting, now())} päivää.`)))
+  if (!evening && due[0]) out.push(line('sparkles', D('One small thing', 'Päivän pieni siivous'), `${due[0].title}, ${L('%lld min', due[0].minutes)}.`))
+  const ask = tasks.find(t => t.owner === store.partner && t.help === 'ask')
+  if (!evening && ask) out.push(line('heart', D(`${store.partner} would like help`, `${store.partner} toivoo apua`), `${ask.title}.`))
+  return out
+}
+function speak(lines, done) {
+  const voice = self.speechSynthesis
+  if (!voice || !self.SpeechSynthesisUtterance) return
+  voice.cancel()
+  if (!lines) return
+  const say = new SpeechSynthesisUtterance(lines.map(l => `${l.title}. ${l.text}`).join(' '))
+  say.lang = LANG === 'fi' ? 'fi-FI' : 'en-US'; say.onend = done
+  voice.speak(say)
+}
+SPECIAL.brief = () => {
+  const { store } = A, app = A, s = A.state('brief', { part: 'morning', playing: false }), evening = s.part === 'evening', lines = briefLines(store, s.part), close = () => { speak(null); app.special = null }
+  const play = () => { s.playing = !s.playing; speak(s.playing ? lines : null, () => app.run(() => { s.playing = false })) }
+  return `<div class="recap ${evening ? '' : 'dawn'}"><div class="h between" style="padding:10px 24px"><span class="s15 w4 muted">${esc(clockText(evening ? 1230 : 435))} · ${evening ? X('two minutes', 'kaksi minuuttia') : X('one minute', 'yksi minuutti')}</span>${closeButton(close)}</div>
+    ${scroll('brief' + s.part, `<div class="page edge v g24" style="padding-top:12px"><div class="v g16"><h1 class="t-page">${evening ? X('Good evening', 'Hyvää iltaa') : X('Good morning', 'Hyvää huomenta')}, ${esc(store.me)}</h1><div>${little(s.playing ? D('Stop', 'Lopeta') : D('Listen', 'Kuuntele'), play, { dark: true, id: 'brief.play' })}</div></div>
+      <div class="v g24">${each(lines, l => `<div class="h g14 top"><span class="w22 brief-ic">${icon(l.ic, 19)}</span><span class="v g3 grow"><span class="d20">${esc(l.title)}</span><span class="s17 w4 muted">${esc(l.text)}</span></span></div>`)}</div>
+      ${when(evening, () => `<div class="panel v g12"><span class="s17 w4">${X('Is something on your mind?', 'Pyöriikö jokin mielessä?')}</span><div>${little(D('Say it out loud', 'Sano se ääneen'), () => { speak(null); openDump(app) }, { id: 'brief.dump' })}</div></div>`)}</div>`)}
+    <div class="v g6" style="padding:8px 24px 34px">${primary(evening ? D('Good night', 'Hyvää yötä') : D('Off we go', 'Päivä käyntiin'), close, { id: 'brief.done' })}<button class="s15 muted m44 center" ${tap(() => { close(); app.present('briefset') }, 'brief.settings')}>${X('When does this come?', 'Milloin tämä tulee?')}</button></div></div>${statusBar()}<div class="home-bar"></div>`
+}
+SHEETS.briefset = { view: (props, sheet) => {
+  const { store } = A, b = store.briefs, time = (k, title, ic) => [cellToggle(title, b[k].on, v => { b[k].on = v }, { ic, id: 'brief.' + k }), b[k].on && cellStepper(D(`At ${clockText(b[k].at)}`, `Klo ${clockText(b[k].at)}`), b[k].at, v => { b[k].at = v }, { min: 300, max: 1425, by: 15 })]
+  return navBar({ title: D('Briefing', 'Briefaus'), end: navText(L('Done'), () => A.dismiss(), { bold: true, id: 'briefset.done' }) }) + scroll(sheet.id, `<div class="form">${cells(time('morning', D('In the morning', 'Aamulla'), 'sun.max'))}${cells(time('evening', D('In the evening', 'Illalla'), 'moon'), { foot: D('Comes as a notification to this iPhone. Each of you chooses your own times.', 'Tulee ilmoituksena tähän iPhoneen. Kumpikin valitsee omat aikansa.') })}</div>`)
+} }
+const dayHome = store => !store.briefs ? '' : `<div class="h g8 day-cards"><button ${tap(() => openBrief(A, 'morning'), 'brief.morning')}>${icon('sun.max', 20)}<span>${X('Morning', 'Aamu')}</span></button><button ${tap(() => openBrief(A, 'evening'), 'brief.evening')}>${icon('moon', 20)}<span>${X('Evening', 'Ilta')}</span></button><button ${tap(() => openDump(A), 'dump.open')}>${icon('mic', 20)}<span>${X('Empty my head', 'Kaada ajatukset')}</span></button></div>`
+const sampleBriefs = store => { store.briefs = { morning: { on: true, at: 435 }, evening: { on: true, at: 1230 } } }
+
+// MARK: Every idea in one list, to choose from (also a draft)
+// Ticks stay in this browser, outside the sample household, so looking at a view doesn't lose them.
+
+const IDEAS = () => [
+  [D('Doing it together', 'Yhdessä tekeminen'), [
+    ['help', D('You could help', 'Voisit auttaa'), D('Home shows early where a hand is useful, and why.', 'Koti näyttää ajoissa, missä voi auttaa ja miksi.'), 'draft-home'],
+    ['areas', D('Responsibilities', 'Vastuut'), D('Who looks after what, and what it includes.', 'Kumpi huolehtii mistäkin ja mitä siihen kuuluu.'), 'draft-areas'],
+    ['open', D('Everything open', 'Kaikki keskeneräinen'), D('Both always see what each is doing.', 'Molemmat näkevät aina, mitä kumpikin tekee.'), 'draft-now-all'],
+    ['weighs', D('What weighs this week', 'Mikä painaa tällä viikolla'), D('Say it, and the other can take a piece.', 'Kerro se, niin toinen voi ottaa osan.'), 'draft-week'],
+    ['messages', D('Messages together', 'Viestit yhdessä'), D('Ideas from both, one text, then send.', 'Molempien ideat, yhteinen teksti, sitten lähetys.'), 'draft-messages'],
+  ]],
+  [D('Cleaning', 'Siivous'), [
+    ['plan', D('Cleaning plan', 'Siivousohjelma'), D('The week by day and by room.', 'Viikko päivittäin ja huoneittain.'), 'draft-plan'],
+    ['days', D('Weekdays and reminders', 'Viikonpäivät ja muistutukset'), D('Such as Thursdays at 20, from Huushold.', 'Esim. torstaisin klo 20, suoraan Huusholdista.'), 'draft-rhythm'],
+    ['refill', D('Things that run out', 'Loppuvat tarvikkeet'), D('Such as the toilet freshener every four weeks.', 'Esim. WC-raikastin neljän viikon välein.'), 'draft-notice-refill'],
+    ['how', D('With what and how', 'Millä ja miten'), D('What to take out, in which order, and a 5-minute version.', 'Mitä otat esiin, järjestys ja 5 minuutin versio.'), 'draft-clean'],
+    ['canuse', D('Can I use this here?', 'Käykö tämä aine tähän?'), D('Cleaners and surfaces, yes or no.', 'Aineet ja pinnat, käy tai ei.'), 'draft-canuse'],
+  ]],
+  [D('Rhythm of the day', 'Päivän rytmi'), [
+    ['morning', D('Morning briefing', 'Aamun briefaus'), D('The day in a minute, read or heard.', 'Päivä minuutissa, lukien tai kuunnellen.'), 'draft-brief'],
+    ['evening', D('Evening briefing', 'Illan briefaus'), D('What got done and what tomorrow needs.', 'Mitä saatiin tehtyä ja mitä huominen vaatii.'), 'draft-brief-evening'],
+    ['dump', D('Emptying your head', 'Ajatusten kaato'), D('Speak hands-free and see what came of it.', 'Puhu kädet vapaina ja näe, mitä siitä syntyi.'), 'draft-dump'],
+    ['recap', D('The week as a house', 'Viikkokooste talona'), D('A window for every day something got done.', 'Ikkuna jokaiselle päivälle, jona tehtiin jotain.'), 'draft-recap-house'],
+  ]],
+  [D('The kitchen', 'Keittiö'), [
+    ['kitchen', D('The home’s display', 'Keittiönäyttö'), D('The day on an old iPhone.', 'Päivä vanhan iPhonen ruudulla.'), 'draft-kitchen'],
+    ['account', D('Its own account', 'Oma tili näytölle'), D('A third account that is nobody.', 'Kolmas tili, joka ei ole kukaan teistä.'), 'draft-members'],
+  ]],
+  [D('Left to simmer', 'Hautumassa'), [
+    ['kids', D('A child’s view', 'Lapsen näkymä'), D('Own tasks and the day. No draft yet.', 'Omat tehtävät ja päivä. Ei vielä vedosta.'), null],
+    ['wardrobe', D('A link to the wardrobe app', 'Yhteys Vaatekaappiin'), D('What’s getting small or missing. No draft yet.', 'Mikä käy pieneksi tai puuttuu. Ei vielä vedosta.'), null],
+    ['photo', D('Cleaners from a photo', 'Pesuaineet kuvasta'), D('Photograph the bottles, get the instructions. No draft yet.', 'Kuvaa pullot, saat ohjeet. Ei vielä vedosta.'), null],
+  ]],
+]
+const chosen = { ids: saved.get('ideas', []), words: saved.get('ideas.words', ''), looking: false }
+const keepChosen = () => { saved.set('ideas', chosen.ids); saved.set('ideas.words', chosen.words) }
+const chosenText = () => [D('I want these in Huushold:', 'Haluan nämä Huusholdiin:'), ...IDEAS().flatMap(g => g[1]).filter(i => chosen.ids.includes(i[0])).map(i => `- ${i[1]}`), ...(chosen.words.trim() ? ['', D('Also: ', 'Lisäksi: ') + chosen.words.trim()] : [])].join('\n')
+const lookAt = id => { chosen.looking = id !== 'draft-ideas'; open(id, 'app') }
+/// The way back to the list, on top of any view opened from it.
+const ideasPill = app => app.frame || !chosen.looking || app.store.path.at(-1)?.name === 'ideas' ? '' : `<button class="ideas-pill" ${tap(() => lookAt('draft-ideas'), 'ideas.back')}>${icon('chevron.left', 13, '', 2.4)}${X('Ideas', 'Ideat')}</button>`
+
+PAGES.ideas = (route, { key }) => {
+  const app = A, ids = app.frame ? app.state('ideas', { ids: [] }).ids : chosen.ids, all = IDEAS()
+  const row = ([id, title, text, view]) => { const on = ids.includes(id); return `<div class="idea"><button class="h g14 top grow" role="checkbox" aria-checked="${on}" ${tap(() => { chosen.ids = on ? ids.filter(x => x !== id) : [...ids, id]; keepChosen() }, 'ideas.' + id)}>${tickMark(on)}<span class="v g3 grow"><span class="s17">${esc(title)}</span><span class="s15 w4 muted">${esc(text)}</span></span></button>${view ? little(D('Look', 'Katso'), () => lookAt(view), { id: 'look.' + id }) : ''}</div>` }
+  return scroll(key, `<div class="page edge v g24"><div class="v g8">${pageHeader(D('Ideas', 'Ideat'))}<p class="s16 w4 muted">${X('Look at each one and tick what you want in the app. There’s no hurry.', 'Katso rauhassa ja täppää, mitä haluat sovellukseen. Kiirettä ei ole.')}</p></div>
+    ${each(all, ([title, list]) => `<div class="v">${heading(title, `<span class="num">${list.filter(i => ids.includes(i[0])).length}/${list.length}</span>`)}${each(list, row)}</div>`)}
+    <div class="v g10">${heading(D('Something else?', 'Muuta mielessä?'))}${field({ k: 'ideas.words', id: 'ideas.words', multi: true, rows: 3, cls: 'list-field', value: app.frame ? '' : chosen.words, hint: D('What would you change or add?', 'Mitä muuttaisit tai lisäisit?'), on: v => { chosen.words = v; keepChosen() } })}</div>
+    ${primary(ids.length ? D(`Show my ${ids.length} choices`, `Näytä valintani (${ids.length})`) : D('Nothing chosen yet', 'Ei vielä valintoja'), () => app.present('chosen'), { ic: 'checkmark', id: 'ideas.done', off: !ids.length })}</div>`)
+}
+SHEETS.chosen = { view: (props, sheet) => {
+  const app = A, s = A.state(sheet.id, { copied: false }), text = app.frame ? D('I want these in Huushold:\n- Cleaning plan\n- Morning briefing', 'Haluan nämä Huusholdiin:\n- Siivousohjelma\n- Aamun briefaus') : chosenText()
+  const copy = () => { navigator.clipboard?.writeText(text).then(() => app.run(() => { s.copied = true })).catch(() => {}) }
+  return scroll(sheet.id, `<div class="page v g24" style="padding-top:12px">${sheetTop(D('My choices', 'Valintani'))}<p class="s17 w4 pre select panel">${esc(text)}</p>${primary(s.copied ? D('Copied', 'Kopioitu') : D('Copy', 'Kopioi'), copy, { ic: s.copied ? 'checkmark' : 'doc.on.doc', id: 'chosen.copy' })}<p class="detail">${X('Paste this to Claude when you’re ready. If copying doesn’t work, press the text and copy it yourself.', 'Liitä tämä Claudelle, kun olet valmis. Jos kopiointi ei onnistu, paina tekstiä pohjassa ja kopioi se itse.')}</p></div>`)
+} }
+const ideasLink = store => when(store.briefs, () => `<button class="detail m44 violet" style="text-align:left" ${tap(() => lookAt('draft-ideas'), 'ideas.open')}>${X('All ideas in one list', 'Kaikki ideat yhdessä listassa')}</button>`)
