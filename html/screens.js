@@ -342,6 +342,16 @@ group('Draft: laundry', () => {
   draft('laundry-taken', 'On the owner’s Home, when help is coming', as('Anna', {}, app => takeStep(app.store, 'hang', 'Mikko')))
   draft('laundry-notice', 'The reminder to help', as('Mikko', {}, app => { app.local.notice = { kind: 'laundry', did: '' }; app.special = SPECIAL.notice }))
 })
+group('Draft: the home’s details', () => {
+  const as = (more, ...steps) => then((app, store) => { sampleHelp(store, 'Mikko'); sampleHomefile(store, more) }, go('household', { name: 'homefile' }), ...steps), part = name => app => seed(app, 'homefile', { part: name })
+  draft('homefile', 'Insurance, bills and contracts', as({}))
+  draft('homefile-all', 'The rest of the list', as({}, scrolled))
+  draft('homefile-empty', 'Nothing saved yet', as({ things: [] }))
+  draft('homefile-edit', 'An insurance', as({}, (app, store) => app.present('affair', { id: store.homefile.things[0].id })))
+  draft('homefile-new', 'Adding a bill', as({}, sheet('affair', () => ({ group: 'bill' }))))
+  draft('homefile-home', 'Where things are', as({}, part('home')))
+  draft('homefile-people', 'The family', as({}, part('people')))
+})
 group('Draft: the home’s AI', () => {
   const as = (more, ...steps) => then((app, store) => { sampleHelp(store, 'Mikko'); sampleKitchen(store); sampleBrain(store, more) }, go('household', { name: 'brain' }), ...steps)
   draft('brain', 'Claude answers from home', as({}))

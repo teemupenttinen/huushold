@@ -191,3 +191,4 @@ input.input { field-sizing: fixed } .input::placeholder { color: var(--faint); o
 .idea { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--hairline) } .idea > .grow { text-align: left } .ideas-pill { position: absolute; z-index: 95; top: 11px; left: 50%; transform: translateX(-50%); height: 36px; padding: 0 16px 0 12px !important; border-radius: 18px; background: var(--lamp) !important; color: var(--night) !important; font-size: 15px !important; display: flex; align-items: center; gap: 5px }
 @media (prefers-reduced-motion: reduce) { .waves i { animation: none } }
 .pair-view { align-self: center; width: 240px; height: 240px; padding: 28px !important; border-radius: 28px; background: var(--ink) !important; fill: var(--paper) } .pair-view svg { width: 100%; height: 100%; display: block }
+.cell .fact { width: 170px; text-align: right; color: var(--muted); background: none; padding: 0 }
