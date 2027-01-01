@@ -4,8 +4,6 @@ Huushold is a SwiftUI app based on the Nest screens in [design.pen](design.pen) 
 
 [Welcome](Screenshots/nest-welcome.png) · [Home](Screenshots/nest-today.png) · [Account settings](Screenshots/nest-account.png)
 
-The repository also holds [Vaatekaappi](Vaatekaappi/README.md), a separate iPhone app for children's clothes.
-
 ## Run locally
 
 Open [Huushold.xcodeproj](Huushold.xcodeproj), select the **Huushold** scheme and choose an iPhone simulator. Build and run with ⌘R. Xcode 26 or newer is recommended. The generated project is included and has no external package dependencies.
