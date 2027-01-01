@@ -115,6 +115,7 @@ final class NestStore: CloudReplica {
     var focusDate: UUID?
     var focusAffair: UUID?
     @ObservationIgnored let ahead: LookingAhead
+    @ObservationIgnored let helping: Helping
     private(set) var demo = false
     private(set) var started = false {
         didSet {
@@ -165,6 +166,7 @@ final class NestStore: CloudReplica {
         inbox = ephemeral
             ? SharedInbox(folder: FileManager.default.temporaryDirectory.appending(path: "Shared-\(UUID())")) : SharedInbox.shared
         ahead = LookingAhead(file: ephemeral ? nil : .applicationSupportDirectory.appending(path: "LookingAhead.json"))
+        helping = Helping(defaults: ephemeral ? nil : UserDefaults.standard)
         if !ephemeral { Self.removeOldRecoveryCopies() }
         do {
             let storage = try LocalStore(memoryOnly: ephemeral)

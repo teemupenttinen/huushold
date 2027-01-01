@@ -339,6 +339,13 @@ struct TaskEditor: View {
                     Text(store.me).tag(store.me)
                     Text(store.partner).tag(store.partner)
                 }
+                if !store.board.duties.isEmpty {
+                    // One deleted meanwhile shows as none.
+                    Picker("Responsibility", selection: Binding(get: { store.board.duty(of: task)?.id }, set: { task.duty = $0 })) {
+                        Text("None").tag(UUID?.none)
+                        ForEach(store.board.duties) { Text($0.title).tag(Optional($0.id)) }
+                    }.accessibilityIdentifier("task.duty")
+                }
                 Picker("Note", selection: $task.listID) {
                     Text("None").tag(UUID?.none)
                     ForEach(store.board.lists.filter { $0.archived == nil || $0.id == task.listID }) {
@@ -397,6 +404,9 @@ extension TaskEditor {
         apply(\.title)
         apply(\.notes)
         apply(\.owner)
+        // Given to somebody by hand, nobody is helping with it any more.
+        if task.owner != original.owner { current.helping = nil }
+        apply(\.duty)
         apply(\.listID)
         apply(\.due)
         apply(\.repeats)

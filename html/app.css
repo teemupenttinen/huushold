@@ -99,6 +99,7 @@
 input.input { field-sizing: fixed } .input::placeholder { color: var(--faint); opacity: 1 } .input[type=date], .input[type=time] { color-scheme: dark; width: auto }
 .list-field { background: var(--field); border-radius: 16px; padding: 14px 15px } .cap-field { background: var(--mist); border-radius: 28px; padding: 16px }
 .cap { display: inline-flex; align-items: center; gap: 7px; min-height: 40px; padding: 0 15px !important; border-radius: 20px; background: var(--field) !important; font-size: 15px !important; font-weight: 400 !important }
+.duty-icons { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px } .duty-icons button { min-height: 44px; display: flex; align-items: center; justify-content: center; border-radius: 14px; background: var(--field) } .duty-icons button.on { background: var(--ink); color: var(--paper) }
 .cap.on { background: var(--ink) !important; color: var(--paper) !important }
 .bar { display: flex; justify-content: space-between; align-items: center; gap: 14px; background: var(--field); border-radius: 26px; padding: 0 18px; min-height: 50px; margin: 0 24px 8px; font-size: 15px } .bar button { color: var(--violet) !important; min-height: 44px }
 .bars { position: relative; z-index: 4; flex: none } .bars:empty { display: none }

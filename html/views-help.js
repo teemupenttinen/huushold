@@ -1,166 +1,216 @@
-// Responsibilities, where a hand is useful, and what’s heavy this week: UI/DutyViews.
+// Responsibilities, where a hand is useful, and what’s heavy this week: UI/DutyViews.swift and Core/Helping.swift.
 'use strict'
 
 // MARK: Sample data
 
-const newArea = (title, icon, owner, more = {}) => ({ id: uid(), title, icon, owner, about: '', pieces: [], know: '', heavy: false, own: false, ...more })
-
+/// A household with plenty going on. `viewer` is whose iPhone it is.
 function sampleHelp(store, viewer = 'Mikko') {
   const day = n => at(addDays(now(), n), 9), created = addDays(now(), -5)
   const areas = {
-    clothes: newArea(D('Ella’s clothes', 'Ellan vaatteet'), 'tshirt', 'Anna', { about: D('Sizes, what’s missing, buying, and passing on what’s too small.', 'Koot, puuttuvat vaatteet, hankinnat ja pieneksi jääneiden kierrätys.'), pieces: [D('Measure Ella’s height and feet', 'Mittaa Ellan pituus ja jalat'), D('Take the small ones to the flea market', 'Vie pienet vaatteet kirpparille')], know: D('Size 128, shoes 32.', 'Koko 128, kengät 32.') }),
-    school: newArea(D('Daycare and school', 'Päiväkoti ja koulu'), 'backpack', 'Anna', { about: D('Messages, absences, meetings and forms.', 'Viestit, poissaolot, tapaamiset ja lomakkeet.'), pieces: [D('Read this week’s messages', 'Lue viikon viestit'), D('Tell them about absences', 'Ilmoita poissaolot')], know: D('Both of you can be contact persons. Messages then reach both.', 'Molemmat voivat olla yhteyshenkilöitä. Silloin viestit tulevat kummallekin.') }),
-    party: newArea(D('Parties and gifts', 'Juhlat ja lahjat'), 'gift', 'Anna', { about: D('Invitations, food, gift ideas and the place.', 'Kutsut, tarjoilut, lahjaideat ja tila.'), pieces: [D('Bake for the party', 'Leivo juhliin'), D('Ask who’s coming', 'Kysy, ketkä tulevat')] }),
-    hobbies: newArea(D('Hobbies', 'Harrastukset'), 'bag', 'Anna', { about: D('Finding them, signing up, absences and gear.', 'Etsiminen, ilmoittautumiset, poissaolot ja varusteet.'), pieces: [D('Pack the bag the night before', 'Pakkaa kassi edellisenä iltana')] }),
-    home: newArea(D('Home repairs and insurance', 'Kodin huolto ja vakuutukset'), 'house', 'Anna', { about: D('The housing company, faults, claims and insurance.', 'Taloyhtiö, viat, korvaukset ja vakuutukset.'), pieces: [D('Call about what’s waiting', 'Soita avoimista asioista'), D('Compare insurance offers', 'Vertaa vakuutustarjouksia')], know: D('The service number is in Household memory.', 'Huollon numero on kodin muistissa.') }),
-    health: newArea(D('My own health', 'Omat terveysasiat'), 'heart', 'Anna', { own: true }),
-    days: newArea(D('Mornings and evenings', 'Aamut ja illat'), 'sun.max', 'Mikko', { about: D('Breakfast, daycare run, dinner and bedtime.', 'Aamupala, viennit ja haut, päivällinen ja nukutus.') }),
-    cleaning: newArea(D('Cleaning', 'Siivous'), 'sparkles', 'Mikko', { about: D('The routines under Household.', 'Kodin rutiinit.') }),
+    clothes: newDuty(L('Ella’s clothes'), 'tshirt', 'Anna', { about: L('Sizes, what’s missing, buying, and passing on what’s too small.'), pieces: [L('Measure Ella’s height and feet'), L('Take the small ones to the flea market')], know: L('Size 128, shoes 32.') }),
+    school: newDuty(L('Daycare and school'), 'backpack', 'Anna', { about: L('Messages, absences, meetings and forms.'), pieces: [L('Read this week’s messages'), L('Tell them about absences')], know: fi('Molemmat voivat olla yhteyshenkilöitä. Silloin viestit tulevat kummallekin.', 'Both of you can be contact persons. Messages then reach both.') }),
+    party: newDuty(fi('Juhlat ja lahjat', 'Parties and gifts'), 'gift', 'Anna', { about: fi('Kutsut, tarjoilut, lahjaideat ja tila.', 'Invitations, food, gift ideas and the place.'), pieces: [fi('Leivo juhliin', 'Bake for the party'), fi('Kysy, ketkä tulevat', 'Ask who’s coming')] }),
+    hobbies: newDuty(L('Hobbies'), 'bag', 'Anna', { about: fi('Etsiminen, ilmoittautumiset, poissaolot ja varusteet.', 'Finding them, signing up, absences and gear.'), pieces: [L('Pack the bag the night before')] }),
+    home: newDuty(fi('Kodin huolto ja vakuutukset', 'Home repairs and insurance'), 'house', 'Anna', { about: fi('Taloyhtiö, viat, korvaukset ja vakuutukset.', 'The housing company, faults, claims and insurance.'), pieces: [fi('Soita avoimista asioista', 'Call about what’s waiting'), fi('Vertaa vakuutustarjouksia', 'Compare insurance offers')], know: fi('Huollon numero on kodin muistissa.', 'The service number is in Household memory.') }),
+    health: newDuty(fi('Omat terveysasiat', 'My own health'), 'heart', 'Anna', { own: true }),
+    days: newDuty(L('Mornings and evenings'), 'sun.max', 'Mikko', { about: fi('Aamupala, viennit ja haut, päivällinen ja nukutus.', 'Breakfast, daycare run, dinner and bedtime.') }),
+    cleaning: newDuty(L('Cleaning'), 'sparkles', 'Mikko', { about: L('The routines under Household.') }),
   }
   const add = (area, title, more = {}) => { const task = newTask(title, areas[area].owner, { created, duty: areas[area].id, help: 'show', waiting: null, ...more }); store.board.tasks.push(task); return task }
   store.board.tasks[0].duty = areas.school.id
   store.board.tasks[0].help = 'show'
-  add('home', D('Report the leaking tap', 'Ilmoita vuotavasta hanasta'), { waiting: addDays(now(), -6) })
-  add('clothes', D('Buy winter boots for Ella, size 32', 'Osta Ellalle talvikengät, koko 32'), { due: day(5), why: D('The old ones are getting small', 'Vanhat käyvät pieniksi') })
-  add('party', D('Ella’s birthday party', 'Ellan synttärit'), { due: day(18), help: 'ask', steps: [step(D('Send the invitations', 'Lähetä kutsut'), 'Anna'), step(D('Book the place', 'Varaa tila'), 'Anna', true), step(D('Order the cake', 'Tilaa kakku'), 'Anna'), step(D('Gift ideas for grandparents', 'Lahjaideat isovanhemmille'), 'Anna')] })
-  add('hobbies', D('Sign up for spring swimming', 'Ilmoita kevään uimakouluun'), { due: day(11) })
-  add('health', D('Book my own doctor’s appointment', 'Varaa oma lääkäriaika'), { help: 'own' })
-  add('days', D('Take the bike in for service', 'Vie pyörä huoltoon'), { doing: true })
+  add('home', fi('Ilmoita vuotavasta hanasta', 'Report the leaking tap'), { waiting: addDays(now(), -6) })
+  add('clothes', fi('Osta Ellalle talvikengät, koko 32', 'Buy winter boots for Ella, size 32'), { due: day(5), why: fi('Vanhat käyvät pieniksi', 'The old ones are getting small') })
+  add('party', fi('Ellan synttärit', 'Ella’s birthday party'), { due: day(18), help: 'ask', steps: [step(fi('Lähetä kutsut', 'Send the invitations'), 'Anna'), step(fi('Varaa tila', 'Book the place'), 'Anna', true), step(L('Order the cake'), 'Anna'), step(fi('Lahjaideat isovanhemmille', 'Gift ideas for grandparents'), 'Anna')] })
+  add('hobbies', fi('Ilmoita kevään uimakouluun', 'Sign up for spring swimming'), { due: day(11) })
+  add('health', fi('Varaa oma lääkäriaika', 'Book my own doctor’s appointment'), { help: 'own' })
+  add('days', fi('Vie pyörä huoltoon', 'Take the bike in for service'), { doing: true })
   store.board.tasks.find(t => t.duty === areas.hobbies.id).doing = true
   store.board.letters = sampleMessages(areas)
   store.viewer = viewer
   store.board.duties = Object.values(areas)
-  store.help = { done: null, later: {}, week: { sent: null, words: '' } }
+  store.help = { done: null, later: {} }
   return areas
 }
 
-// MARK: What it does
+// MARK: What it does (Core/Helping.swift)
 
 const areaOf = (store, id) => store.board.duties.find(a => a.id === id)
-const openIn = (store, area) => store.board.tasks.filter(t => t.duty === area.id && !t.completed)
+const openIn = (store, duty) => store.board.tasks.filter(t => t.duty === duty.id && !t.completed).sort((a, b) => (a.due ?? Infinity) - (b.due ?? Infinity) || a.created - b.created)
 const openSteps = (task, name) => task.steps.filter(s => !s.done && s.owner === name)
+const isHeavy = routine => !!routine.heavy && now() - routine.heavy < 7 * DAY
+/// What this person said in the last seven days.
+const weekNote = (store, name) => store.board.weekNotes.filter(n => n.by === name && now() - n.at < 7 * DAY).sort((a, b) => b.at - a.at)[0]
 
 /// Why a task of the other one is worth bringing up now, or null. The most useful has the lowest rank.
 function helpReason(store, task) {
-  const area = areaOf(store, task.duty)
-  if (!area || area.own || task.completed || (task.doing && task.help !== 'ask') || task.help === 'own' || task.helping || task.owner !== store.partner || task.steps.some(s => !s.done && s.owner === store.me)) return null
+  const duty = areaOf(store, task.duty), asked = task.help === 'ask'
+  if (task.completed || task.helping || task.owner !== store.partner || task.help === 'own' || duty?.own || (task.doing && !asked) || (!duty && !asked && !task.waiting) || openSteps(task, store.me).length) return null
   const waited = task.waiting ? between(task.waiting, now()) : 0, left = task.due ? between(now(), task.due) : null
   const text = [
-    task.help === 'ask' && D(`${task.owner} would like help`, `${task.owner} toivoo apua`),
-    waited >= 5 && D(`No reply in ${waited} days`, `Ei vastausta ${waited} päivään`),
-    task.why,
-    left !== null && left <= 21 && (left < 0 ? L('Overdue') : left < 2 ? dueDay(task.due) : D(`${left} days left`, `${left} päivää aikaa`)),
+    asked && L('%@ would like help', task.owner),
+    waited >= 5 && L('No reply in %lld days', waited),
+    task.why?.trim(),
+    left !== null && left <= 21 && (left < 0 ? L('Overdue') : left === 0 ? L('Today') : left === 1 ? L('Tomorrow') : L('%lld days left', left)),
   ].filter(Boolean)
-  if (!text.length && !area.heavy) return null
-  return { task, area, text: text.slice(0, 2).join(' · '), rank: (task.help === 'ask' ? 0 : waited >= 5 ? 20 : 40 + (left ?? 50)) - (area.heavy ? 15 : 0) }
+  if (!text.length && !duty?.heavy) return null
+  return { task, duty, text: text.slice(0, 2).join(' · '), rank: (asked ? 0 : waited >= 5 ? 20 : 40 + (left ?? 50)) - (duty?.heavy ? 15 : 0) }
 }
-const helpful = store => store.board.tasks.filter(t => !store.help.later[t.id]).map(t => helpReason(store, t)).filter(Boolean).sort((a, b) => a.rank - b.rank)
+const helpful = store => store.board.tasks.filter(t => !store.help.later[t.id]).map(t => helpReason(store, t)).filter(Boolean).sort((a, b) => a.rank - b.rank || a.task.created - b.task.created)
+/// Routines the other one has marked as heavy this week. Taking one is for this time only.
+const heavyRoutines = store => store.board.routines.filter(r => r.owner === store.partner && !r.helping && !r.paused && isHeavy(r) && !doneToday(r) && !store.help.later[r.id])
+/// What weighs on this person now. A routine somebody took for them is still theirs.
+const heavyThings = (store, name) => [...store.board.duties.filter(a => a.owner === name && a.heavy), ...store.board.routines.filter(r => (r.helping ?? r.owner) === name && isHeavy(r))].map(x => x.title)
 
-/// Takes the whole task or one step. The responsibility stays with its owner.
-function takeHelp(store, task, item) {
-  const thing = item ?? task, from = thing.owner, { help } = task
-  thing.owner = store.me
-  task.doing = item ? task.doing : false
-  if (!item) task.helping = from
-  store.help.done = {
-    text: D(`You’re on “${thing.title}”. ${from} can see it.`, `Hoidat: ${thing.title}. ${from} näkee tämän.`),
-    undo: () => { thing.owner = from; if (!item) delete task.helping; task.help = help },
-  }
+/// Where you are. What was taken is told only where it was taken.
+const helpPlace = () => JSON.stringify([A.store.tab, A.store.path, A.sheets.map(s => [s.id, s.path])])
+const helpTook = (store, about, text, undo) => { store.help.done = { about, text, undo, place: helpPlace() } }
+const undoHelp = store => { const { undo } = store.help.done; store.help.done = null; if (!undo()) note(L('This has changed since, so there’s nothing to do here any more.')) }
+
+/// Takes the whole task, with the steps its owner had left. The responsibility stays with its owner.
+function takeTask(store, task) {
+  const { owner, doing } = task, steps = openSteps(task, owner)
+  for (const s of steps) s.owner = store.me
+  Object.assign(task, { owner: store.me, helping: owner, doing: null })
+  helpTook(store, task.id, L('You’re on “%@”. %@ can see it.', task.title, owner), () => {
+    if (task.completed || task.owner !== store.me || task.helping !== owner) return false
+    Object.assign(task, { owner, doing, helping: null })
+    for (const s of steps) if (!s.done && s.owner === store.me) s.owner = owner
+    return true
+  })
 }
-function offerHelp(store, task) {
-  const steps = openSteps(task, task.owner)
-  if (!steps.length) { takeHelp(store, task); return }
-  menu([{ section: D('Which part will you take?', 'Minkä osan otat?') }, ...steps.map(s => ({ t: s.title, icon: 'checkmark.circle', id: 'help.step', on: () => takeHelp(store, task, s) })), { line: true }, { t: D('All of it', 'Koko tehtävän'), icon: 'checkmark', id: 'help.all', on: () => { for (const s of steps) s.owner = store.me; const all = steps, from = task.owner; takeHelp(store, task); const { undo } = store.help.done; store.help.done.undo = () => { undo(); for (const s of all) s.owner = from } } }])
+function takeOneStep(store, task, item) {
+  const from = item.owner
+  item.owner = store.me
+  helpTook(store, task.id, L('You’re on “%@”. %@ can see it.', item.title, from), () => { if (item.done || item.owner !== store.me) return false; item.owner = from; return true })
+}
+/// Something that helps becomes a task.
+function takePiece(store, duty, title) {
+  const task = newTask(title, store.me, { duty: duty.id, helping: duty.owner }), made = JSON.stringify(task)
+  store.board.tasks.push(task)
+  helpTook(store, duty.id, L('You’re on “%@”. %@ can see it.', title, duty.owner), () => { if (!store.board.tasks.includes(task) || JSON.stringify(task) !== made) return false; store.board.tasks = store.board.tasks.filter(t => t !== task); return true })
+}
+function takeRoutine(store, routine) {
+  const from = routine.owner
+  Object.assign(routine, { owner: store.me, helping: from })
+  helpTook(store, routine.id, L('You’re on “%@” this time. %@ can see it.', routine.title, from), () => { if (routine.owner !== store.me || routine.helping !== from) return false; Object.assign(routine, { owner: from, helping: null }); return true })
+}
+/// Says what weighs this week. Only this person's own are marked.
+function tellWeek(store, { heavy, routines, words }) {
+  for (const a of store.board.duties) if (a.owner === store.me && !a.own) a.heavy = heavy.includes(a.id)
+  for (const r of store.board.routines) if (r.owner === store.me && !r.helping) r.heavy = !routines.includes(r.id) ? null : r.heavy && isToday(r.heavy) ? r.heavy : now()
+  const mine = store.board.weekNotes.filter(n => n.by === store.me).sort((a, b) => b.at - a.at)[0]
+  if (mine) Object.assign(mine, { words, at: now() })
+  else store.board.weekNotes.push({ id: uid(), by: store.me, words, at: now() })
 }
 
 // MARK: Pieces
 
-const helpDone = store => when(store.help.done, () => `<div class="h g12" style="padding:4px 0 12px"><span class="w22 muted">${icon('checkmark', 14, '', 2)}</span><span class="grow s15 w4 muted">${esc(store.help.done.text)}</span><button class="violet s15 m44" ${tap(() => { store.help.done.undo(); store.help.done = null }, 'help.undo')}>${T('Undo')}</button></div>`)
-function helpCard({ task, area, text }) {
-  const { store } = A, part = openSteps(task, task.owner).length > 0
-  return `<div class="v g10" style="padding:10px 0"><button class="h top g14" style="width:100%" ${tap(() => store.open({ kind: 'task', id: task.id }), 'help.open')}><span class="w22 violet" style="padding-top:2px">${icon(area.icon, 17)}</span><span class="v g4 grow"><span class="s17 w4">${esc(task.title)}</span><span class="detail">${esc([text, area.title].filter(Boolean).join(' · '))}</span></span></button>
-    <div class="h g8" style="padding-left:36px">${little(part ? D('Take a part', 'Otan osan') : D('I’ll do this', 'Hoidan tämän'), () => offerHelp(store, task), { dark: true, id: 'help.take' })}${little(L('Not now'), () => { store.help.later[task.id] = true }, { id: 'help.later' })}</div></div>`
+const helpSwitch = (title, on, change, id, cls = 's16') => `<button class="h m44 ${cls} w4" role="switch" aria-checked="${!!on}" ${tap(change, id)}><span class="grow">${esc(title)}</span><span class="toggle ${on ? 'on' : ''}"></span></button>`
+/// What the last tap took, with Undo. With `about`, only when it's about that.
+const helpDone = (store, about) => { const { done } = store.help; return when(done && done.place === helpPlace() && (!about || done.about === about), () => `<div class="h base g12" style="padding-bottom:8px"><span class="w22 muted">${icon('checkmark', 14, '', 2)}</span><span class="grow s15 w4 muted">${esc(done.text)}</span><button class="violet s15 m44" ${tap(() => undoHelp(store), 'help.undo')}>${T('Undo')}</button></div>`) }
+/// Takes a task on. One with steps asks which part.
+function takeHelp(store, task) {
+  const steps = openSteps(task, task.owner)
+  return little(steps.length ? L('Take a part') : L('I’ll do this'), () => steps.length ? menu([{ section: L('Which part will you take?') }, ...steps.map(s => ({ t: s.title, icon: 'checkmark.circle', id: 'help.step', on: () => takeOneStep(store, task, s) })), { line: true }, { t: L('All of it'), icon: 'checkmark', id: 'help.all', on: () => takeTask(store, task) }]) : takeTask(store, task), { dark: true, id: 'help.take' })
 }
-const draftStrip = store => `<div class="panel v g8" style="margin-bottom:12px;border-radius:16px"><span class="detail">${X('Draft. Whose phone are you looking at?', 'Vedos. Kenen puhelinta katsot?')}</span>${segments([...[store.board.household.second, store.board.household.first].map(n => [n, n]), ...(store.kitchen && store.kitchen.stage !== 'none' ? [['kitchen', D('Kitchen', 'Keittiö')]] : [])], store.me, name => { if (name === 'kitchen') return openKitchen(A); store.viewer = name; store.help.done = null }, 'help.viewer')}${when(store.recap, () => `<span class="detail" style="padding-top:6px">${X('How many days did something get done last week?', 'Monenako päivänä viime viikolla tehtiin jotain?')}</span>${segments([0, 1, 3, 6].map(n => [n, String(n)]), store.recap.count, n => sampleRecap(store, n), 'recap.count')}`)}${ideasLink(store)}</div>`
-
-/// At the top of Home: where a hand is useful, or what the other one has taken on.
-function helpHome(store) {
-  if (!store.help) return ''
-  const taken = store.board.tasks.filter(t => !t.completed && (t.helping === store.me || t.steps.some(s => !s.done && s.owner === store.partner && t.owner === store.me)))
-  return draftStrip(store) + nowHome(store) + when(taken.length, () => `<div class="v">${heading(D(`${store.partner} is helping`, `${store.partner} auttaa`))}${each(taken, t => `<button class="row" ${tap(() => store.open({ kind: 'task', id: t.id }), 'help.taken')}><span class="w22 violet">${icon('checkmark.circle', 17)}</span>${rowText({ title: t.helping ? t.title : openSteps(t, store.partner).map(s => s.title).join(', '), detail: t.helping ? areaOf(store, t.duty)?.title : t.title, owner: store.partner })}</button>`)}</div>`)
+const helpCardText = (ic, title, detail) => `<span class="w22 violet" style="padding-top:2px">${icon(ic, 17)}</span><span class="v g4 grow"><span class="s17 w4">${esc(title)}</span><span class="detail">${esc(detail)}</span></span>`
+function helpCard({ task, duty, text }) {
+  const { store } = A
+  return `<div class="v g10" style="padding:10px 0"><button class="h top g14" style="width:100%" ${tap(() => store.open({ kind: 'task', id: task.id }), 'help.open')}>${helpCardText(duty?.icon ?? 'checkmark.circle', task.title, [text, duty?.title].filter(Boolean).join(' · '))}</button>
+    <div class="h g8" style="padding-left:36px">${takeHelp(store, task)}${little(L('Not now'), () => { store.help.later[task.id] = true }, { id: 'help.later' })}</div></div>`
 }
-/// First among the suggestions on Home, in the same list as everything else Huushold brings up.
-const helpAhead = store => !store.help ? '' : when(helpful(store).length || heavyRoutines(store).length || store.help.done, () => { const list = helpful(store), more = list.length - 2; return `<div class="v" style="padding-bottom:10px"><div class="h between s15 muted"><span>${X('You could help', 'Voisit auttaa')}</span><button class="m36" ${tap(() => { store.tab = 'household'; store.path = [{ name: 'areas' }] }, 'areas.open')}>${more > 0 ? X(`${more} more`, `${more} muuta`) : T('See all')}</button></div>${helpDone(store)}${each(list.slice(0, 2), helpCard)}${each(heavyRoutines(store).slice(0, 2), heavyCard)}</div>` })
-/// Routines the other one has marked as heavy this week. Taking one is for this time only.
-const heavyRoutines = store => (store.help?.week.routines ?? []).map(id => store.find('routine', id)).filter(r => r && r.owner === store.partner && !doneToday(r) && !store.help.later[r.id])
 function heavyCard(r) {
   const { store } = A
-  return `<div class="v g10" style="padding:10px 0"><div class="h top g14"><span class="w22 violet" style="padding-top:2px">${icon('sparkles', 17)}</span><span class="v g4 grow"><span class="s17 w4">${esc(r.title)}</span><span class="detail">${esc([D(`Heavy for ${r.owner} this week`, `${r.owner}: painaa tällä viikolla`), L('%lld min', r.minutes)].join(' · '))}</span></span></div>
-    <div class="h g8" style="padding-left:36px">${little(D('I’ll do it this time', 'Hoidan tällä kertaa'), () => { const from = r.owner; r.owner = store.me; store.help.done = { text: D(`You’re on “${r.title}” this time. ${from} can see it.`, `Hoidat tällä kertaa: ${r.title}. ${from} näkee tämän.`), undo: () => { r.owner = from } } }, { dark: true, id: 'help.routine' })}${little(L('Not now'), () => { store.help.later[r.id] = true }, { id: 'help.later' })}</div></div>`
+  return `<div class="v g10" style="padding:10px 0"><div class="h top g14">${helpCardText('sparkles', r.title, [L('Heavy for %@ this week', r.owner), L('%lld min', r.minutes)].join(' · '))}</div>
+    <div class="h g8" style="padding-left:36px">${little(L('I’ll do it this time'), () => takeRoutine(store, r), { dark: true, id: 'help.routine' })}${little(L('Not now'), () => { store.help.later[r.id] = true }, { id: 'help.later' })}</div></div>`
 }
-const helpLinks = store => !store.help ? '' : linkRow(L('Responsibilities'), 'person.2', () => store.path.push({ name: 'areas' }), 'duties.open') + linkRow(L('What’s heavy this week?'), 'heart', () => A.present('helpweek'), 'help.week') + linkRow(L('Messages together'), 'bubble.left', () => store.path.push({ name: 'messages' }), 'letters.open')
 
-/// On a task's page: taking it, or for its owner how much the other one is asked in.
+/// On Home: what the other one has taken on.
+function helpHome(store) {
+  const tasks = store.board.tasks.filter(t => !t.completed && (t.helping === store.me || (t.owner === store.me && openSteps(t, store.partner).length))), routines = store.board.routines.filter(r => r.helping === store.me)
+  const row = (title, detail, on) => `<button class="row" ${tap(on, 'help.taken')}><span class="w22 violet">${icon('checkmark.circle', 17)}</span>${rowText({ title, detail, owner: store.partner })}</button>`
+  return when(store.help.everything, () => nowHome(store)) + when(tasks.length || routines.length, () => `<div class="v">${heading(L('%@ is helping', store.partner))}${each(tasks, t => row(t.helping ? t.title : openSteps(t, store.partner).map(s => s.title).join(', '), t.helping ? areaOf(store, t.duty)?.title : t.title, () => store.open({ kind: 'task', id: t.id })))}${each(routines, r => row(r.title, L('This time'), () => store.open({ kind: 'routine', id: r.id })))}</div>`)
+}
+/// First among the suggestions on Home, in the same list as everything else Huushold brings up.
+function helpAhead(store) {
+  const tasks = helpful(store), routines = heavyRoutines(store), done = helpDone(store)
+  return when(tasks.length || routines.length || done, () => `<div class="v" style="padding-bottom:10px"><div class="h between s15 muted"><span>${T('You could help')}</span><button class="m36" ${tap(() => { store.tab = 'household'; store.path = [{ name: 'duties' }] }, 'help.more')}>${tasks.length > 2 ? T('%lld more', tasks.length - 2) : T('See all')}</button></div>${done}${each(tasks.slice(0, 2), helpCard)}${each(routines.slice(0, 2), heavyCard)}</div>`)
+}
+const helpLinks = store => linkRow(L('Responsibilities'), 'person.2', () => store.path.push({ name: 'duties' }), 'duties.open') + linkRow(L('What’s heavy this week?'), 'heart', () => A.present('helpweek'), 'help.week') + linkRow(L('Messages together'), 'bubble.left', () => store.path.push({ name: 'messages' }), 'letters.open')
+
+/// On a task's page: taking it, or for its owner how much the other one is asked in. An everyday task has nothing here.
 function helpTask(store, task) {
-  const area = store.help && areaOf(store, task.duty)
-  if (!area || task.completed) return ''
-  const open = `<button class="h g8 s15 w4 muted m36" ${tap(() => A.push('area', area.id), 'area.open')}>${icon(area.icon, 15)}${esc(area.title)}</button>`
-  const doing = task.owner === store.me ? `<button class="h m44 s16 w4" role="switch" aria-checked="${!!task.doing}" ${tap(() => { task.doing = !task.doing }, 'task.doing')}><span class="grow">${X('I’m on it now', 'Työn alla nyt')}</span><span class="toggle ${task.doing ? 'on' : ''}"></span></button>` : task.doing ? `<span class="h g8 s15 violet">${icon('clock', 15)}${X(`${task.owner} is on it now`, `${task.owner} tekee tätä nyt`)}</span>` : ''
-  const write = `<div>${little(D('Write a message together', 'Kirjoittakaa viesti yhdessä'), () => startMessage(store, { to: '', about: task.title, duty: area.id }), { id: 'message.fromTask' })}</div>`
-  if (task.helping) return `${open}${doing}<p class="s15 w4 muted">${X(`${task.owner} is helping ${task.helping}.`, `${task.owner} hoitaa tämän. Vastuu: ${task.helping}.`)}</p>`
-  if (task.owner !== store.me) {
-    const why = helpReason(store, task)
-    return open + doing + helpDone(store) + (why ? `<div class="panel v g12">${when(why.text, `<p class="s15 w4">${esc(why.text)}</p>`)}<div>${little(openSteps(task, task.owner).length ? D('Take a part', 'Otan osan') : D('I’ll do this', 'Hoidan tämän'), () => offerHelp(store, task), { dark: true, id: 'help.take' })}</div></div>` : '') + write
-  }
-  if (area.owner !== store.me) return open + doing
-  return `${open}${doing}<div class="panel v g10"><span class="s15">${X('Would you like help?', 'Kaipaatko apua?')}</span>${segments([['show', D('Can help', 'Voi auttaa')], ['ask', D('I’d like help', 'Toivon apua')], ['own', D('I’ll do it', 'Hoidan itse')]], task.help, v => { task.help = v }, 'help.choose')}
-    <button class="h m44 s15 w4" role="switch" aria-checked="${!!task.waiting}" ${tap(() => { task.waiting = task.waiting ? null : now() }, 'help.waiting')}><span class="grow">${X('Waiting for a reply', 'Odottaa vastausta')}</span><span class="toggle ${task.waiting ? 'on' : ''}"></span></button><p class="detail">${X(`${store.partner} always sees what’s open, whichever you choose.`, `${store.partner} näkee keskeneräiset aina, valitsitpa minkä tahansa.`)}</p></div>${write}`
+  const duty = areaOf(store, task.duty), mine = task.owner === store.me, done = helpDone(store, task.id)
+  if (task.completed || !(duty || task.help === 'ask' || task.waiting || task.doing || task.helping || done)) return ''
+  const link = when(duty, () => `<button class="h g8 s15 w4 muted m36" ${tap(() => A.push('duty', duty.id), 'duty.open')}>${icon(duty.icon, 15)}${esc(duty.title)}</button>`)
+  const doing = mine ? helpSwitch(L('I’m on it now'), task.doing, () => { task.doing = task.doing ? null : true }, 'task.doing') : when(task.doing, `<span class="h g8 s15 violet">${icon('clock', 15)}${T('%@ is on it now', task.owner)}</span>`)
+  const write = `<div>${little(L('Write a message together'), () => startMessage(store, { to: '', about: task.title, duty: duty?.id ?? null }), { id: 'letter.fromTask' })}</div>`, why = helpReason(store, task)
+  const wishes = () => `<div class="panel v g10"><span class="s15">${T('Would you like help?')}</span>${segments([['show', L('Can help')], ['ask', L('I’d like help')], ['own', L('I’ll do it')]], task.help ?? 'show', v => { task.help = v }, 'help.choose')}
+    ${helpSwitch(L('Waiting for a reply'), task.waiting, () => { task.waiting = task.waiting ? null : now() }, 'help.waiting', 's15')}<p class="detail">${T('%@ always sees what’s open, whichever you choose.', store.partner)}</p></div>`
+  return `<div class="v g18">${link}${doing}${done}${task.helping ? `<p class="s15 w4 muted">${T('%@ is helping %@.', task.owner, task.helping)}</p>`
+    : !mine ? when(why, () => `<div class="panel v g12">${when(why.text, () => `<p class="s15 w4">${esc(why.text)}</p>`)}<div>${takeHelp(store, task)}</div></div>`) + write
+    : !duty || duty.owner === store.me ? wishes() + write : ''}</div>`
 }
 
 // MARK: Pages
 
-PAGES.areas = (route, { back, key }) => {
-  const { store } = A, areas = store.board.duties
-  const row = area => {
-    const open = openIn(store, area), waiting = open.filter(t => t.waiting).length
-    const detail = [open.length ? D(`${open.length} open`, `${open.length} kesken`) : D('Nothing open', 'Ei mitään kesken'), waiting && D('waiting for a reply', 'odottaa vastausta'), area.own && D('no help needed', 'ei tarvitse apua')].filter(Boolean).join(' · ')
-    return `<button class="row" ${tap(() => A.push('area', area.id), 'area.open')}><span class="w22 ${area.heavy ? 'violet' : 'muted'}">${icon(area.icon, 17)}</span>${rowText({ title: area.title, detail })}${when(area.heavy, `<span class="s14 violet fix">${X('Heavy now', 'Painaa nyt')}</span>`)}</button>`
+PAGES.duties = (route, { back, key }) => {
+  const { store } = A, { duties } = store.board
+  const row = duty => {
+    const open = openIn(store, duty)
+    const detail = [open.length ? L('%lld open', open.length) : L('Nothing open'), open.some(t => t.waiting) && L('waiting for a reply'), duty.own && L('no help needed')].filter(Boolean).join(' · ')
+    return `<button class="row" ${tap(() => A.push('duty', duty.id), 'duty.open')}><span class="w22 ${duty.heavy ? 'violet' : 'muted'}">${icon(duty.icon, 17)}</span>${rowText({ title: duty.title, detail })}${when(duty.heavy, `<span class="s14 violet fix">${T('Heavy now')}</span>`)}</button>`
   }
-  return navBar({ back }) + scroll(key, `<div class="page edge v g24"><div class="v g4"><h1 class="t-page">${X('Responsibilities', 'Vastuut')}</h1><p class="s15 w4 muted">${X('Each keeps their own. Both see what’s going on, so either can lend a hand early.', 'Kumpikin pitää omansa. Molemmat näkevät, mitä on kesken, joten toinen ehtii auttaa ajoissa.')}</p></div>
-    ${each([store.partner, store.me], name => { const list = areas.filter(a => a.owner === name); return when(list.length, () => `<div class="v">${heading(name, avatar(name))}${each(list, row)}</div>`) })}
-    ${addRow(areas.length ? D('Add a responsibility', 'Lisää vastuu') : D('Add your first responsibility', 'Lisää ensimmäinen vastuu'), () => A.present('area'), 'area.add')}</div>`)
+  return navBar({ back }) + scroll(key, `<div class="page edge v g24"><div class="v g4"><h1 class="t-page">${T('Responsibilities')}</h1><p class="s15 w4 muted">${T('Each keeps their own. Both see what’s going on, so either can lend a hand early.')}</p></div>
+    ${each([store.partner, store.me], name => { const list = duties.filter(a => a.owner === name); return when(list.length, () => `<div class="v">${heading(name, avatar(name))}${each(list, row)}</div>`) })}
+    ${addRow(duties.length ? L('Add a responsibility') : L('Add your first responsibility'), () => A.present('duty'), 'duty.add')}</div>`)
 }
 
-PAGES.area = ({ id }, { back, key }) => {
-  const { store } = A, area = areaOf(store, id)
-  if (!area) return navBar({ back })
-  const mine = area.owner === store.me, open = openIn(store, area), tags = { ask: D('Would like help', 'Toivoo apua'), own: D('No help needed', 'Ei tarvitse apua') }
-  const row = t => { const waited = t.waiting && between(t.waiting, now()); return `<button class="row" ${tap(() => A.push('task', t.id), 'area.task')}>${rowText({ title: t.title, detail: [t.doing && D('In progress', 'Työn alla'), tags[t.help], t.waiting && (waited ? D(`no reply in ${waited} days`, `ei vastausta ${waited} päivään`) : D('waiting for a reply', 'odottaa vastausta')), t.due && dueDay(t.due)].filter(Boolean).join(' · '), owner: t.owner })}</button>` }
-  const piece = text => `<div class="row"><span class="grow s16 w4">${esc(text)}</span>${mine ? '' : little(D('I’ll do this', 'Hoidan tämän'), () => { const task = newTask(text, store.me, { duty: area.id, helping: area.owner, help: 'show', waiting: null }); store.board.tasks.push(task); store.help.done = { text: D(`You’re on “${text}”.`, `Hoidat: ${text}.`), undo: () => { store.board.tasks = store.board.tasks.filter(t => t !== task) } } }, { id: 'area.piece', off: open.some(t => t.title === text) })}</div>`
-  const toggle = (title, k, tid) => `<button class="h m44 s16 w4" role="switch" aria-checked="${area[k]}" ${tap(() => { area[k] = !area[k]; if (area[k]) area[k === 'own' ? 'heavy' : 'own'] = false }, tid)}><span class="grow">${esc(title)}</span><span class="toggle ${area[k] ? 'on' : ''}"></span></button>`
-  return navBar({ back, end: mine ? iconButton('pencil', L('Edit'), () => A.present('area', { id }), { id: 'area.edit' }) : '' }) + scroll(key, `<div class="page edge v g24"><div class="v g10"><h1 class="t-page">${esc(area.title)}</h1><span class="h g7 s14 w4 muted">${avatar(area.owner)}${esc(area.owner)}${when(area.heavy, `<span class="violet"> · ${X('Heavy now', 'Painaa nyt')}</span>`)}</span>${when(area.about, `<p class="s16 w4">${esc(area.about)}</p>`)}</div>
-    ${when(mine, () => `<div class="panel v">${toggle(D('This is heavy right now', 'Tämä painaa juuri nyt'), 'heavy', 'area.heavy')}${toggle(D('I’ll handle this alone', 'Hoidan tämän itse'), 'own', 'area.own')}</div>`)}
-    ${helpDone(store)}
-    <div class="v">${heading(D('Open', 'Kesken'))}${open.length ? each(open, row) : `<div class="h s15 w4 muted m44">${X('Nothing open', 'Ei mitään kesken')}</div>`}</div>
-    ${when(area.pieces.length, () => `<div class="v">${heading(D('What helps', 'Mikä auttaa'))}${each(area.pieces, piece)}</div>`)}
-    ${when(area.know, () => `<div class="v">${heading(D('Good to know', 'Hyvä tietää'))}<p class="s16 w4 pre">${esc(area.know)}</p></div>`)}</div>`)
+PAGES.duty = ({ id }, { back, key }) => {
+  const { store } = A, duty = areaOf(store, id), s = A.state('duty' + id, { line: null, draft: '' })
+  if (!duty) return navBar({ back }) + emptyView(L('Responsibility removed'), 'person.2')
+  const mine = duty.owner === store.me, open = openIn(store, duty), tags = { ask: L('Would like help'), own: L('No help needed') }
+  const row = t => { const waited = t.waiting ? between(t.waiting, now()) : 0; return `<button class="row" ${tap(() => A.push('task', t.id), 'duty.task')}>${rowText({ title: t.title, detail: upper([t.doing && L('In progress'), tags[t.help], t.waiting && (waited < 1 ? L('waiting for a reply') : waited === 1 ? L('no reply in a day') : L('no reply in %lld days', waited)), t.due && dueDay(t.due)].filter(Boolean).join(' · ')), owner: t.owner })}</button>` }
+  const piece = text => `<div class="h g14" style="min-height:56px"><span class="grow s16 w4">${esc(text)}</span>${mine ? '' : little(L('I’ll do this'), () => takePiece(store, duty, text), { id: 'duty.piece', off: open.some(t => t.title === text) })}</div>`
+  // One or the other: what's heavy isn't handled alone.
+  const set = (k, other) => () => { duty[k] = !duty[k]; if (duty[k]) duty[other] = false }
+  return navBar({ back, end: mine ? iconButton('pencil', L('Edit'), () => A.present('duty', { id }), { id: 'duty.edit' }) : '' }) + scroll(key, `<div class="page edge v g24"><div class="v g10"><h1 class="t-page">${esc(duty.title)}</h1><span class="h g7 s14 w4 muted">${avatar(duty.owner)}${esc(duty.owner)}${when(duty.heavy, `<span class="violet"> · ${T('Heavy now')}</span>`)}</span>${when(duty.about, () => `<p class="s16 w4">${esc(duty.about)}</p>`)}</div>
+    ${when(mine, () => `<div class="panel v">${helpSwitch(L('This is heavy right now'), duty.heavy, set('heavy', 'own'), 'duty.heavy')}${helpSwitch(L('I’ll handle this alone'), duty.own, set('own', 'heavy'), 'duty.own')}</div>`)}
+    ${helpDone(store, id)}
+    <div class="v">${heading(L('Still open'))}${when(!open.length && !s.line, () => `<div class="h s15 w4 muted m44">${T('Nothing open')}</div>`)}${each(open, row)}${when(mine, () => s.line ? newTaskField(s, null, id) : addRow(L('Add a task'), () => { s.line = uid(); s.draft = ''; A.focus = 'newtask' }, 'duty.newtask'))}</div>
+    ${when(duty.pieces.length, () => `<div class="v">${heading(L('What helps'))}${each(duty.pieces, piece)}</div>`)}
+    ${when(duty.know, () => `<div class="v">${heading(L('Good to know'))}<p class="s16 w4 pre">${esc(duty.know)}</p></div>`)}</div>`)
 }
 
-SHEETS.area = { view: ({ id }, sheet) => {
-  const { store } = A, known = id && areaOf(store, id), s = A.state(sheet.id, known ? { title: known.title, about: known.about, pieces: known.pieces.join('\n'), know: known.know } : { title: '', about: '', pieces: '', know: '' })
-  const save = () => { const values = { ...s, title: s.title.trim(), pieces: s.pieces.split('\n').map(t => t.trim()).filter(Boolean) }; known ? Object.assign(known, values) : store.board.duties.push(newArea('', 'person', store.me, values)); A.dismiss() }
-  const box = (k, label, hint, rows) => `<div class="v g6"><span class="s14 muted">${esc(label)}</span>${field({ k: 'area.' + k, id: 'area.' + k, multi: rows > 1, rows, cls: 'list-field', value: s[k], hint, on: v => { s[k] = v } })}</div>`
-  return libraryFrame(sheet.id, known ? L('Edit') : D('New responsibility', 'Uusi vastuu'), box('title', D('Name', 'Nimi'), D('Hobbies', 'Harrastukset'), 1) + box('about', D('What it includes', 'Mitä siihen kuuluu'), D('Signing up, absences, gear', 'Ilmoittautumiset, poissaolot, varusteet'), 2) + box('pieces', D('What would help, one per line', 'Mikä auttaisi, yksi riville'), D('Pack the bag the night before', 'Pakkaa kassi edellisenä iltana'), 3) + box('know', D('Good to know', 'Hyvä tietää'), D('Contacts, sizes, habits', 'Yhteystiedot, koot, tavat'), 2), L('Save'), save, !s.title.trim(), 'area.save')
+/// The few pictures a responsibility can have.
+const DUTY_ICONS = [['house', 'Home'], ['tshirt', 'Clothes'], ['backpack', 'School'], ['gift', 'Gifts'], ['bag', 'Hobbies'], ['heart', 'Health'], ['sun.max', 'Mornings and evenings'], ['sparkles', 'Cleaning'], ['car', 'Car'], ['leaf', 'Garden'], ['pawprint', 'Pets'], ['frying.pan', 'Food'], ['banknote', 'Money'], ['person', 'Person']]
+
+SHEETS.duty = { view: ({ id }, sheet) => {
+  const { store } = A, known = id && areaOf(store, id), from = known || newDuty('', DUTY_ICONS[0][0], store.me)
+  const s = A.state(sheet.id, { title: from.title, icon: from.icon, owner: from.owner, about: from.about, pieces: from.pieces.join('\n'), know: from.know })
+  const save = () => {
+    const values = { ...s, title: s.title.trim(), about: s.about.trim(), know: s.know.trim(), pieces: s.pieces.split('\n').map(t => t.trim()).filter(Boolean) }
+    known ? Object.assign(known, values) : store.board.duties.push(newDuty(values.title, values.icon, values.owner, values))
+    A.dismiss()
+  }
+  const labelled = (label, content) => `<div class="v g6"><span class="s14 muted">${esc(label)}</span>${content}</div>`
+  const box = (k, label, hint, rows) => labelled(label, field({ k: 'duty.' + k, id: 'duty.' + k, multi: rows > 1, rows, cls: 'list-field', value: s[k], hint, on: v => { s[k] = v } }))
+  const icons = `<div class="duty-icons">${each(DUTY_ICONS, ([symbol, name]) => `<button class="${s.icon === symbol ? 'on' : ''}" aria-label="${esc(L(name))}" aria-pressed="${s.icon === symbol}" ${tap(() => { s.icon = symbol }, 'duty.icon.' + symbol)}>${icon(symbol, 19)}</button>`)}</div>`
+  return libraryFrame(sheet.id, known ? L('Edit responsibility') : L('New responsibility'), box('title', L('Name'), L('Hobbies'), 1) + icons + labelled(L('Whose is it?'), segments([[store.me, store.me], [store.partner, store.partner]], s.owner, v => { s.owner = v }, 'duty.owner'))
+    + box('about', L('What it includes'), L('Signing up, absences, gear'), 2) + box('pieces', L('What would help, one per line'), L('Pack the bag the night before'), 3) + box('know', L('Good to know'), L('Contacts, sizes, habits'), 2)
+    + when(known, () => `<button class="h g8 red s15 m44" ${tap(() => confirmBox(L('Delete this responsibility?'), L('Delete responsibility'), () => { store.board.duties = store.board.duties.filter(a => a !== known); A.dismiss() }, L('Its tasks stay.')), 'duty.delete')}>${icon('trash', 16)}${T('Delete responsibility')}</button>`), L('Save'), save, !s.title.trim(), 'duty.save')
 } }
 
 /// Once a week. One marks what weighs, and the other then sees the parts worth taking.
 SHEETS.helpweek = { view: (props, sheet) => {
-  const { store } = A, { help } = store, mine = store.board.duties.filter(a => a.owner === store.me && !a.own), s = A.state(sheet.id, { heavy: mine.filter(a => a.heavy).map(a => a.id), words: help.week.by === store.me ? help.week.words : '', routines: help.week.by === store.me ? help.week.routines ?? [] : [] }), own = store.board.routines.filter(r => r.owner === store.me && !r.paused)
-  const theirs = help.week.by === store.partner, heavy = store.board.duties.filter(a => a.owner === store.partner && a.heavy), list = helpful(store)
-  const send = () => { for (const a of mine) a.heavy = s.heavy.includes(a.id); help.week = { by: store.me, words: s.words.trim(), routines: s.routines }; A.dismiss() }
-  return scroll(sheet.id, `<div class="page v g24" style="padding-top:12px">${sheetTop(D('This week', 'Tämä viikko'))}
-    ${when(theirs, () => `<div class="panel v g10"><span class="h g8 s15">${avatar(store.partner)}${X(`${store.partner}: what’s heavy now`, `${store.partner}: mikä painaa nyt`)}</span><p class="d20">${esc(heavy.length || heavyRoutines(store).length ? [...heavy, ...heavyRoutines(store)].map(a => a.title).join(' · ') : D('Nothing in particular', 'Ei mikään erityisesti'))}</p>${when(help.week.words, `<p class="s16 w4">“${esc(help.week.words)}”</p>`)}</div>`)}
-    ${when(list.length || heavyRoutines(store).length || help.done, () => `<div class="v">${heading(D('Choose what you’ll take', 'Valitse, mihin tartut'))}${helpDone(store)}${each(list.slice(0, 3), helpCard)}${each(heavyRoutines(store), heavyCard)}</div>`)}
-    <div class="v g12">${heading(D('What’s heavy for you right now?', 'Mikä sinua painaa juuri nyt?'))}<div class="h wrap g8">${each(mine, a => { const on = s.heavy.includes(a.id); return `<button class="cap ${on ? 'on' : ''}" aria-pressed="${on}" ${tap(() => { s.heavy = on ? s.heavy.filter(x => x !== a.id) : [...s.heavy, a.id] }, 'week.area')}>${icon(a.icon, 14)}${esc(a.title)}</button>` })}</div>${when(own.length, () => `<span class="detail">${X('Routines', 'Rutiinit')}</span><div class="h wrap g8">${each(own, r => { const on = s.routines.includes(r.id); return `<button class="cap ${on ? 'on' : ''}" aria-pressed="${on}" ${tap(() => { s.routines = on ? s.routines.filter(x => x !== r.id) : [...s.routines, r.id] }, 'week.routine')}>${icon('sparkles', 14)}${esc(r.title)}</button>` })}</div>`)}${field({ k: 'week.words', id: 'week.words', multi: true, rows: 2, cls: 'list-field', value: s.words, hint: D('What would help most? (optional)', 'Mikä auttaisi eniten? (ei pakollinen)'), on: v => { s.words = v } })}<p class="detail">${X(`${store.partner} sees this. Your responsibilities stay yours.`, `${store.partner} näkee tämän. Vastuusi pysyvät sinulla.`)}</p></div>
-    ${primary(L('Done'), send, { ic: 'checkmark', id: 'week.send' })}</div>`)
+  const { store } = A, duties = store.board.duties.filter(a => a.owner === store.me && !a.own), routines = store.board.routines.filter(r => r.owner === store.me && !r.helping && !r.paused)
+  const s = A.state(sheet.id, { heavy: duties.filter(a => a.heavy).map(a => a.id), routines: routines.filter(isHeavy).map(r => r.id), words: weekNote(store, store.me)?.words ?? '' })
+  const said = weekNote(store, store.partner), things = heavyThings(store, store.partner), tasks = helpful(store).slice(0, 3), heavy = heavyRoutines(store), done = helpDone(store)
+  const chip = (k, item, ic, tid) => { const on = s[k].includes(item.id); return `<button class="cap ${on ? 'on' : ''}" aria-pressed="${on}" ${tap(() => { s[k] = on ? s[k].filter(x => x !== item.id) : [...s[k], item.id] }, tid)}>${icon(ic, 14)}${esc(item.title)}</button>` }
+  return scroll(sheet.id, `<div class="page v g24" style="padding-top:12px">${sheetTop(L('This week'))}
+    ${when(said || things.length, () => `<div class="panel v g10"><span class="h g8 s15">${avatar(store.partner)}${T('%@: what’s heavy now', store.partner)}</span><p class="d20">${things.length ? esc(things.join(' · ')) : T('Nothing in particular')}</p>${when(said?.words, () => `<p class="s16 w4">“${esc(said.words)}”</p>`)}</div>`)}
+    ${when(tasks.length || heavy.length || done, () => `<div class="v">${heading(L('Choose what you’ll take'))}${done}${each(tasks, helpCard)}${each(heavy, heavyCard)}</div>`)}
+    <div class="v g12">${heading(L('What’s heavy for you right now?'))}${when(duties.length, () => `<div class="h wrap g8">${each(duties, a => chip('heavy', a, a.icon, 'week.duty'))}</div>`)}${when(routines.length, () => `<span class="detail">${T('Routines')}</span><div class="h wrap g8">${each(routines, r => chip('routines', r, 'sparkles', 'week.routine'))}</div>`)}${field({ k: 'week.words', id: 'week.words', multi: true, rows: 2, cls: 'list-field', value: s.words, hint: L('What would help most? (optional)'), on: v => { s.words = v } })}<p class="detail">${T('%@ sees this. Your responsibilities stay yours.', store.partner)}</p></div>
+    ${primary(L('Done'), () => { tellWeek(store, { ...s, words: s.words.trim() }); A.dismiss() }, { ic: 'checkmark', id: 'week.send' })}</div>`)
 } }

@@ -270,7 +270,10 @@ struct NewTaskRow: View {
 /// the page jumps down by the height of the keyboard.
 struct NewTaskField: View {
     @Environment(NestStore.self) private var store
+    @Environment(\.openPage) private var openPage
     var owner: String? = nil
+    /// The responsibility it's for.
+    var duty: UUID? = nil
     @Binding var adding: Bool
     @State private var draft = ""
     @State private var closing = false
@@ -306,13 +309,13 @@ struct NewTaskField: View {
     private func openDetails() {
         guard let task = save() else { return }
         UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
-        store.path.append(.task(task.id))
+        if let openPage { openPage(.task(task.id)) } else { store.path.append(.task(task.id)) }
     }
 
     @discardableResult private func save() -> NestTask? {
         let text = draft.trimmed
         guard !text.isEmpty else { return nil }
-        let task = NestTask(title: text, owner: owner ?? store.me)
+        let task = NestTask(title: text, owner: owner ?? store.me, duty: duty)
         store.board.tasks.append(task)
         draft = ""
         return task

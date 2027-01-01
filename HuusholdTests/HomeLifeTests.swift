@@ -80,6 +80,7 @@ final class HomeLifeTests: XCTestCase {
         let store = NestStore(ephemeral: true)
         store.board.setup = HomeSetup(bridge: .init(name: "Computer", address: "http://localhost", token: "secret"))
         XCTAssertFalse(store.board.history.contains { $0.record.contains("setup") })
+        store.board.duties = []  // The sample has some.
         store.board.duties = [Duty(title: "Hobbies", owner: store.me)]
         XCTAssertEqual(store.board.history.first?.kind, .added)
         XCTAssertTrue(History.restore(store.board.history[0], in: &store.board))

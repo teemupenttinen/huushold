@@ -18,6 +18,8 @@ const newList = (title, kind = 'checklist', more = {}) => ({
 })
 const newMemory = (text, source, more = {}) => ({ id: uid(), text, source, topic: null, added: null, ...more })
 const newDate = (title, kind, day, more = {}) => ({ id: uid(), title, kind, day, years: KINDS[kind].years, lead: KINDS[kind].lead, notes: '', added: now(), skipped: null, ...more })
+/// The child's clothes, hobbies and so on: what one of the two looks after.
+const newDuty = (title, icon, owner, more = {}) => ({ id: uid(), title, icon, owner, about: '', pieces: [], know: '', heavy: false, own: false, created: now(), ...more })
 const newLine = (author, text, more = {}) => ({ id: uid(), author, text, assistant: false, created: now(), via: '', suggestion: null, actions: null, listID: null, taskID: null, topic: null, replyTo: null, chatName: null, ...more })
 
 const emptyBoard = (first, second) => ({
@@ -80,6 +82,13 @@ function exampleBoard() {
   })
   board.lists = [groceries, lapland, christmas, schedule, past]
   board.memories = [newMemory(L('Pack the car charger for road trips.'), L('Summer cabin · Mikko'))]
+  board.duties = [
+    newDuty(L('Daycare and school'), 'backpack', 'Anna', { about: L('Messages, absences, meetings and forms.'), pieces: [L('Read this week’s messages'), L('Tell them about absences')] }),
+    newDuty(L('Ella’s clothes'), 'tshirt', 'Anna', {
+      about: L('Sizes, what’s missing, buying, and passing on what’s too small.'), pieces: [L('Measure Ella’s height and feet'), L('Take the small ones to the flea market')], know: L('Size 128, shoes 32.'),
+    }),
+    newDuty(L('Cleaning'), 'sparkles', 'Mikko', { about: L('The routines under Household.') }),
+  ]
   const ahead = days => addDays(startOf(now()), days)
   const birthday = ahead(20)
   board.dates = [

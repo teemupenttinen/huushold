@@ -1,6 +1,5 @@
-// A DRAFT, not in the app yet: responsibilities ("Vastuut"), where one keeps theirs and the other sees early where a hand is useful.
-// Everything open is always visible to both. “I’ll do it” only means that no help is needed.
-// It shows only in the Draft views of screens.js, which set store.help. Its texts are here, not in the app's catalog, until it's approved.
+// A DRAFT, not in the app yet: the list of ideas and what the views of other drafts share.
+// It shows only in the Draft views of screens.js. Its texts are here, not in the app's catalog, until it's approved.
 'use strict'
 
 const D = (en, fi) => LANG === 'fi' ? fi : en
@@ -11,10 +10,10 @@ const X = (en, fi) => esc(D(en, fi))
 
 const IDEAS = () => [
   [D('Doing it together', 'Yhdessä tekeminen'), [
-    ['help', D('You could help', 'Voisit auttaa'), D('The suggestions show early where a hand is useful, and why.', 'Ehdotukset näyttävät ajoissa, missä voi auttaa ja miksi.'), 'draft-home'],
-    ['areas', D('Responsibilities', 'Vastuut'), D('Who looks after what, and what it includes.', 'Kumpi huolehtii mistäkin ja mitä siihen kuuluu.'), 'draft-areas'],
+    ['help', D('You could help', 'Voisit auttaa'), D('The suggestions show early where a hand is useful, and why.', 'Ehdotukset näyttävät ajoissa, missä voi auttaa ja miksi.'), 'help'],
+    ['areas', D('Responsibilities', 'Vastuut'), D('Who looks after what, and what it includes.', 'Kumpi huolehtii mistäkin ja mitä siihen kuuluu.'), 'duties'],
     ['open', D('Everything open', 'Kaikki keskeneräinen'), D('Both always see what each is doing.', 'Molemmat näkevät aina, mitä kumpikin tekee.'), 'draft-now-all'],
-    ['weighs', D('What weighs this week', 'Mikä painaa tällä viikolla'), D('Mark a responsibility or a routine, and the other can take it.', 'Merkitse vastuu tai rutiini, niin toinen voi ottaa osan.'), 'draft-week'],
+    ['weighs', D('What weighs this week', 'Mikä painaa tällä viikolla'), D('Mark a responsibility or a routine, and the other can take it.', 'Merkitse vastuu tai rutiini, niin toinen voi ottaa osan.'), 'week-help'],
     ['messages', D('Messages together', 'Viestit yhdessä'), D('Ideas from both, one text, then send.', 'Molempien ideat, yhteinen teksti, sitten lähetys.'), 'draft-messages'],
   ]],
   [D('Cleaning', 'Siivous'), [

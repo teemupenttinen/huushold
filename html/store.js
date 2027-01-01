@@ -299,13 +299,13 @@ class Store {
   start(board, demo) {
     Object.assign(this, {
       board, demo, started: true, joining: null, loadError: null, tab: 'home', path: [], notice: null, shared: [], drafts: {}, finished: null, removedTask: null, removedNote: null, newNote: null,
-      addedEvents: [], ahead: { answered: {}, later: {}, today: [], done: null, writing: false, ideas: [], problem: null }, introduced: false, aiOffered: false, help: null, viewer: null, recap: null, kitchen: null, guides: null, suggested: null, plan: null, briefs: null, brain: null, laundry: null, homefile: null,
+      addedEvents: [], ahead: { answered: {}, later: {}, today: [], done: null, writing: false, ideas: [], problem: null }, introduced: false, aiOffered: false, help: { done: null, later: {} }, viewer: null, recap: null, kitchen: null, guides: null, suggested: null, plan: null, briefs: null, brain: null, laundry: null, homefile: null,
       prefs: { source: 'local', agreed: false, dust: true, reminders: true, devnotes: false, tailored: false, dismissed: [], calendars: [], calendarAccess: 'none', claude: false, sync: false, account: 'setup', ...(this.prefs && !demo ? this.prefs : {}) },
       devNotes: [],
     })
     this.before = this.snapshot()
   }
-  /// `viewer` and `help` are for the Draft views only (views-draft.js).
+  /// `viewer` is for the views that show the other one's iPhone (screens.js).
   get me() { return this.viewer ?? this.board.household.first }
   get partner() { const { first, second } = this.board.household; return this.me === first ? second : first }
   get openLists() { return this.board.lists.filter(l => !l.archived) }
@@ -543,7 +543,7 @@ class Store {
   }
 }
 /// Dates come back from JSON as text.
-const revive = value => JSON.parse(JSON.stringify(value), (key, v) => ['due', 'completed', 'created', 'lastDone', 'started', 'pausedAt', 'archived', 'added'].includes(key) && v ? new Date(v) : v)
+const revive = value => JSON.parse(JSON.stringify(value), (key, v) => ['due', 'completed', 'created', 'lastDone', 'started', 'pausedAt', 'archived', 'added', 'waiting', 'heavy', 'at'].includes(key) && v ? new Date(v) : v)
 
 // MARK: Answers on this iPhone
 

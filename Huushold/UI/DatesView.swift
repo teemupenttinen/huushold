@@ -50,7 +50,7 @@ struct AheadSection: View {
             NestHeading("Suggestions") { refresh }
             if let done = ahead.done { AheadDone(text: done.text) { ahead.undo(in: store) } }
             HelpSuggestions()
-            if ahead.suggestions.isEmpty {
+            if ahead.suggestions.isEmpty && store.helpful.isEmpty && store.heavyRoutines.isEmpty {
                 if ahead.writing {
                     HStack(spacing: 10) {
                         ProgressView()
@@ -73,7 +73,10 @@ struct AheadSection: View {
         }
         .animation(.snappy, value: ahead.suggestions)
         .animation(.snappy, value: ahead.done?.text)
-        .onDisappear { ahead.clearDone() }
+        .onDisappear {
+            ahead.clearDone()
+            store.helping.clearDone()
+        }
         .task(id: stamp) { await store.lookAhead(route: tailored ? route : nil) }
         .sheet(isPresented: $adding) { DateEditor(item: KeyDate(title: "", day: Day.text(.now)), existing: false) }
         .modifier(AheadConsent(shown: $consent, service: route?.via == LocalClaude.via ? "Claude" : "OpenAI"))

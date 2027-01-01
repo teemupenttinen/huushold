@@ -90,6 +90,20 @@ extension Board {
             ] + packed.map { ListItem(title: $0, section: String(localized: "Essentials"), checked: true) })
         b.lists = [groceries, lapland, christmas, schedule, past]
         b.memories = [Memory(text: String(localized: "Pack the car charger for road trips."), source: String(localized: "Summer cabin · Mikko"))]
+        b.duties = [
+            Duty(
+                title: String(localized: "Daycare and school"), icon: "backpack", owner: "Anna",
+                about: String(localized: "Messages, absences, meetings and forms."),
+                pieces: [String(localized: "Read this week’s messages"), String(localized: "Tell them about absences")]),
+            Duty(
+                title: String(localized: "Ella’s clothes"), icon: "tshirt", owner: "Anna",
+                about: String(localized: "Sizes, what’s missing, buying, and passing on what’s too small."),
+                pieces: [String(localized: "Measure Ella’s height and feet"), String(localized: "Take the small ones to the flea market")],
+                know: String(localized: "Size 128, shoes 32.")),
+            Duty(
+                title: String(localized: "Cleaning"), icon: "sparkles", owner: "Mikko",
+                about: String(localized: "The routines under Household.")),
+        ]
         let calendar = Day.calendar
         func ahead(_ days: Int) -> String { Day.text(calendar.date(byAdding: .day, value: days, to: .now)!) }
         b.dates = [

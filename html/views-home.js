@@ -43,12 +43,12 @@ function taskRow(task, onHome = false) {
   const heart = !recent ? '' : canThank(task, store.partner) ? `<button class="tick muted" style="width:32px" aria-label="${T('Thank %@', store.partner)}" ${tap(() => store.thank(task.id), 'task.thank')}>${icon('heart', 17)}</button>` : task.thankedBy && task.completedBy ? `<span class="tick violet" style="width:32px">${icon('heart.fill', 17)}</span>` : ''
   return swipeRow('task' + task.id, [{ t: L('Delete'), icon: 'trash', on: () => store.deleteTask(task.id), id: 'task.delete' }], `<div class="row">${tickButton(done, task.title, () => done ? store.reopen(task.id) : store.complete(task), { id: 'task.tick' })}<button class="grow" ${tap(() => store.path.push({ name: 'task', id: task.id }), 'task.open')}>${rowText({ title: task.title, detail, owner: doer(task), done, trailing: onHome ? '' : taskDetailToday(task) })}</button>${heart}</div>`)
 }
-/// The row being typed in: Return starts the next one, and an empty row ends it.
-function newTaskField(s, owner = null) {
+/// The row being typed in: Return starts the next one, and an empty row ends it. `duty` is the responsibility it's for.
+function newTaskField(s, owner = null, duty = null) {
   const { store } = A
-  const save = () => { const title = s.draft.trim(); s.draft = ''; if (!title) return null; const task = newTask(title, owner ?? store.me); store.board.tasks.push(task); return task }
+  const save = () => { const title = s.draft.trim(); s.draft = ''; if (!title) return null; const task = newTask(title, owner ?? store.me, { duty }); store.board.tasks.push(task); return task }
   const end = () => { save(); s.line = null }
-  return `<div class="h g14" style="min-height:52px">${tickMark(false)}${field({ k: 'newtask', id: 'newtask.field', value: s.draft, hint: L('New task'), cls: 's17', on: v => { s.draft = v }, enter: () => { save() ? A.focus = 'newtask' : end() }, blur: end, empty: end })}${owner ? avatar(owner) : ''}${when(s.draft.trim(), () => `<button class="violet" aria-label="${T('Details')}" ${tap(() => { const task = save(); s.line = null; if (task) store.path.push({ name: 'task', id: task.id }) }, 'newtask.details')}>${icon('info.circle', 20)}</button>`)}</div>`
+  return `<div class="h g14" style="min-height:52px">${tickMark(false)}${field({ k: 'newtask', id: 'newtask.field', value: s.draft, hint: L('New task'), cls: 's17', on: v => { s.draft = v }, enter: () => { save() ? A.focus = 'newtask' : end() }, blur: end, empty: end })}${owner ? avatar(owner) : ''}${when(s.draft.trim(), () => `<button class="violet" aria-label="${T('Details')}" ${tap(() => { const task = save(); s.line = null; if (task) A.push('task', task.id) }, 'newtask.details')}>${icon('info.circle', 20)}</button>`)}</div>`
 }
 function taskBars() {
   const { store } = A, finished = store.finished && store.find('task', store.finished)
@@ -64,7 +64,7 @@ function aheadSection() {
   const refresh = `<button class="h g6 m44 s14 ${ahead.writing ? 'muted' : 'violet'}" ${ahead.writing ? 'disabled' : ''} aria-label="${T('Refresh suggestions')}" ${tap(() => { s.refreshed = true; prefs.tailored ? AI.lookAhead(app) : store.lookAgain() }, 'ahead.refresh')}>${ahead.writing ? '' : icon('arrow.clockwise', 13, '', 2)}${ahead.writing ? T('Looking…') : T('Refresh')}</button>`
   return `<div class="v">${heading(L('Suggestions'), refresh)}
     ${when(ahead.done, () => `<div class="h base g12" style="padding-bottom:12px"><span class="w22 muted">${icon('checkmark', 14, '', 2)}</span><span class="grow s15 w4 muted">${esc(ahead.done.text)}</span><button class="violet s15 m44" ${tap(() => { const { undo } = ahead.done; ahead.done = null; undo() }, 'ahead.undo')}>${T('Undo')}</button></div>`)}
-    ${helpAhead(store)}${when(!list.length && !(store.help && (helpful(store).length || heavyRoutines(store).length)), () => ahead.writing ? `<div class="h g10 m44 s15 w4 muted">${spinner}${T('Seeing what’s coming…')}</div>` : `<div class="h s15 w4 muted" style="min-height:36px">${T('No suggestions')}</div>`)}
+    ${helpAhead(store)}${when(!list.length && !helpful(store).length && !heavyRoutines(store).length, () => ahead.writing ? `<div class="h g10 m44 s15 w4 muted">${spinner}${T('Seeing what’s coming…')}</div>` : `<div class="h s15 w4 muted" style="min-height:36px">${T('No suggestions')}</div>`)}
     <div class="v g4">${each(list, aheadCard)}</div>
     ${when(s.refreshed && prefs.tailored && !ahead.writing && ahead.problem, () => `<p class="detail">${T('The last try didn’t work. %@', ahead.problem)}</p>`)}
     ${when(intro && !ahead.writing, () => `<div class="panel v g12" style="margin-top:8px"><p class="s15 w4 muted">${T('Save birthdays, the car inspection, insurance renewals and passports. Huushold brings each one up early enough to act on.')}</p><div class="h g8">${little(L('Add a date'), () => A.present('date', {}), { dark: true })}${little(L('Not now'), () => { store.introduced = true })}</div></div>`)}
@@ -149,9 +149,10 @@ SHEETS.task = { view: ({ id }, sheet) => {
   const t = s.task, common = ['', 'd1', 'd7', 'd14', 'm1', 'm12'], value = rhythm(t)
   const choices = [...common, ...(value[0] === 'm' && !common.includes(value) ? [value] : [])]
   if (value[0] === 'd' && !common.includes(value)) s.custom = true
-  return formSheet(sheet.id, { title: L('Edit task'), save: { t: L('Save'), off: !t.title.trim(), on: () => Object.assign(task, t) }, form: cells([
+  return formSheet(sheet.id, { title: L('Edit task'), save: { t: L('Save'), off: !t.title.trim(), on: () => { if (t.owner !== task.owner) t.helping = null; Object.assign(task, t) } }, form: cells([
     cellField({ k: 'title', value: t.title, hint: L('Title'), on: v => { t.title = v } }), cellField({ k: 'notes', value: t.notes, hint: L('Description'), multi: true, rows: 3, on: v => { t.notes = v } }),
     cellPicker(L('Owner'), [[store.me, store.me], [store.partner, store.partner]], t.owner, v => { t.owner = v }),
+    store.board.duties.length && cellPicker(L('Responsibility'), [[null, L('None')], ...store.board.duties.map(a => [a.id, a.title])], areaOf(store, t.duty)?.id ?? null, v => { t.duty = v }, { id: 'task.duty' }),
     cellPicker(L('Note'), [[null, L('None')], ...store.board.lists.filter(l => !l.archived || l.id === t.listID).map(l => [l.id, l.title])], t.listID, v => { t.listID = v }),
     cellToggle(L('Set a due date'), t.due, on => { t.due = on ? nextHour() : null }, { id: 'task.due' }), t.due && cellDate(L('Due'), 'due', t.due, v => { t.due = v }),
   ]) + when(!t.completed, () => cells([
