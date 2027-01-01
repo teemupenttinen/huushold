@@ -582,6 +582,36 @@
         }
       }
     },
+    "%lld min, or only 5. Everything you need is listed." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld min tai vain 5. Ohje kertoo, mitä tarvitset."
+          }
+        }
+      }
+    },
+    "%lld min. Everything you need is listed." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld min. Ohje kertoo, mitä tarvitset."
+          }
+        }
+      }
+    },
+    "%lld minutes a week, besides the daily things." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Viikossa %lld minuuttia päivittäisten lisäksi."
+          }
+        }
+      }
+    },
     "%lld note items changed" : {
       "localizations" : {
         "fi" : {
@@ -951,6 +981,16 @@
         }
       }
     },
+    "2 cloths" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "2 liinaa"
+          }
+        }
+      }
+    },
     "2 months before" : {
       "localizations" : {
         "fi" : {
@@ -1001,12 +1041,32 @@
         }
       }
     },
+    "A box for what’s left over" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Laatikko ylijääville"
+          }
+        }
+      }
+    },
     "A calendar event wasn’t found on this iPhone. If still there, delete it in the Calendar app on the phone that added it." : {
       "localizations" : {
         "fi" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Kalenteritapahtumaa ei löytynyt tästä iPhonesta. Jos se on yhä olemassa, poista se Kalenteri-apissa siinä puhelimessa, jolla se lisättiin."
+          }
+        }
+      }
+    },
+    "A child can help" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lapsi voi auttaa"
           }
         }
       }
@@ -1021,6 +1081,106 @@
         }
       }
     },
+    "A damp cloth and a drop of dish soap." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kostea liina ja tippa astianpesuainetta."
+          }
+        }
+      }
+    },
+    "A damp cloth is enough." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kostea liina riittää."
+          }
+        }
+      }
+    },
+    "A damp cloth, from the top down." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kostea liina, ylhäältä alas."
+          }
+        }
+      }
+    },
+    "A damp cloth, then a dry one." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kostea liina, sitten kuiva."
+          }
+        }
+      }
+    },
+    "A damp mop and only a drop of dish soap. Less water on wood." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nihkeä moppi ja vain tippa astianpesuainetta. Puulle vähemmän vettä."
+          }
+        }
+      }
+    },
+    "A damp mop, from the back towards the door." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nihkeä moppi, perältä ovelle päin."
+          }
+        }
+      }
+    },
+    "A drop in warm water, then rinse" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tippa lämpimään veteen, huuhtele lopuksi"
+          }
+        }
+      }
+    },
+    "A drop of dish soap in warm water, then dry." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tippa astianpesuainetta lämpimään veteen, kuivaa lopuksi."
+          }
+        }
+      }
+    },
+    "A drop of dish soap in warm water. Rinse and wipe dry." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tippa astianpesuainetta lämpimään veteen. Huuhtele ja kuivaa."
+          }
+        }
+      }
+    },
+    "A drop of dish soap in warm water. The grease is mostly here." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tippa astianpesuainetta lämpimään veteen. Rasva on enimmäkseen tässä."
+          }
+        }
+      }
+    },
     "A home for the things\nyou do together." : {
       "localizations" : {
         "fi" : {
@@ -1031,12 +1191,32 @@
         }
       }
     },
+    "A loose filter lets crumbs into the pump." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Löysä suodatin päästää murut pumppuun."
+          }
+        }
+      }
+    },
     "A photo" : {
       "localizations" : {
         "fi" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Kuva"
+          }
+        }
+      }
+    },
+    "A short while only, rinse at once" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vain hetki, huuhtele heti"
           }
         }
       }
@@ -1077,6 +1257,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tehtävästä"
+          }
+        }
+      }
+    },
+    "Acid eats into the stone" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Happo syövyttää kiveä"
+          }
+        }
+      }
+    },
+    "Acidic. For limescale." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hapan. Kalkkiin."
           }
         }
       }
@@ -1421,6 +1621,16 @@
         }
       }
     },
+    "Add something ready-made" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lisää valmiista"
+          }
+        }
+      }
+    },
     "Add step" : {
       "localizations" : {
         "fi" : {
@@ -1497,6 +1707,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Lisää kalenteriin"
+          }
+        }
+      }
+    },
+    "Add to groceries" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lisää ostoksiin"
           }
         }
       }
@@ -1741,6 +1961,16 @@
         }
       }
     },
+    "All done" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kaikki tehty"
+          }
+        }
+      }
+    },
     "All done today" : {
       "localizations" : {
         "fi" : {
@@ -1850,6 +2080,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "On jo muistissa"
+          }
+        }
+      }
+    },
+    "Also when there are only 5 minutes" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Myös kun aikaa on 5 minuuttia"
           }
         }
       }
@@ -1994,6 +2234,26 @@
         }
       }
     },
+    "Around the handles" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vetimien ympäriltä"
+          }
+        }
+      }
+    },
+    "As much as the package says." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pakkauksen ohjeen mukaan."
+          }
+        }
+      }
+    },
     "As routines come due, freshness drops and dust gathers. This setting only affects this iPhone." : {
       "localizations" : {
         "fi" : {
@@ -2124,6 +2384,16 @@
         }
       }
     },
+    "At %@" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klo %@"
+          }
+        }
+      }
+    },
     "At start" : {
       "localizations" : {
         "fi" : {
@@ -2177,12 +2447,52 @@
         }
       }
     },
+    "Baking soda" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ruokasooda"
+          }
+        }
+      }
+    },
     "Bathroom" : {
       "localizations" : {
         "fi" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Kylpyhuone"
+          }
+        }
+      }
+    },
+    "Bathroom cleaner" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kylpyhuoneen puhdistusaine"
+          }
+        }
+      }
+    },
+    "Bathroom cleaner on limescale. Not on marble." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kylpyhuoneen puhdistusaine kalkkiin. Ei marmorille."
+          }
+        }
+      }
+    },
+    "Bathroom sink" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lavuaari"
           }
         }
       }
@@ -2197,12 +2507,52 @@
         }
       }
     },
+    "Before the next trip to the shop." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ennen seuraavaa kauppareissua."
+          }
+        }
+      }
+    },
+    "Behind things" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tavaroiden takaa"
+          }
+        }
+      }
+    },
+    "Bin bag" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Roskapussi"
+          }
+        }
+      }
+    },
     "Birthday" : {
       "localizations" : {
         "fi" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Syntymäpäivä"
+          }
+        }
+      }
+    },
+    "Boil clean water once before you make tea." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keitä puhdas vesi kerran ennen teetä."
           }
         }
       }
@@ -2290,6 +2640,36 @@
         }
       }
     },
+    "Brush and dustpan." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Harja ja rikkalapio."
+          }
+        }
+      }
+    },
+    "Brush and flush. Wipe the outside with its own cloth." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Harjaa ja huuhdo. Pyyhi ulkopinta omalla liinalla."
+          }
+        }
+      }
+    },
+    "Bucket" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ämpäri"
+          }
+        }
+      }
+    },
     "Butter" : {
       "localizations" : {
         "fi" : {
@@ -2306,6 +2686,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Osta postimerkkejä"
+          }
+        }
+      }
+    },
+    "By day" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Päivittäin"
+          }
+        }
+      }
+    },
+    "By room" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Huoneittain"
+          }
+        }
+      }
+    },
+    "Cabinet doors" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kaapinovet"
+          }
+        }
+      }
+    },
+    "Cabinets next to the hob" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lieden viereiset kaapit"
           }
         }
       }
@@ -2346,6 +2766,66 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Kalenterit Koti-näkymässä"
+          }
+        }
+      }
+    },
+    "Can eat into the stone" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voi syövyttää kiveä"
+          }
+        }
+      }
+    },
+    "Can I use this here?" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Käykö tämä aine tähän?"
+          }
+        }
+      }
+    },
+    "Can scratch a shiny tile. Try a hidden spot" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voi naarmuttaa kiiltävää. Kokeile piiloon"
+          }
+        }
+      }
+    },
+    "Can scratch the chrome" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voi naarmuttaa kromia"
+          }
+        }
+      }
+    },
+    "Can scratch the glass" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voi naarmuttaa lasia"
+          }
+        }
+      }
+    },
+    "Can scratch the stone" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voi naarmuttaa kiveä"
           }
         }
       }
@@ -2436,6 +2916,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Vaihda lakanat"
+          }
+        }
+      }
+    },
+    "Change the toilet freshener" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vaihda WC-raikastin"
           }
         }
       }
@@ -2660,6 +3150,16 @@
         }
       }
     },
+    "Children’s room" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lastenhuone"
+          }
+        }
+      }
+    },
     "Chilled" : {
       "localizations" : {
         "fi" : {
@@ -2790,6 +3290,16 @@
         }
       }
     },
+    "Citric acid" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sitruunahappo"
+          }
+        }
+      }
+    },
     "Claude on this Mac" : {
       "localizations" : {
         "fi" : {
@@ -2806,6 +3316,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Macisi Claude ei voinut vastata. Syy näkyy sillan pääteikkunassa."
+          }
+        }
+      }
+    },
+    "Clean sheets" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Puhtaat lakanat"
+          }
+        }
+      }
+    },
+    "Clean the bathroom" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Siivoa kylpyhuone"
+          }
+        }
+      }
+    },
+    "Clean the dishwasher filter" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Puhdista tiskikoneen suodatin"
           }
         }
       }
@@ -2879,6 +3419,16 @@
         }
       }
     },
+    "Clear the top" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tyhjennä taso"
+          }
+        }
+      }
+    },
     "Clementines" : {
       "localizations" : {
         "fi" : {
@@ -2905,6 +3455,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sulje haku"
+          }
+        }
+      }
+    },
+    "Cloth" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Liina"
           }
         }
       }
@@ -3205,6 +3765,26 @@
         }
       }
     },
+    "Count the eggs and the yoghurts." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Laskea munat ja jogurtit."
+          }
+        }
+      }
+    },
+    "Counted from when it was last ticked. Good for things that run out." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lasketaan siitä, kun se viimeksi kuitattiin. Sopii asioille, jotka loppuvat."
+          }
+        }
+      }
+    },
     "Create a key at platform.openai.com. Questions you send with it are billed to that OpenAI account, not to a ChatGPT subscription. The key stays in this iPhone’s Keychain and is never shared with your household." : {
       "localizations" : {
         "fi" : {
@@ -3325,6 +3905,16 @@
         }
       }
     },
+    "Crumbs under the table" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Murut pöydän alta"
+          }
+        }
+      }
+    },
     "Daily" : {
       "localizations" : {
         "fi" : {
@@ -3341,6 +3931,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Päivittäiset ehdotukset: %@"
+          }
+        }
+      }
+    },
+    "Damp cloth" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kostea liina"
           }
         }
       }
@@ -3928,6 +4528,16 @@
         }
       }
     },
+    "Dish soap" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Astianpesuaine"
+          }
+        }
+      }
+    },
     "Dismiss" : {
       "localizations" : {
         "fi" : {
@@ -4018,6 +4628,26 @@
         }
       }
     },
+    "Drain" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lattiakaivo"
+          }
+        }
+      }
+    },
+    "Dry cloth" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kuiva liina"
+          }
+        }
+      }
+    },
     "Due" : {
       "localizations" : {
         "fi" : {
@@ -4048,12 +4678,42 @@
         }
       }
     },
+    "Dust and tidy" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pölyt ja tavarat"
+          }
+        }
+      }
+    },
     "Dust on the screen" : {
       "localizations" : {
         "fi" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Pöly näytöllä"
+          }
+        }
+      }
+    },
+    "Dust the low shelves with a sock on the hand." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pyyhkiä matalat hyllyt sukka kädessä."
+          }
+        }
+      }
+    },
+    "Dust the surfaces" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pyyhi pölyt"
           }
         }
       }
@@ -4134,6 +4794,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Muokkaa päivää"
+          }
+        }
+      }
+    },
+    "Edit the instructions" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Muokkaa ohjetta"
+          }
+        }
+      }
+    },
+    "Edit the routine" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Muokkaa rutiinia"
           }
         }
       }
@@ -4298,6 +4978,16 @@
         }
       }
     },
+    "Evening round" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Iltakierros"
+          }
+        }
+      }
+    },
     "Every %lld days" : {
       "localizations" : {
         "fi" : {
@@ -4348,12 +5038,32 @@
         }
       }
     },
+    "Every day, along the way" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Joka päivä muun ohessa"
+          }
+        }
+      }
+    },
     "Every month" : {
       "localizations" : {
         "fi" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Joka kuukausi"
+          }
+        }
+      }
+    },
+    "Every so many days" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Päivien välein"
           }
         }
       }
@@ -4454,6 +5164,26 @@
         }
       }
     },
+    "Fine" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Käy"
+          }
+        }
+      }
+    },
+    "Fine outside. Toilet cleaner inside" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Käy ulkopintaan. Sisälle WC-puhdistusaine"
+          }
+        }
+      }
+    },
     "Finish check-in" : {
       "localizations" : {
         "fi" : {
@@ -4474,12 +5204,42 @@
         }
       }
     },
+    "Finish the toilet" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pönttö loppuun"
+          }
+        }
+      }
+    },
     "First aid kit" : {
       "localizations" : {
         "fi" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ensiapulaukku"
+          }
+        }
+      }
+    },
+    "Floor" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lattia"
+          }
+        }
+      }
+    },
+    "Floor clear" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lattia tyhjäksi"
           }
         }
       }
@@ -4500,6 +5260,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ruoka ja perhe"
+          }
+        }
+      }
+    },
+    "For the inside of the toilet only." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vain pöntön sisäpintaan."
           }
         }
       }
@@ -4554,6 +5324,16 @@
         }
       }
     },
+    "Free" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vapaa"
+          }
+        }
+      }
+    },
     "Fresh produce" : {
       "localizations" : {
         "fi" : {
@@ -4590,6 +5370,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Muistista"
+          }
+        }
+      }
+    },
+    "From the bottom of the machine. It usually turns open." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Koneen pohjalta. Se aukeaa yleensä kiertämällä."
+          }
+        }
+      }
+    },
+    "From the far end towards the door." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Perältä ovelle päin."
+          }
+        }
+      }
+    },
+    "From the top down" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ylhäältä alas"
           }
         }
       }
@@ -4694,6 +5504,46 @@
         }
       }
     },
+    "Glass and tiles" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lasi ja kaakelit"
+          }
+        }
+      }
+    },
+    "Glazed tiles" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lasitetut kaakelit"
+          }
+        }
+      }
+    },
+    "Gloves" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hanskat"
+          }
+        }
+      }
+    },
+    "Go through the fridge" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Käy jääkaappi läpi"
+          }
+        }
+      }
+    },
     "Good to know, like sizes and wishes" : {
       "localizations" : {
         "fi" : {
@@ -4720,6 +5570,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ruokaostokset tai muu kodin muistio, josta voi merkitä asioita tehdyiksi."
+          }
+        }
+      }
+    },
+    "Grout" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saumat"
           }
         }
       }
@@ -4780,6 +5640,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Kuule kodin tehtävät ja rutiinit, jotka ovat vuorossa tänään."
+          }
+        }
+      }
+    },
+    "Heat and leave it" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kuumenna ja anna vaikuttaa"
           }
         }
       }
@@ -4850,6 +5720,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Historia säilyy 180 päivää. Aiempia versioita voi palauttaa 30 päivän ajan."
+          }
+        }
+      }
+    },
+    "Hob, hood and nearest cabinets" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Liesi, tuuletin ja lähikaapit"
           }
         }
       }
@@ -4940,6 +5820,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Paljonko teillä on aikaa?"
+          }
+        }
+      }
+    },
+    "How much time" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kuinka paljon aikaa"
           }
         }
       }
@@ -5197,6 +6087,16 @@
         }
       }
     },
+    "In an hour" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tunnin päästä"
+          }
+        }
+      }
+    },
     "In Ask Huushold, open the ⋯ menu and choose “Use my OpenAI key” under “Answers from”. Huushold then adds, changes, completes and deletes tasks, notes, routines and memories for you, and lists every change under its reply with Undo. Each question sends that chat’s tasks, notes and archived notes, routines, areas and memory to OpenAI." : {
       "localizations" : {
         "fi" : {
@@ -5227,6 +6127,16 @@
         }
       }
     },
+    "In this order" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tässä järjestyksessä"
+          }
+        }
+      }
+    },
     "Include %@" : {
       "localizations" : {
         "fi" : {
@@ -5247,6 +6157,16 @@
         }
       }
     },
+    "Instructions" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ohje"
+          }
+        }
+      }
+    },
     "Insurance" : {
       "localizations" : {
         "fi" : {
@@ -5257,12 +6177,32 @@
         }
       }
     },
+    "Into their boxes and rack." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Laatikoihin ja telineeseen."
+          }
+        }
+      }
+    },
     "Invite or manage partner" : {
       "localizations" : {
         "fi" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Kutsu kumppani tai hallitse jakoa"
+          }
+        }
+      }
+    },
+    "Is there still some left?" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Onko sitä vielä jäljellä?"
           }
         }
       }
@@ -5293,6 +6233,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Kohteet"
+          }
+        }
+      }
+    },
+    "It’s done" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tehty"
           }
         }
       }
@@ -5460,6 +6410,36 @@
         }
       }
     },
+    "Kitchen tops and table" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tasot ja ruokapöytä"
+          }
+        }
+      }
+    },
+    "Lamps and windowsills" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lamput ja ikkunalaudat"
+          }
+        }
+      }
+    },
+    "Lamps only when they’re off and cool." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lamput vain sammutettuina ja viileinä."
+          }
+        }
+      }
+    },
     "Lapland trip" : {
       "localizations" : {
         "fi" : {
@@ -5541,6 +6521,16 @@
         }
       }
     },
+    "Leave it in for as long as the label says" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anna vaikuttaa pakkauksen ohjeen mukaan"
+          }
+        }
+      }
+    },
     "Leave out %@" : {
       "localizations" : {
         "fi" : {
@@ -5577,6 +6567,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tähteitä ja lautapelejä"
+          }
+        }
+      }
+    },
+    "Leftovers first. Rinse the jars for recycling." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ensin tähteet. Huuhtele purkit kierrätykseen."
           }
         }
       }
@@ -5637,6 +6637,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Päästä irti, kun olet valmis, tai peru liu’uttamalla pois"
+          }
+        }
+      }
+    },
+    "Let the hob cool" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anna lieden jäähtyä"
+          }
+        }
+      }
+    },
+    "Lift out the hair." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Poista hiukset."
+          }
+        }
+      }
+    },
+    "Lift the filter out" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nosta suodatin irti"
+          }
+        }
+      }
+    },
+    "Lift the small things off the floor." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nostaa pienet tavarat lattialta."
           }
         }
       }
@@ -5791,12 +6831,42 @@
         }
       }
     },
+    "Lots of water, then the squeegee." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Runsaasti vettä, sitten lasta."
+          }
+        }
+      }
+    },
+    "Lukewarm water and a few drops of dish soap." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Haaleaa vettä ja muutama tippa astianpesuainetta."
+          }
+        }
+      }
+    },
     "Made a note “%@” with %@" : {
       "localizations" : {
         "fi" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tehty muistio ”%@”: %@"
+          }
+        }
+      }
+    },
+    "Made for the toilet only" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tarkoitettu vain pönttöön"
           }
         }
       }
@@ -5867,6 +6937,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Hallitse käyttöä"
+          }
+        }
+      }
+    },
+    "Marble and limestone" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marmori ja kalkkikivi"
           }
         }
       }
@@ -5961,6 +7041,86 @@
         }
       }
     },
+    "Mirror" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Peili"
+          }
+        }
+      }
+    },
+    "Missing things to the groceries" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Puuttuvat ostoslistalle"
+          }
+        }
+      }
+    },
+    "Mop" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Moppi"
+          }
+        }
+      }
+    },
+    "Mop the floors" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pese lattiat"
+          }
+        }
+      }
+    },
+    "Move things to one end." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Siirrä tavarat toiseen päähän."
+          }
+        }
+      }
+    },
+    "Move up" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Siirrä ylemmäs"
+          }
+        }
+      }
+    },
+    "Never mix chlorine with other cleaners, acids above all. It makes a poisonous gas." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Älä koskaan sekoita klooria muihin pesuaineisiin, etenkään happamiin. Siitä syntyy myrkyllistä kaasua."
+          }
+        }
+      }
+    },
+    "New freshener" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uusi raikastin"
+          }
+        }
+      }
+    },
     "New message" : {
       "localizations" : {
         "fi" : {
@@ -5991,12 +7151,62 @@
         }
       }
     },
+    "No instructions yet. Write them once, and neither of you has to think about it again." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ohjetta ei vielä ole. Kun se on kerran tehty, kummankaan ei tarvitse enää miettiä."
+          }
+        }
+      }
+    },
     "No suggestions" : {
       "localizations" : {
         "fi" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ei ehdotuksia"
+          }
+        }
+      }
+    },
+    "Not here" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ei"
+          }
+        }
+      }
+    },
+    "Not together with other cleaners" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ei yhdessä muiden aineiden kanssa"
+          }
+        }
+      }
+    },
+    "Nothing here yet. Add what suits you with one tap, and change it as you like." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Täällä ei ole vielä mitään. Lisää sopivat yhdellä napautuksella ja muuta niitä mieleiseksi."
+          }
+        }
+      }
+    },
+    "On weekdays" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Viikonpäivinä"
           }
         }
       }
@@ -6021,12 +7231,92 @@
         }
       }
     },
+    "One box for everything is quickest." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yksi laatikko kaikelle on nopein."
+          }
+        }
+      }
+    },
+    "One thing per line" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yksi asia riville"
+          }
+        }
+      }
+    },
+    "One window at a time" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yksi ikkuna kerrallaan"
+          }
+        }
+      }
+    },
+    "One wipe." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yksi pyyhkäisy."
+          }
+        }
+      }
+    },
+    "Only 5 minutes" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vain 5 minuuttia"
+          }
+        }
+      }
+    },
+    "Only a drop, then wipe dry" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vain tippa, kuivaa lopuksi"
+          }
+        }
+      }
+    },
+    "Only the dry cloth, no cleaner." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vain kuiva liina, ei pesuainetta."
+          }
+        }
+      }
+    },
     "Open Ask" : {
       "localizations" : {
         "fi" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Avaa Kysy-näkymä"
+          }
+        }
+      }
+    },
+    "Open the door" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avaa ovi"
           }
         }
       }
@@ -6041,12 +7331,122 @@
         }
       }
     },
+    "Our own notes" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Omat huomiot"
+          }
+        }
+      }
+    },
     "Our weeks" : {
       "localizations" : {
         "fi" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Viikkomme"
+          }
+        }
+      }
+    },
+    "Out with what has gone off" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vie pois pilaantuneet"
+          }
+        }
+      }
+    },
+    "Porcelain sink" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Posliinilavuaari"
+          }
+        }
+      }
+    },
+    "Pull dry" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vedä kuivaksi"
+          }
+        }
+      }
+    },
+    "Put it back tight" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Laita tiukasti takaisin"
+          }
+        }
+      }
+    },
+    "Put on the clean ones" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Laita puhtaat"
+          }
+        }
+      }
+    },
+    "Put the new one in" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Laita uusi"
+          }
+        }
+      }
+    },
+    "Put the pillows in place." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Laittaa tyynyt paikoilleen."
+          }
+        }
+      }
+    },
+    "Put the toys in their boxes, racing the timer." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kerätä lelut laatikoihin kilpaa ajastimen kanssa."
+          }
+        }
+      }
+    },
+    "Put the toys in their boxes." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kerätä lelut laatikoihin."
+          }
+        }
+      }
+    },
+    "Put them aside when you notice them." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Laita sivuun, kun huomaat."
           }
         }
       }
@@ -6067,6 +7467,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Päivitä ehdotukset"
+          }
+        }
+      }
+    },
+    "Remove the step" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Poista vaihe"
           }
         }
       }
@@ -6101,12 +7511,82 @@
         }
       }
     },
+    "Rhythm" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rytmi"
+          }
+        }
+      }
+    },
+    "Rinse" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Huuhtele"
+          }
+        }
+      }
+    },
+    "Rinse and dry" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Huuhtele ja kuivaa"
+          }
+        }
+      }
+    },
+    "Rinse and wipe dry" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Huuhtele ja kuivaa"
+          }
+        }
+      }
+    },
+    "Rinse well" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Huuhtele hyvin"
+          }
+        }
+      }
+    },
+    "Rub gently" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hankaa kevyesti"
+          }
+        }
+      }
+    },
     "Save as a note" : {
       "localizations" : {
         "fi" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tallenna muistioksi"
+          }
+        }
+      }
+    },
+    "Save the instructions" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tallenna ohje"
           }
         }
       }
@@ -6121,12 +7601,72 @@
         }
       }
     },
+    "Scours gently." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hankaa kevyesti."
+          }
+        }
+      }
+    },
+    "Screens" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Näytöt"
+          }
+        }
+      }
+    },
+    "Send a reminder" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Muistuta"
+          }
+        }
+      }
+    },
     "sent the message %@" : {
       "localizations" : {
         "fi" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "lähetti viestin %@"
+          }
+        }
+      }
+    },
+    "Sheet first, then pillows and duvets." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ensin aluslakana, sitten tyynyt ja peitot."
+          }
+        }
+      }
+    },
+    "Shelves and windowsill" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hyllyt ja ikkunalauta"
+          }
+        }
+      }
+    },
+    "Shelves first, low tables last." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ensin hyllyt, viimeiseksi matalat pöydät."
           }
         }
       }
@@ -6141,6 +7681,106 @@
         }
       }
     },
+    "Show the plan" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Näytä ohjelma"
+          }
+        }
+      }
+    },
+    "Shower glass" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suihkun lasi"
+          }
+        }
+      }
+    },
+    "Shower glass and drain" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suihkun lasit ja lattiakaivo"
+          }
+        }
+      }
+    },
+    "Shower glass dry" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suihkun lasit kuiviksi"
+          }
+        }
+      }
+    },
+    "Sink and tap" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lavuaari ja hana"
+          }
+        }
+      }
+    },
+    "So the air moves." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ilma pääsee vaihtumaan."
+          }
+        }
+      }
+    },
+    "So the edges don’t swell." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ettei reuna turpoa."
+          }
+        }
+      }
+    },
+    "Soft brush" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pehmeä harja"
+          }
+        }
+      }
+    },
+    "Something that runs out" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tarvike, joka loppuu"
+          }
+        }
+      }
+    },
+    "Squeegee" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lasta"
+          }
+        }
+      }
+    },
     "started the message %@" : {
       "localizations" : {
         "fi" : {
@@ -6151,12 +7791,152 @@
         }
       }
     },
+    "Step options" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vaiheen valinnat"
+          }
+        }
+      }
+    },
+    "Still some left" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vielä jäljellä"
+          }
+        }
+      }
+    },
+    "Straight into the bin." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suoraan roskiin."
+          }
+        }
+      }
+    },
+    "Straight into the washing machine." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suoraan pesukoneeseen."
+          }
+        }
+      }
+    },
+    "Strip the bed" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Riisu sänky"
+          }
+        }
+      }
+    },
+    "Such as Fairy. Takes off grease, not limescale." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esim. Fairy. Irrottaa rasvan, ei kalkkia."
+          }
+        }
+      }
+    },
+    "Such as taking the towels to the laundry" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esim. viedä pyyhkeet pyykkiin"
+          }
+        }
+      }
+    },
+    "Such as where the cloths are" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esim. missä liinat ovat"
+          }
+        }
+      }
+    },
+    "Suggest instructions" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ehdota ohjetta"
+          }
+        }
+      }
+    },
+    "Take the old one out" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Poista vanha"
+          }
+        }
+      }
+    },
+    "Take the towels to the laundry. Cleaners stay with the adults." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Viedä pyyhkeet pyykkiin. Pesuaineet pysyvät aikuisilla."
+          }
+        }
+      }
+    },
+    "Take these" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ota nämä esiin"
+          }
+        }
+      }
+    },
     "Take turns from now on?" : {
       "localizations" : {
         "fi" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Vuorotellaanko tästä lähtien?"
+          }
+        }
+      }
+    },
+    "Takes off limescale. Rinse well" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Irrottaa kalkin. Huuhtele hyvin"
+          }
+        }
+      }
+    },
+    "Taps" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hanat"
           }
         }
       }
@@ -9230,6 +11010,16 @@
         }
       }
     },
+    "That’s already enough for a day." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se riittää jo päivälle."
+          }
+        }
+      }
+    },
     "the details of %@" : {
       "localizations" : {
         "fi" : {
@@ -9270,6 +11060,26 @@
         }
       }
     },
+    "The hood from below" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tuuletin alta"
+          }
+        }
+      }
+    },
+    "The kettle and the toaster too." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Myös vedenkeittimen ja paahtimen alta."
+          }
+        }
+      }
+    },
     "The key couldn’t be checked. Try again in a moment." : {
       "localizations" : {
         "fi" : {
@@ -9296,6 +11106,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Avainta ei voitu tallentaa tähän iPhoneen."
+          }
+        }
+      }
+    },
+    "The label on the bottle and the surface’s own care instructions come first." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pakkauksen ohje ja pinnan oma hoito-ohje menevät aina tämän edelle."
+          }
+        }
+      }
+    },
+    "The last one was changed %lld days ago." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Edellinen vaihdettiin %lld päivää sitten."
+          }
+        }
+      }
+    },
+    "The last one was changed %lld weeks ago." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Edellinen vaihdettiin %lld viikkoa sitten."
+          }
+        }
+      }
+    },
+    "The last one was changed a week ago." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Edellinen vaihdettiin viikko sitten."
           }
         }
       }
@@ -9350,6 +11200,26 @@
         }
       }
     },
+    "The reminder can then be answered “Still some left”, or the thing added to the groceries." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Silloin muistutukseen voi vastata ”Vielä jäljellä” tai lisätä tarvikkeen ostoksiin."
+          }
+        }
+      }
+    },
+    "The reminder goes to whoever’s turn it is, from Huushold." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Muistutus tulee Huusholdista sille, jonka vuoro on."
+          }
+        }
+      }
+    },
     "The reply was interrupted. No changes were made." : {
       "localizations" : {
         "fi" : {
@@ -9370,12 +11240,72 @@
         }
       }
     },
+    "The same dish soap water. Rinse well, it gets slippery." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sama astianpesuvesi. Huuhtele hyvin, pinta on liukas."
+          }
+        }
+      }
+    },
+    "The same water. Wash the grease filter when it feels sticky." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sama vesi. Pese rasvasuodatin, kun se tuntuu tahmealta."
+          }
+        }
+      }
+    },
+    "The squeegee from the top down, then the edges with the cloth." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lastalla ylhäältä alas, sitten reunat liinalla."
+          }
+        }
+      }
+    },
     "The title comes from the linked checklist." : {
       "localizations" : {
         "fi" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Otsikko tulee liitetystä listasta."
+          }
+        }
+      }
+    },
+    "The whole clean" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Koko siivous"
+          }
+        }
+      }
+    },
+    "The whole doors" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Koko ovet"
+          }
+        }
+      }
+    },
+    "Then a damp cloth and a drop of dish soap." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sitten kostea liina ja tippa astianpesuainetta."
           }
         }
       }
@@ -9396,6 +11326,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Kerrastot"
+          }
+        }
+      }
+    },
+    "Things off the floor" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tavarat pois lattialta"
           }
         }
       }
@@ -9486,6 +11426,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tämä on myös yleisessä yhteisessä keskustelussanne Kysy-näkymässä."
+          }
+        }
+      }
+    },
+    "This is enough for today" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tämä riittää tänään"
           }
         }
       }
@@ -9591,6 +11541,16 @@
         }
       }
     },
+    "Tiles and shower" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kaakelit ja suihku"
+          }
+        }
+      }
+    },
     "Time per person" : {
       "localizations" : {
         "fi" : {
@@ -9661,6 +11621,56 @@
         }
       }
     },
+    "Toilet" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WC-pönttö"
+          }
+        }
+      }
+    },
+    "Toilet brush" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WC-harja"
+          }
+        }
+      }
+    },
+    "Toilet cleaner" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WC-puhdistusaine"
+          }
+        }
+      }
+    },
+    "Toilet cleaner in. Leave it while you do the rest." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WC-puhdistusaine sisään. Anna vaikuttaa muun ajan."
+          }
+        }
+      }
+    },
+    "Toilet, inside" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pöntön sisäpinta"
+          }
+        }
+      }
+    },
     "Tomorrow" : {
       "localizations" : {
         "fi" : {
@@ -9707,6 +11717,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Puhu pitämällä painettuna"
+          }
+        }
+      }
+    },
+    "Toys and shoes" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lelut ja kengät"
+          }
+        }
+      }
+    },
+    "Toys into their boxes, the rest into one." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lelut laatikoihinsa, muut yhteen."
           }
         }
       }
@@ -9874,6 +11904,16 @@
         }
       }
     },
+    "Until the limescale lets go." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kunnes kalkki irtoaa."
+          }
+        }
+      }
+    },
     "Up to %lld photos at a time." : {
       "localizations" : {
         "fi" : {
@@ -10027,6 +12067,46 @@
         }
       }
     },
+    "Vacuum and mop" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Imuroi ja pese lattiat"
+          }
+        }
+      }
+    },
+    "Vacuum cleaner" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Imuri"
+          }
+        }
+      }
+    },
+    "Vacuum the rooms" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Imuroi huoneet"
+          }
+        }
+      }
+    },
+    "Very mild, rinse well and dry" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hyvin mietona, huuhtele hyvin ja kuivaa"
+          }
+        }
+      }
+    },
     "Via Claude on your Mac" : {
       "localizations" : {
         "fi" : {
@@ -10063,6 +12143,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Katso iOS-käyttöönotto-ohje"
+          }
+        }
+      }
+    },
+    "Warm water, a drop of dish soap and the brush." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lämmin vesi, tippa astianpesuainetta ja harja."
+          }
+        }
+      }
+    },
+    "Wash" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pese"
+          }
+        }
+      }
+    },
+    "Wash it" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pese se"
+          }
+        }
+      }
+    },
+    "Water and citric acid in" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vesi ja sitruunahappo"
           }
         }
       }
@@ -10137,6 +12257,16 @@
         }
       }
     },
+    "Wet the grout first, rinse soon" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kastele sauma ensin, huuhtele pian"
+          }
+        }
+      }
+    },
     "We’ll start with what’s due, keeping each person’s turns within %lld minutes." : {
       "localizations" : {
         "fi" : {
@@ -10157,6 +12287,16 @@
         }
       }
     },
+    "What a child can do" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mitä lapsi voi tehdä"
+          }
+        }
+      }
+    },
     "What is it?" : {
       "localizations" : {
         "fi" : {
@@ -10173,6 +12313,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mitä pitää tehdä?"
+          }
+        }
+      }
+    },
+    "What should be eaten first, to the front" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ensin syötävät eteen"
           }
         }
       }
@@ -10213,6 +12363,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mikä pysyy yksityisenä"
+          }
+        }
+      }
+    },
+    "What to do" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mitä tehdään"
           }
         }
       }
@@ -10283,6 +12443,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mitä tänään on"
+          }
+        }
+      }
+    },
+    "What’s opened or soon out of date, where you both see it." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avatut ja pian vanhenevat sinne, missä molemmat näkevät ne."
+          }
+        }
+      }
+    },
+    "What’s too small" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pieneksi jääneet"
           }
         }
       }
@@ -10373,12 +12553,72 @@
         }
       }
     },
+    "Wipe" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pyyhi"
+          }
+        }
+      }
+    },
+    "Wipe dry" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kuivaa"
+          }
+        }
+      }
+    },
+    "Wipe dry so no marks stay" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kuivaa, niin ei jää jälkiä"
+          }
+        }
+      }
+    },
     "Wipe the counters" : {
       "localizations" : {
         "fi" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Pyyhi tasot"
+          }
+        }
+      }
+    },
+    "Wipe the shelf" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pyyhi hylly"
+          }
+        }
+      }
+    },
+    "Wipe the splashes and dry." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pyyhi roiskeet ja kuivaa."
+          }
+        }
+      }
+    },
+    "Wipe the table." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pyyhkiä pöydän."
           }
         }
       }
@@ -10393,12 +12633,62 @@
         }
       }
     },
+    "With a brush" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Harjan kanssa"
+          }
+        }
+      }
+    },
+    "With a brush and a little water" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Harjalla ja pienellä vesimäärällä"
+          }
+        }
+      }
+    },
+    "With care" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Varoen"
+          }
+        }
+      }
+    },
+    "With the squeegee." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lastalla."
+          }
+        }
+      }
+    },
     "With the year of birth, Huushold also knows the age." : {
       "localizations" : {
         "fi" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Syntymävuoden avulla Huushold tietää myös iän."
+          }
+        }
+      }
+    },
+    "With what and how" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Millä ja miten"
           }
         }
       }
@@ -10473,12 +12763,32 @@
         }
       }
     },
+    "Write it on the groceries if it was the last one." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lisää ostoslistalle, jos se oli viimeinen."
+          }
+        }
+      }
+    },
     "Write something" : {
       "localizations" : {
         "fi" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Kirjoita jotain"
+          }
+        }
+      }
+    },
+    "Write them yourself" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kirjoita itse"
           }
         }
       }

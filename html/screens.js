@@ -228,6 +228,9 @@ group('Outside the app', () => {
   screen('widgets', 'Home Screen widgets', 'TodoView NoteView Panel PanelRow', special('widgets'))
   screen('widgets-large', 'Large, and nothing to show', 'TodoView Setup', special('widgetsLarge'))
   screen('lock', 'Lock Screen widgets', 'LockList', special('lock'))
+  const notice = kind => (app, store) => { sampleGuides(store); samplePlan(store); app.local.notice = { kind, did: '' }; app.special = SPECIAL.notice }
+  screen('notice', 'A reminder to clean', '', notice('routine'))
+  screen('notice-refill', 'A reminder of something that runs out', '', notice('refill'))
 })
 
 // Not in the app yet. See views-draft.js.
@@ -293,6 +296,7 @@ group('Draft: the home’s display', () => {
   draft('kitchen', 'In the kitchen, by day', on({}))
   draft('kitchen-who', 'Ticked: who did it?', on({ asking: true }))
   draft('kitchen-done', 'Done, and today’s window lights', on({}, (app, store) => kitchenTick(store, store.board.routines.find(isDue), 'Mikko')))
+  draft('kitchen-how', 'With what and how, on the display', on({ how: true }, (app, store) => { sampleGuides(store) }))
   draft('kitchen-evening', 'In the evening: ready for tomorrow', on({ part: 'evening' }))
   draft('kitchen-night', 'At night', on({ part: 'night' }))
   draft('kitchen-offline', 'Without a connection', on({ part: 'offline' }))
@@ -304,30 +308,30 @@ group('Draft: the home’s display', () => {
   draft('kitchen-join', 'On the old phone: the invitation', on({ stage: 'invited' }))
   draft('kitchen-settings', 'What the display shows', as({}, go('household', { name: 'members' }, { name: 'kitchen' })))
 })
-group('Draft: with what and how to clean', () => {
-  const as = (...steps) => then((app, store) => { sampleHelp(store, 'Mikko'); sampleRecap(store); sampleKitchen(store); sampleGuides(store) }, ...steps)
+group('Cleaning', () => {
+  const planned = (app, store) => { sampleGuides(store); samplePlan(store) }, page = go('household', { name: 'plan' })
   const clean = (title, values) => (app, store) => { store.tab = 'household'; app.present('clean', { id: store.board.routines.find(r => r.title === title()).id }); if (values) seed(app, app.sheets.at(-1).id, values(store)) }
-  const bath = () => D('Clean the bathroom', 'Siivoa kylpyhuone')
-  draft('clean-home', 'Home, with the routine to open', as())
-  draft('clean', 'The bathroom: what to take and how', as(clean(bath)))
-  draft('clean-quick', 'Only five minutes, some done', as(clean(bath, store => ({ quick: true, done: Object.values(store.guides)[0].steps.slice(0, 2).map(x => x.id) }))))
-  draft('clean-none', 'A routine without instructions', as(clean(() => L('Clean the shower'))))
-  draft('canuse', 'Dish soap: where it can be used', as((app, store) => { store.tab = 'household' }, sheet('canuse')))
-  draft('canuse-acid', 'An acidic cleaner: not on marble', as((app, store) => { store.tab = 'household' }, sheet('canuse', () => ({}), { product: 'acid' })))
-  draft('clean-kitchen', 'The same on the kitchen display', as((app, store) => { store.kitchen.how = true }, app => openKitchen(app)))
+  const bath = () => L('Clean the bathroom'), edit = find => (app, store) => { page(app, store); app.present('routine', { id: store.board.routines.find(find).id }) }
+  screen('plan', 'The cleaning plan by day', 'CleaningPlanView', then(planned, page))
+  screen('plan-rooms', 'The cleaning plan by room', 'CleaningPlanView', then(planned, page, app => seed(app, 'plan', { by: 'rooms' })))
+  screen('plan-ready', 'Adding something ready-made', 'CleaningPlanView', then(page, app => seed(app, 'plan', { offering: true }), scrolled))
+  screen('plan-empty', 'No plan yet', 'CleaningPlanView', then(emptyHousehold, page))
+  screen('rhythm', 'A routine on a weekday, with a reminder', 'RoutineEditor RhythmFields WeekdayRow', then(planned, edit(r => r.days.length === 1)))
+  screen('rhythm-every', 'Something that runs out', 'RoutineEditor RhythmFields', then(planned, edit(r => r.refill)))
+  screen('clean', 'The bathroom: what to take and how', 'RoutineGuideView', then(planned, clean(bath)))
+  screen('clean-quick', 'Only five minutes, some done', 'RoutineGuideView', then(planned, clean(bath, store => ({ quick: true, done: store.board.routines[0].guide.steps.slice(0, 2).map(x => x.id) }))))
+  screen('clean-end', 'Safety, a child’s part and own notes', 'RoutineGuideView NeverMix OwnNotes', then(planned, (app, store) => { store.board.routines[0].guide.own = fi('Liinat ovat pesukoneen päällä.', 'The cloths are on top of the washing machine.') }, clean(bath), scrolled))
+  screen('clean-round', 'The little things of every day', 'RoutineGuideView', then(planned, page, (app, store) => app.present('clean', { id: store.board.routines.find(isDaily).id })))
+  screen('clean-none', 'A routine without instructions', 'RoutineGuideView', clean(() => L('Clean the shower')))
+  screen('clean-write', 'Writing the instructions', 'GuideEditor', then(planned, clean(bath), (app, store) => app.present('guide', { id: store.board.routines[0].id })))
+  screen('clean-write-new', 'Writing them from nothing', 'GuideEditor', then(clean(() => L('Clean the shower')), (app, store) => app.present('guide', { id: store.board.routines.find(r => r.title === L('Clean the shower')).id })))
+  screen('canuse', 'Dish soap: where it can be used', 'CleanersView NeverMix', then(go('household'), sheet('canuse')))
+  screen('canuse-acid', 'An acidic cleaner: not on marble', 'CleanersView', then(go('household'), sheet('canuse', () => ({}), { product: 'acid' })))
 })
-group('Draft: the plan, reminders, briefing and emptying your head', () => {
+group('Draft: the briefing and emptying your head', () => {
   const as = (...steps) => then((app, store) => { sampleHelp(store, 'Mikko'); sampleRecap(store); sampleKitchen(store); sampleGuides(store); samplePlan(store); sampleBriefs(store) }, ...steps)
-  const routine = (find, values) => (app, store) => { store.tab = 'household'; store.path = [{ name: 'plan' }]; app.present('routine', { id: store.board.routines.find(find).id }) }
   const notice = kind => (app, store) => { app.local.notice = { kind, did: '' }; app.special = SPECIAL.notice }
   draft('today', 'Home with everything in it', as())
-  draft('plan', 'The cleaning plan by day', as(go('household', { name: 'plan' })))
-  draft('plan-rooms', 'The cleaning plan by room', as(go('household', { name: 'plan' }), app => seed(app, 'plan', { by: 'rooms' })))
-  draft('rhythm', 'A routine on a weekday, with a reminder', as(routine(r => r.days?.length === 1)))
-  draft('rhythm-every', 'A routine counted from the last time', as(routine(r => r.interval === 28 && r.remind != null)))
-  draft('plan-round', 'The little things of every day', as((app, store) => { store.tab = 'household'; store.path = [{ name: 'plan' }]; app.present('clean', { id: store.plan.round }) }))
-  draft('notice', 'A reminder to clean', as(notice('routine')))
-  draft('notice-refill', 'Something has run out', as(notice('refill')))
   draft('notice-morning', 'The morning briefing arrives', as(notice('morning')))
   draft('brief', 'The morning briefing', as(app => openBrief(app, 'morning')))
   draft('brief-evening', 'The evening briefing', as(app => openBrief(app, 'evening')))

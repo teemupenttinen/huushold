@@ -28,6 +28,7 @@ struct RoutineEditor: View {
             guard var result = existing else {
                 let paused = edited.paused
                 edited.paused = false
+                edited.begin()
                 edited.pause(paused)
                 store.board.routines[id: edited.id] = edited
                 onAdd()
@@ -39,6 +40,9 @@ struct RoutineEditor: View {
             apply(\.title)
             apply(\.room)
             apply(\.interval)
+            apply(\.days)
+            apply(\.remind)
+            apply(\.refill)
             apply(\.minutes)
             apply(\.owner)
             apply(\.alternating)
@@ -56,9 +60,7 @@ struct RoutineEditor: View {
                     ForEach(rooms.sorted(), id: \.self) { room in Button(room) { routine.room = room } }
                 }.labelStyle(.iconOnly)
             }.listFieldStyle()
-            Stepper(
-                routine.interval == 1 ? "Every day" : "Every \(routine.interval) days", value: $routine.interval,
-                in: 1...365)
+            RhythmFields(routine: $routine)
             Stepper("\(routine.minutes) min", value: $routine.minutes, in: 5...240, step: 5)
             Picker("Next turn", selection: $routine.owner) {
                 Text(store.me).tag(store.me)
@@ -83,6 +85,87 @@ struct RoutineEditor: View {
     }
 }
 
+/// When it comes round: on weekdays or every so many days, and with a reminder or without.
+private struct RhythmFields: View {
+    @Binding var routine: Routine
+
+    private var byDay: Binding<Bool> {
+        Binding(get: { routine.weekdays != nil }) { on in
+            routine.days = on ? [Routine.weekday(of: .now)] : nil
+            if on { routine.refill = nil }
+        }
+    }
+    private var reminds: Binding<Bool> {
+        Binding(get: { routine.remind != nil }) { routine.remind = $0 ? 20 * 60 : nil }
+    }
+    private var time: Binding<Int> {
+        Binding(get: { routine.remind ?? 20 * 60 }) { routine.remind = $0 }
+    }
+    private var runsOut: Binding<Bool> {
+        Binding(get: { routine.refill == true }) { routine.refill = $0 ? true : nil }
+    }
+
+    var body: some View {
+        Picker("Rhythm", selection: byDay) {
+            Text("On weekdays").tag(true)
+            Text("Every so many days").tag(false)
+        }.pickerStyle(.segmented).accessibilityIdentifier("routine.rhythm")
+        if byDay.wrappedValue {
+            WeekdayRow(routine: $routine)
+        } else {
+            VStack(alignment: .leading, spacing: 10) {
+                Stepper(
+                    routine.interval == 1 ? "Every day" : "Every \(routine.interval) days", value: $routine.interval,
+                    in: 1...365)
+                note("Counted from when it was last ticked. Good for things that run out.")
+            }
+            Toggle("Something that runs out", isOn: runsOut).accessibilityIdentifier("routine.refill")
+        }
+        VStack(alignment: .leading, spacing: 10) {
+            Toggle("Send a reminder", isOn: reminds).accessibilityIdentifier("routine.remind")
+            if let remind = routine.remind {
+                Stepper("At \(Routine.clock(remind))", value: time, in: 300...1425, step: 15)
+                note("The reminder goes to whoever’s turn it is, from Huushold.")
+                if routine.refill == true {
+                    note("The reminder can then be answered “Still some left”, or the thing added to the groceries.")
+                }
+            }
+        }
+    }
+
+    private func note(_ text: LocalizedStringKey) -> some View {
+        Text(text).font(.nest(13, .regular)).foregroundStyle(Color.muted)
+    }
+}
+
+/// The seven days as buttons. At least one stays chosen.
+private struct WeekdayRow: View {
+    @Binding var routine: Routine
+
+    var body: some View {
+        HStack(spacing: 6) {
+            ForEach(0..<7, id: \.self) { day in button(day) }
+        }
+    }
+
+    private func button(_ day: Int) -> some View {
+        let days = routine.weekdays ?? []
+        let on = days.contains(day)
+        return Button {
+            let next = on ? days.filter { $0 != day } : (days + [day]).sorted()
+            if !next.isEmpty { routine.days = next }
+        } label: {
+            Text(Routine.dayShort(day)).font(.nest(15)).lineLimit(1).minimumScaleFactor(0.7)
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .foregroundStyle(on ? Color.paper : Color.ink)
+                .background(on ? Color.ink : Color.field, in: RoundedRectangle(cornerRadius: 14))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).accessibilityLabel(Routine.dayName(day))
+        .accessibilityAddTraits(on ? .isSelected : []).accessibilityIdentifier("routine.day")
+    }
+}
+
 struct CleaningSession: View {
     @Environment(NestStore.self) private var store
     @Environment(\.dismiss) private var dismiss
@@ -95,6 +178,8 @@ struct CleaningSession: View {
         let eligible = store.board.routines.filter {
             !$0.paused && !done($0)
         }.sorted { lhs, rhs in
+            // One with weekdays is due on its day, however recently it was done before that.
+            if lhs.due != rhs.due { return lhs.due }
             if lhs.freshness == rhs.freshness { return lhs.minutes < rhs.minutes }
             return lhs.freshness < rhs.freshness
         }

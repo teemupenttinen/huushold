@@ -151,7 +151,9 @@ function elapsed(routine) {
   return from ? Math.max(0, between(from, now())) : routine.interval
 }
 const isDue = routine => !routine.paused && (routine.days?.length ? dueOnDays(routine) : elapsed(routine) >= routine.interval)
-const freshness = routine => Math.max(0, 1 - elapsed(routine) / Math.max(1, routine.interval))
+/// About how many days there are between two times.
+const spacing = routine => routine.days?.length ? Math.max(1, Math.floor(7 / routine.days.length)) : Math.max(1, routine.interval)
+const freshness = routine => Math.max(0, 1 - elapsed(routine) / spacing(routine))
 const minutesOf = routines => routines.reduce((sum, r) => sum + r.minutes, 0)
 function homeFreshness(routines) { const on = routines.filter(r => !r.paused); return on.length ? on.reduce((sum, r) => sum + freshness(r), 0) / on.length : null }
 function pauseRoutine(routine, on, together = false) {
@@ -299,7 +301,7 @@ class Store {
   start(board, demo) {
     Object.assign(this, {
       board, demo, started: true, joining: null, loadError: null, tab: 'home', path: [], notice: null, shared: [], drafts: {}, finished: null, removedTask: null, removedNote: null, newNote: null,
-      addedEvents: [], ahead: { answered: {}, later: {}, today: [], done: null, writing: false, ideas: [], problem: null }, introduced: false, aiOffered: false, help: null, viewer: null, recap: null, kitchen: null, guides: null, suggested: null, plan: null, briefs: null, brain: null, laundry: null, homefile: null,
+      addedEvents: [], ahead: { answered: {}, later: {}, today: [], done: null, writing: false, ideas: [], problem: null }, introduced: false, aiOffered: false, help: null, viewer: null, recap: null, kitchen: null, briefs: null, brain: null, laundry: null, homefile: null,
       prefs: { source: 'local', agreed: false, dust: true, reminders: true, devnotes: false, tailored: false, dismissed: [], calendars: [], calendarAccess: 'none', claude: false, sync: false, account: 'setup', ...(this.prefs && !demo ? this.prefs : {}) },
       devNotes: [],
     })
@@ -423,7 +425,7 @@ class Store {
   open(link) {
     const { app } = this, over = app.sheets.length > 0 || this.tab === 'ask'
     if (['task', 'list', 'event'].includes(link.kind)) over ? app.present('peek', { route: { name: link.kind, id: link.id, event: link.event } }) : this.path.push({ name: link.kind, id: link.id, event: link.event })
-    else if (link.kind === 'routine') app.present('routine', { id: link.id })
+    else if (link.kind === 'routine') app.present('clean', { id: link.id })
     else if (link.kind === 'memory') app.present('memory', { id: link.id })
     else if (link.kind === 'date') app.present('date', { id: link.id })
   }

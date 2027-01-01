@@ -7,7 +7,7 @@ struct TodayView: View {
     @State private var showDone = false
     @State private var showAllTasks = false
     @State private var showAllRoutines = false
-    @State private var editingRoutine: Routine?
+    @State private var openedRoutine: Routine?
     /// The new task line being typed in. Each has its own id, so + can start another while the last one is closing.
     @State private var line: UUID?
     private var adding: Bool { line != nil }
@@ -65,7 +65,7 @@ struct TodayView: View {
             .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidShowNotification)) { _ in show(reader) }
             .onChange(of: tasks.items.count) { show(reader) }
         }
-        .sheet(item: $editingRoutine) { RoutineEditor(routine: $0) }
+        .sheet(item: $openedRoutine) { RoutineGuideView(routine: $0) }
     }
 
     private func taskSection(_ tasks: HomeSection<NestTask>) -> some View {
@@ -126,7 +126,7 @@ struct TodayView: View {
         HStack(spacing: 14) {
             TickButton(done, label: "\(done ? "Done" : "Complete") \(routine.title)") { store.finishRoutine(routine) }
                 .disabled(done)
-            Button { editingRoutine = routine } label: {
+            Button { openedRoutine = routine } label: {
                 HStack(spacing: 14) {
                     Text(routine.title).font(.nest(17, .regular)).foregroundStyle(done ? Color.muted : .ink)
                         .multilineTextAlignment(.leading)
@@ -137,7 +137,7 @@ struct TodayView: View {
                     if !done { NestAvatar(name: routine.owner) }
                 }
                 .frame(minHeight: 46).contentShape(Rectangle())
-            }.buttonStyle(.plain)
+            }.buttonStyle(.plain).accessibilityIdentifier("routine.open")
         }
     }
 
