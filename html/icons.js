@@ -1,6 +1,8 @@
 // Icons by their SF Symbol name, so a name in Swift is the same name here.
 // 24×24 line drawings, mostly from Lucide (html/fonts/lucide-LICENSE.txt).
 window.ICONS = {
+  "iphone": "<rect width=\"14\" height=\"20\" x=\"5\" y=\"2\" rx=\"3\"/><path d=\"M10.5 5h3\"/>",
+  "moon": "<path d=\"M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z\"/>",
   "archivebox": "<rect width=\"20\" height=\"5\" x=\"2\" y=\"3\" rx=\"1\"/><path d=\"M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8\"/><path d=\"M10 12h4\"/>",
   "arrow.clockwise": "<path d=\"M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8\"/><path d=\"M21 3v5h-5\"/>",
   "arrow.down": "<path d=\"M12 5v14\"/><path d=\"m19 12-7 7-7-7\"/>",

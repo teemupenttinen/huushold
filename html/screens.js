@@ -286,8 +286,24 @@ group('Draft: everything in sight, and messages together', () => {
   draft('message-send', 'Choosing where to send it', as('Mikko', message(0), tapped('message.send')))
   draft('message-sent', 'Sent, waiting for a reply', as('Mikko', message(2)))
 })
-/// What the Draft button opens: the newest one, which has the earlier ones in it too.
-const DRAFT = 'draft-now-home'
+group('Draft: the home’s display', () => {
+  const as = (more, ...steps) => then((app, store) => { sampleHelp(store, 'Mikko'); sampleRecap(store); sampleKitchen(store, more) }, ...steps), on = (more, ...steps) => as(more, app => openKitchen(app), ...steps)
+  draft('kitchen', 'In the kitchen, by day', on({}))
+  draft('kitchen-who', 'Ticked: who did it?', on({ asking: true }))
+  draft('kitchen-done', 'Done, and today’s window lights', on({}, (app, store) => kitchenTick(store, store.board.routines.find(isDue), 'Mikko')))
+  draft('kitchen-evening', 'In the evening: ready for tomorrow', on({ part: 'evening' }))
+  draft('kitchen-night', 'At night', on({ part: 'night' }))
+  draft('kitchen-offline', 'Without a connection', on({ part: 'offline' }))
+  draft('kitchen-home', 'Home, with the kitchen to switch to', as({}))
+  draft('members', 'Who’s in this home', as({}, go('household', { name: 'members' })))
+  draft('members-none', 'No display yet', as({ stage: 'none' }, go('household', { name: 'members' })))
+  draft('kitchen-add', 'Adding a display', as({ stage: 'none' }, go('household', { name: 'members' }), sheet('kitchenadd')))
+  draft('members-invited', 'Display invited', as({ stage: 'invited' }, go('household', { name: 'members' })))
+  draft('kitchen-join', 'On the old phone: the invitation', on({ stage: 'invited' }))
+  draft('kitchen-settings', 'What the display shows', as({}, go('household', { name: 'members' }, { name: 'kitchen' })))
+})
+/// What the Draft button opens: Home in the newest draft, which has the earlier ones in it too.
+const DRAFT = 'draft-kitchen-home'
 
 /// Brings what is at the end of a page into view.
 function toEnd(app) { app.draw(); app.drawnEnd = true }
