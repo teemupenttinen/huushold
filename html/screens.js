@@ -259,6 +259,7 @@ group('Outside the app', () => {
   const notice = kind => (app, store) => { sampleGuides(store); samplePlan(store); app.local.notice = { kind, did: '' }; app.special = SPECIAL.notice }
   screen('notice', 'A reminder to clean', '', notice('routine'))
   screen('notice-refill', 'A reminder of something that runs out', '', notice('refill'))
+  screen('notice-morning', 'The morning briefing arrives', '', notice('morning'))
 })
 
 group('Responsibilities and helping', () => {
@@ -440,6 +441,40 @@ group('The home’s display', () => {
   screen('display-settings', 'What the display shows', 'DisplaySettingsView', as({}, go('household', { name: 'members' }, { name: 'display' })))
 })
 
+group('The week as a house', () => {
+  const week = (...more) => then((app, store) => sampleRecap(store), ...more), few = (count, ...more) => then((app, store) => sampleRecap(store, count), ...more)
+  const page = (n, more) => app => { openRecap(app); Object.assign(app.local.recap, { page: n }, more) }
+  const other = L('Skating together after daycare')
+  screen('recap-home', 'Home after a week', 'WeekHome WeekHouse WeekWindow WeekHouseWalls', week())
+  screen('recap-home-one', 'Home after a week with one day', 'WeekHome', few(1))
+  screen('recap-home-none', 'Home after a week with nothing done', '', few(0))
+  screen('recap-house', 'The week’s windows', 'WeekView FullScreenPage WeekPages WeekHousePage WeekWords NightClose', week(page(0)))
+  screen('recap-day', 'One day, tapped', 'WeekHousePage WeekDoers', week(page(0, { day: 0 })))
+  screen('recap-free', 'A day off, tapped', 'WeekHousePage', week(page(0, { day: 4 })))
+  screen('recap-one', 'A week with one day', 'WeekHousePage', few(1, page(0)))
+  screen('recap-three', 'A week with three days', 'WeekHousePage', few(3, page(0)))
+  screen('recap-dust', 'What cleaning did', 'WeekDustPage WeekBunny', week(page(1)))
+  screen('recap-one-dust', 'What one cleaning did', 'WeekDustPage WeekBunny', few(1, page(1)))
+  screen('recap-forget', 'Off your minds, with thanks', 'WeekGonePage', week(page(2), tapped('recap.thank')))
+  screen('recap-moment', 'Choosing a moment', 'WeekMomentPage', week(page(3), tapped('recap.moment')))
+  screen('recap-own', 'A moment in their own words', 'WeekMomentPage', week(page(3, { moment: other })))
+  screen('recap-card', 'The week’s card', 'WeekCardPage WeekCard', week(page(4, { moment: fi('Leffailta kotona', 'A film night at home') })))
+  screen('recap-kept', 'A week of which only the lights were kept', 'WeekView', then((app, store) => openRecap(app, addDays(mondayOf(now()), -21)), app => { app.local.recap.day = 2 }))
+  screen('weeks', 'Earlier weeks', 'WeeksView WeekTile', week(go('household', { name: 'weeks' })))
+  screen('weeks-empty', 'No weeks yet', 'WeeksView', then(emptyHousehold, go('household', { name: 'weeks' })))
+})
+
+group('The morning and evening briefing', () => {
+  screen('brief-home', 'Home: both briefings', 'BriefingHome')
+  screen('brief', 'The morning briefing', 'BriefingView BriefingRow', then((app, store) => sampleBriefs(store), app => openBrief(app, 'morning')))
+  screen('brief-playing', 'The morning briefing, being read aloud', 'BriefingView BriefingRow', then((app, store) => sampleBriefs(store), app => { openBrief(app, 'morning'); Object.assign(app.local.brief, { playing: true, line: 1 }) }))
+  screen('brief-evening', 'The evening briefing', 'BriefingView BriefingRow', then((app, store) => sampleBriefs(store), app => openBrief(app, 'evening')))
+  screen('brief-off', 'A briefing that doesn’t come by itself yet', 'BriefingView', app => openBrief(app, 'evening'))
+  screen('brief-calm', 'Nothing waiting', 'BriefingView', then(emptyHousehold, app => openBrief(app, 'morning')))
+  screen('brief-settings', 'When the briefings come', 'BriefingSettings BriefingTime', then((app, store) => sampleBriefs(store), sheet('briefset')))
+  screen('brief-settings-off', 'The briefings with reminders off', 'BriefingSettings BriefingTime', then((app, store) => { store.prefs.reminders = false }, sheet('settings'), app => app.push('briefset')))
+})
+
 // Not in the app yet. See views-draft.js.
 group('Draft: everything in sight', () => {
   const as = (name, ...more) => then((app, store) => { sampleHelp(store, name); sampleRecap(store) }, ...more)
@@ -449,40 +484,10 @@ group('Draft: everything in sight', () => {
   draft('now-task', 'A task in progress', as('Mikko', (app, store) => { store.path = [{ name: 'task', id: store.board.tasks.find(t => t.owner === 'Mikko' && t.doing).id }] }))
 })
 
-group('Draft: the briefing and emptying your head', () => {
-  const as = (...steps) => then((app, store) => { sampleHelp(store, 'Mikko'); sampleRecap(store); sampleKitchen(store); sampleGuides(store); samplePlan(store); sampleBriefs(store) }, ...steps)
-  const notice = kind => (app, store) => { app.local.notice = { kind, did: '' }; app.special = SPECIAL.notice }
-  draft('today', 'Home with everything in it', as())
-  draft('notice-morning', 'The morning briefing arrives', as(notice('morning')))
-  draft('brief', 'The morning briefing', as(app => openBrief(app, 'morning')))
-  draft('brief-evening', 'The evening briefing', as(app => openBrief(app, 'evening')))
-  draft('brief-settings', 'When the briefings come', as(sheet('briefset')))
-})
-
-group('Draft: the week as a house', () => {
-  const week = (name, ...more) => then((app, store) => { sampleHelp(store, name); sampleRecap(store) }, ...more)
-  const page = (n, more) => (app, store) => { openRecap(app); Object.assign(app.local.recap, { page: n }, more) }
-  const few = (count, ...more) => then((app, store) => { sampleHelp(store, 'Mikko'); sampleRecap(store, count) }, ...more)
-  draft('recap-home', 'Home after a week', week('Mikko'))
-  draft('recap-home-one', 'Home after a week with one day', few(1))
-  draft('recap-home-none', 'Home after a week with nothing done', few(0))
-  draft('recap-one', 'A week with one day', few(1, page(0)))
-  draft('recap-one-dust', 'What one cleaning did', few(1, page(1)))
-  draft('recap-three', 'A week with three days', few(3, page(0)))
-  draft('recap-house', 'The week’s windows', week('Mikko', page(0)))
-  draft('recap-day', 'One day, tapped', week('Mikko', page(0, { day: 0 })))
-  draft('recap-free', 'A day off, tapped', week('Mikko', page(0, { day: 4 })))
-  draft('recap-dust', 'What cleaning did', week('Mikko', page(1)))
-  draft('recap-forget', 'Off your minds, with thanks', week('Mikko', (app, store) => { store.recap.done.find(d => d.off && d.who === 'Anna').thanked = true }, page(2)))
-  draft('recap-moment', 'Choosing a moment', week('Mikko', (app, store) => { store.recap.moment = store.recap.moments[1] }, page(3)))
-  draft('recap-card', 'The week’s card', week('Mikko', (app, store) => { store.recap.moment = store.recap.moments[1] }, page(4)))
-  draft('weeks', 'Earlier weeks', week('Mikko', (app, store) => { store.recap.moment = store.recap.moments[1] }, go('household', { name: 'weeks' })))
-})
-
 group('Draft: every idea, to choose from', () => {
   const as = (...steps) => then((app, store) => { sampleHelp(store, 'Mikko'); sampleBriefs(store); store.path = [{ name: 'ideas' }] }, ...steps)
   draft('ideas', 'Every idea', as())
-  draft('ideas-some', 'Some chosen', as(app => { if (app.frame) app.local.ideas = { ids: ['plan', 'morning', 'open', 'kitchen'] } }))
+  draft('ideas-some', 'Some chosen', as(app => { if (app.frame) app.local.ideas = { ids: ['open', 'photo'] } }))
   draft('ideas-chosen', 'The choices as text', as(sheet('chosen')))
 })
 

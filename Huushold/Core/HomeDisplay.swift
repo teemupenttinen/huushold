@@ -69,14 +69,7 @@ enum DisplayBoard {
     }
 
     /// What to bring, from a line such as "Bring: library books" in an event's notes. Nothing else of the notes is shown.
-    static func bring(in notes: String) -> String? {
-        for line in notes.split(whereSeparator: \.isNewline) {
-            let parts = line.split(separator: ":", maxSplits: 1).map { String($0).trimmed }
-            guard parts.count == 2, ["bring", "mukaan"].contains(parts[0].lowercased()), !parts[1].isEmpty else { continue }
-            return parts[1]
-        }
-        return nil
-    }
+    static func bring(in notes: String) -> String? { BriefingLines.bring(notes) }
 
     /// Long enough that several tries to sync have failed.
     static func isStale(_ synced: Date?, at now: Date) -> Bool { synced.map { now.timeIntervalSince($0) > 15 * 60 } ?? true }

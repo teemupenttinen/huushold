@@ -137,6 +137,13 @@ extension Board {
                 ])
         ]
         b.laundry = Laundry(owner: "Anna", days: [1, 3, 5])
+        // Two and three weeks ago.
+        let monday = WeekDone.start(of: .now)
+        func week(_ back: Int) -> String { Day.text(calendar.date(byAdding: .day, value: -7 * back, to: monday)!) }
+        b.weeks = [
+            WeekRecord(id: week(2), lit: [0, 1, 3, 6], moment: String(localized: "Skating together after daycare")),
+            WeekRecord(id: week(3), lit: [2, 5]),
+        ]
         return b
     }
 }

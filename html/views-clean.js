@@ -257,7 +257,7 @@ const NOTICES = {
   routine: store => routineNotice(store, false),
   refill: store => routineNotice(store, true),
   laundry: store => { const n = laundryNotice(store); return n && { ...n, acts: n.acts.map((title, i) => i ? [title] : [title, n.take]) } },
-  morning: () => ({ time: 435, title: D('Good morning. One minute for the day?', 'Huomenta. Minuutti päivälle?'), text: D('Concert at 17:00, bring indoor shoes.', 'Konsertti klo 17.00, mukaan sisäkengät.'), acts: [[D('Read', 'Lue'), () => openBrief(A, 'morning')], [D('Listen', 'Kuuntele'), () => { openBrief(A, 'morning'); A.local.brief.playing = true }]] }),
+  morning: store => { const first = store.eventsOn(now()).find(e => !e.allDay), bring = first && bringOf(first.notes); return { time: 435, title: L('Good morning. One minute for the day?'), text: first ? [`${first.title} ${fmt(first.start, 'time')}.`, bring && L('Bring: %@.', bring)].filter(Boolean).join(' ') : L('A calm day'), acts: [[L('Read'), () => openBrief(A, 'morning')], [L('Listen'), () => { openBrief(A, 'morning'); A.local.brief.playing = true }]] } },
 }
 /// A reminder on the lock screen. Tapping the alert opens what it's about.
 SPECIAL.notice = () => {

@@ -107,6 +107,9 @@ function exampleBoard() {
   board.people = [newPerson('Ella', [[L('School or daycare'), L('First grade')], [L('Allergies'), L('Nuts')], [L('Size'), '128']])]
   board.letters = [newMessage('Anna', { to: L('Daycare'), about: L('Ella’s meeting'), ideas: [{ who: 'Anna', text: L('Tuesday afternoon works for both of us') }, { who: 'Mikko', text: L('Thursday doesn’t work') }] })]
   board.laundry = newLaundry('Anna', { days: [1, 3, 5] })
+  // Two and three weeks ago.
+  const week = back => dayText(addDays(startOf(now()), -((now().getDay() + 6) % 7) - 7 * back))
+  board.weeks = [{ id: week(2), lit: [0, 1, 3, 6], moment: L('Skating together after daycare'), thanks: [] }, { id: week(3), lit: [2, 5], moment: '', thanks: [] }]
   return board
 }
 
@@ -122,7 +125,7 @@ function sampleEvents() {
     event('cottage', 'Cottage weekend', 4, [0, 0], [0, 0], 'Sysmä', ['Anna', 'Mikko'], { allDay: true, end: addDays(day, 6) }),
     event('parents', 'Parents’ evening', 9, [18, 0], [19, 0], 'Daycare', ['Anna']),
     event('dentist', 'Dentist', 0, [10, 30], [11, 0], 'Töölö dental clinic', ['Anna'], { alert: 60 }),
-    event('concert', 'Ella’s winter concert', 0, [17, 0], [18, 0], 'School hall', ['Anna', 'Mikko'], { alert: 30 }),
+    event('concert', 'Ella’s winter concert', 0, [17, 0], [18, 0], 'School hall', ['Anna', 'Mikko'], { alert: 30, notes: L('Bring: indoor shoes') }),
   ]
 }
 

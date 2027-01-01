@@ -10,38 +10,7 @@ const X = (en, fi) => esc(D(en, fi))
 
 const IDEAS = () => [
   [D('Doing it together', 'Yhdessä tekeminen'), [
-    ['help', D('You could help', 'Voisit auttaa'), D('The suggestions show early where a hand is useful, and why.', 'Ehdotukset näyttävät ajoissa, missä voi auttaa ja miksi.'), 'help'],
-    ['areas', D('Responsibilities', 'Vastuut'), D('Who looks after what, and what it includes.', 'Kumpi huolehtii mistäkin ja mitä siihen kuuluu.'), 'duties'],
     ['open', D('Everything open', 'Kaikki keskeneräinen'), D('Both always see what each is doing.', 'Molemmat näkevät aina, mitä kumpikin tekee.'), 'draft-now-all'],
-    ['weighs', D('What weighs this week', 'Mikä painaa tällä viikolla'), D('Mark a responsibility or a routine, and the other can take it.', 'Merkitse vastuu tai rutiini, niin toinen voi ottaa osan.'), 'week-help'],
-    ['messages', D('Messages together', 'Viestit yhdessä'), D('Ideas from both, one text, then send.', 'Molempien ideat, yhteinen teksti, sitten lähetys.'), 'draft-messages'],
-  ]],
-  [D('Cleaning', 'Siivous'), [
-    ['plan', D('Cleaning plan', 'Siivousohjelma'), D('The week by day and by room.', 'Viikko päivittäin ja huoneittain.'), 'plan'],
-    ['days', D('Weekdays and reminders', 'Viikonpäivät ja muistutukset'), D('Such as Thursdays at 20, from Huushold.', 'Esim. torstaisin klo 20, suoraan Huusholdista.'), 'rhythm'],
-    ['refill', D('Things that run out', 'Loppuvat tarvikkeet'), D('Such as the toilet freshener every four weeks.', 'Esim. WC-raikastin neljän viikon välein.'), 'notice-refill'],
-    ['how', D('With what and how', 'Millä ja miten'), D('What to take out, in which order, and a 5-minute version.', 'Mitä otat esiin, järjestys ja 5 minuutin versio.'), 'clean'],
-    ['laundry', D('Laundry', 'Pyykit'), D('One looks after it, the other is reminded to help.', 'Toinen hoitaa, toinen saa muistutuksen auttaa.'), 'draft-laundry'],
-    ['canuse', D('Can I use this here?', 'Käykö tämä aine tähän?'), D('Cleaners and surfaces, yes or no.', 'Aineet ja pinnat, käy tai ei.'), 'canuse'],
-  ]],
-  [D('Rhythm of the day', 'Päivän rytmi'), [
-    ['morning', D('Morning briefing', 'Aamun briefaus'), D('The day in a minute, read or heard.', 'Päivä minuutissa, lukien tai kuunnellen.'), 'draft-brief'],
-    ['evening', D('Evening briefing', 'Illan briefaus'), D('What got done and what tomorrow needs.', 'Mitä saatiin tehtyä ja mitä huominen vaatii.'), 'draft-brief-evening'],
-    ['dump', D('Emptying your head', 'Ajatusten kaato'), D('Speak hands-free and see what came of it.', 'Puhu kädet vapaina ja näe, mitä siitä syntyi.'), 'dump'],
-    ['recap', D('The week as a house', 'Viikkokooste talona'), D('A window for every day something got done.', 'Ikkuna jokaiselle päivälle, jona tehtiin jotain.'), 'draft-recap-house'],
-  ]],
-  [D('The home’s affairs', 'Kodin asiat'), [
-    ['homefile', D('Insurance, bills and contracts', 'Vakuutukset, laskut ja sopimukset'), D('What you have, where, for how much and until when.', 'Mitä teillä on, missä, mihin hintaan ja mihin asti.'), 'homefile'],
-    ['scan', D('Add from a photo', 'Lisää kuvasta'), D('Photograph a bill or contract and the details fill in.', 'Kuvaa lasku tai sopimus, niin tiedot täyttyvät.'), 'homefile-scan'],
-    ['people', D('The family’s details', 'Perheen tiedot'), D('Birthdays, allergies, passports and sizes.', 'Syntymäpäivät, allergiat, passit ja koot.'), 'homefile-people'],
-  ]],
-  [D('The kitchen', 'Keittiö'), [
-    ['kitchen', D('The home’s display', 'Keittiönäyttö'), D('The day on an old iPhone.', 'Päivä vanhan iPhonen ruudulla.'), 'display'],
-    ['account', D('Its own account', 'Oma tili näytölle'), D('A third account that is nobody.', 'Kolmas tili, joka ei ole kukaan teistä.'), 'members'],
-  ]],
-  [D('The AI', 'Tekoäly'), [
-    ['brain', D('Claude from home', 'Claude kotikoneelta'), D('Pair a computer once with the whole home.', 'Tietokone paritetaan kerran koko kotiin.'), 'homeai'],
-    ['spare', D('OpenAI as the spare', 'OpenAI varalla'), D('Answers when the computer can’t be reached.', 'Vastaa, kun tietokoneeseen ei saa yhteyttä.'), 'homeai-asleep'],
   ]],
   [D('Left to simmer', 'Hautumassa'), [
     ['kids', D('A child’s view', 'Lapsen näkymä'), D('Own tasks and the day. No draft yet.', 'Omat tehtävät ja päivä. Ei vielä vedosta.'), null],
@@ -69,4 +38,3 @@ SHEETS.chosen = { view: (props, sheet) => {
   const copy = () => { navigator.clipboard?.writeText(text).then(() => app.run(() => { s.copied = true })).catch(() => {}) }
   return scroll(sheet.id, `<div class="page v g24" style="padding-top:12px">${sheetTop(D('My choices', 'Valintani'))}<p class="s17 w4 pre select panel">${esc(text)}</p>${primary(s.copied ? D('Copied', 'Kopioitu') : D('Copy', 'Kopioi'), copy, { ic: s.copied ? 'checkmark' : 'doc.on.doc', id: 'chosen.copy' })}<p class="detail">${X('Paste this to Claude when you’re ready. If copying doesn’t work, press the text and copy it yourself.', 'Liitä tämä Claudelle, kun olet valmis. Jos kopiointi ei onnistu, paina tekstiä pohjassa ja kopioi se itse.')}</p></div>`)
 } }
-const ideasLink = store => when(store.briefs, () => `<button class="detail m44 violet" style="text-align:left" ${tap(() => lookAt('draft-ideas'), 'ideas.open')}>${X('All ideas in one list', 'Kaikki ideat yhdessä listassa')}</button>`)

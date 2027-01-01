@@ -193,6 +193,10 @@
 		ABA1A32B20F4C0C499DF95B9 /* HomeDisplay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100B8240FC6D377A1C0F3DE0 /* HomeDisplay.swift */; };
 		711187A8F274D0098BB0E6A9 /* DumpSorter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 34C11C1992B228FCB588579A /* DumpSorter.swift */; };
 		298642742C085546579BE086 /* DumpTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF560BB3AF4897A0B543E1F2 /* DumpTests.swift */; };
+		46428409C16BFC6F71D20EED /* BriefingLines.swift in Sources */ = {isa = PBXBuildFile; fileRef = CEBE5C140604409F947450A0 /* BriefingLines.swift */; };
+		14A172BB592FCADF28F8F6EA /* BriefingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 54927036D7F7DC284E3D2D4B /* BriefingTests.swift */; };
+		F50C22816A8376E7EE23E192 /* WeekDone.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB0581F4C6C1030E69A81D75 /* WeekDone.swift */; };
+		10F91A6169D326E86278E30B /* WeekDoneTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00B07C55528638495F87028 /* WeekDoneTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -416,6 +420,10 @@
 		100B8240FC6D377A1C0F3DE0 /* HomeDisplay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeDisplay.swift; sourceTree = "<group>"; };
 		34C11C1992B228FCB588579A /* DumpSorter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DumpSorter.swift; sourceTree = "<group>"; };
 		CF560BB3AF4897A0B543E1F2 /* DumpTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DumpTests.swift; sourceTree = "<group>"; };
+		CEBE5C140604409F947450A0 /* BriefingLines.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BriefingLines.swift; sourceTree = "<group>"; };
+		54927036D7F7DC284E3D2D4B /* BriefingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BriefingTests.swift; sourceTree = "<group>"; };
+		AB0581F4C6C1030E69A81D75 /* WeekDone.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeekDone.swift; sourceTree = "<group>"; };
+		A00B07C55528638495F87028 /* WeekDoneTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeekDoneTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -648,6 +656,8 @@
 		A62441CB833872040AB4A992 /* Core */ = {
 			isa = PBXGroup;
 			children = (
+				AB0581F4C6C1030E69A81D75 /* WeekDone.swift */,
+				CEBE5C140604409F947450A0 /* BriefingLines.swift */,
 				100B8240FC6D377A1C0F3DE0 /* HomeDisplay.swift */,
 				D047736CE34DE50755894B66 /* LetterWork.swift */,
 				EF15DDE72111024240B57F32 /* LaundryWork.swift */,
@@ -744,6 +754,8 @@
 		F2701A6ACDEF68FAB9C3ABFD /* HuusholdTests */ = {
 			isa = PBXGroup;
 			children = (
+				A00B07C55528638495F87028 /* WeekDoneTests.swift */,
+				54927036D7F7DC284E3D2D4B /* BriefingTests.swift */,
 				CF560BB3AF4897A0B543E1F2 /* DumpTests.swift */,
 				415142429A8248BC168B7FC1 /* DisplayTests.swift */,
 				8513AD2039F49FA826D45244 /* LetterTests.swift */,
@@ -983,6 +995,8 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				F50C22816A8376E7EE23E192 /* WeekDone.swift in Sources */,
+				46428409C16BFC6F71D20EED /* BriefingLines.swift in Sources */,
 				711187A8F274D0098BB0E6A9 /* DumpSorter.swift in Sources */,
 				ABA1A32B20F4C0C499DF95B9 /* HomeDisplay.swift in Sources */,
 				F5D000CFA6B9A45A61F97989 /* LetterWriter.swift in Sources */,
@@ -1104,6 +1118,8 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				10F91A6169D326E86278E30B /* WeekDoneTests.swift in Sources */,
+				14A172BB592FCADF28F8F6EA /* BriefingTests.swift in Sources */,
 				298642742C085546579BE086 /* DumpTests.swift in Sources */,
 				375860D6886B17F7A5ED7E75 /* DisplayTests.swift in Sources */,
 				2D2540297C07B9FE92DE8142 /* LetterTests.swift in Sources */,

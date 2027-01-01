@@ -31,7 +31,6 @@ function litThisWeek(board, date) {
   const monday = addDays(startOf(date), -windowOf(date))
   return [...new Set([...board.tasks.filter(t => !t.personal).map(t => t.completed), ...board.routines.map(r => r.lastDone)].filter(d => d && d >= monday && d <= date).map(windowOf))].sort()
 }
-const bringOf = event => /^\s*(?:bring|mukaan)\s*:\s*(.+)$/im.exec(event.notes ?? '')?.[1].trim()
 /// One small thing a day: the quickest of what's due.
 const displayRoutine = board => board.routines.filter(isDue).reduce((best, r) => !best || r.minutes < best.minutes ? r : best, null)
 
@@ -63,7 +62,7 @@ SPECIAL.display = () => {
   const waiting = [...open.filter(t => t.waiting).map(t => [t.title, t.waiting]), ...board.letters.filter(m => m.sent && m.waiting && !shows.hidden.includes(m.duty)).map(m => [[m.to, m.about].filter(x => x.trim()).join(': '), m.sent])]
   const finished = s.done && store.find('routine', s.done.id), routine = finished || displayRoutine(board), steps = routine?.guide?.steps ?? []
   const section = (title, inner) => `<section><h2>${esc(title)}</h2>${inner}</section>`, calm = text => `<p class="big muted">${esc(text)}</p>`
-  const event = e => `<div class="kitchen-event"><b class="num">${e.allDay ? '' : time(e.start)}</b><span class="v g3 grow"><span class="big">${esc(e.title)}</span>${when(bringOf(e), text => `<span class="bring">${T('Bring: %@', bringOf(e))}</span>`)}</span><span class="h g4">${each(e.members, m => avatar(m, 30))}</span></div>`
+  const event = e => `<div class="kitchen-event"><b class="num">${e.allDay ? '' : time(e.start)}</b><span class="v g3 grow"><span class="big">${esc(e.title)}</span>${when(bringOf(e.notes), () => `<span class="bring">${T('Bring: %@', bringOf(e.notes))}</span>`)}</span><span class="h g4">${each(e.members, m => avatar(m, 30))}</span></div>`
   const clean = !routine ? calm(L('Nothing today. Enjoy.'))
     : finished ? `<div class="kitchen-clean done"><span class="tick-big">${icon('checkmark', 22, '', 3)}</span><span class="v g3 grow"><span class="big">${esc(routine.title)}</span><span class="bring">${s.done.who ? T('%@ did it. Thank you!', s.done.who) : T('Done together. Thank you!')}</span></span>${little(L('Undo'), () => kitchenUndo(store), { id: 'display.undo' })}</div>`
     : s.asking ? `<div class="kitchen-who"><div class="h between"><span class="big">${T('Who did it?')}</span><button class="s16 muted m44" ${tap(() => { s.asking = false }, 'display.cancel')}>${T('Cancel')}</button></div><div class="who-row">${each([first, second], name => `<button ${tap(() => kitchenTick(store, routine, name), 'display.who.' + name)}>${avatar(name, 40)}${esc(name)}</button>`)}<button ${tap(() => kitchenTick(store, routine, null), 'display.who.both')}>${memberPair(40)}${T('Together')}</button></div></div>`
