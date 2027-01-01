@@ -85,10 +85,10 @@ final class HelpingTests: XCTestCase {
         XCTAssertEqual(store.board.helpedTasks(of: other).map(\.id), [task.id])
 
         // What changed since stays.
-        store.board.tasks[0].note = "Size 32"
+        store.board.tasks[0].notes = "Size 32"
         store.helping.undo(in: store)
         var expected = task
-        expected.note = "Size 32"
+        expected.notes = "Size 32"
         XCTAssertEqual(store.board.tasks, [expected])
         XCTAssertNil(store.helping.done)
     }
@@ -130,7 +130,7 @@ final class HelpingTests: XCTestCase {
         XCTAssertTrue(store.board.tasks.isEmpty)
 
         store.helping.take(piece: "Pack the bag", of: duty.id, in: store)
-        store.board.tasks[0].note = "And the shoes"
+        store.board.tasks[0].notes = "And the shoes"
         store.helping.undo(in: store)
         XCTAssertEqual(store.board.tasks.count, 1)
     }
