@@ -1,7 +1,7 @@
 import Foundation
 import UIKit
 
-/// Runs one request through OpenAI with tools and records it in the chat:
+/// Runs one request through OpenAI, or Claude at home, with tools and records it in the chat:
 /// the question, then the reply with the list of changes and Undo. Used by
 /// Ask Huushold, by Quick capture and for what is said while holding the middle button.
 @MainActor
@@ -32,6 +32,20 @@ enum AskRunner {
         var reply: String?
         var suggestion: Suggestion?
         var failure: Error?
+        var route = route
+        do {
+            route = try await route.settled()
+        } catch let unreachable as HomeFailure {
+            // The computer at home doesn't answer and nobody stands in: this iPhone does what it can.
+            guard intake == .chat, images.isEmpty else {
+                store.board.messages[id: question.id] = nil
+                return .failed(unreachable.localizedDescription)
+            }
+            return await answerHere(question, session: session, store: store)
+        } catch {
+            store.board.messages[id: question.id] = nil
+            return .failed(nil)
+        }
         do {
             let request = text.trimmed.isEmpty ? "Handle what the photos ask for." : text.trimmed
             let result = try await ChatGPTClient.act(
@@ -54,6 +68,23 @@ enum AskRunner {
         let line = ChatLine(
             author: "Huushold", text: answer, assistant: true, via: route.via, suggestion: suggestion, actions: log,
             listID: list, taskID: task, topic: topic, replyTo: question.id)
+        store.board.messages.append(line)
+        return .answered(line.id)
+    }
+
+    private static func answerHere(_ question: ChatLine, session: ChatDrafts, store: NestStore) async -> Outcome {
+        var board = store.board
+        board.messages[id: question.id] = nil
+        let scope = AskScope(board: board, context: ChatContext(list: question.listID, task: question.taskID, topic: question.topic))
+        let answer = await LocalAssistant.respond(question.text, scope: scope)
+        guard session === store.chatDrafts, store.board.messages[id: question.id] != nil else { return .failed(nil) }
+        if Task.isCancelled {
+            store.board.messages[id: question.id] = nil
+            return .failed(nil)
+        }
+        let line = ChatLine(
+            author: "Huushold", text: answer.text, assistant: true, via: answer.via, suggestion: answer.suggestion,
+            listID: question.listID, taskID: question.taskID, topic: question.topic, replyTo: question.id)
         store.board.messages.append(line)
         return .answered(line.id)
     }

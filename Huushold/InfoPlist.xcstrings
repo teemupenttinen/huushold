@@ -26,7 +26,17 @@
         "fi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Skannaa kirje, lappu tai kutsu, niin Huushold voi tehdä siitä tehtäviä."
+            "value" : "Skannaa kirje, lappu tai kutsu, niin Huushold voi tehdä siitä tehtäviä. Lukee myös koodin, jolla kodin tietokone paritetaan."
+          }
+        }
+      }
+    },
+    "NSLocalNetworkUsageDescription" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kysy Claudelta tietokoneella, jonka olet parittanut kotiisi."
           }
         }
       }

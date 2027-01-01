@@ -170,6 +170,9 @@
 		F4494AD79CFA980966248EB6 /* RoutineNotices.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00F6BD08D04D524A04992B04 /* RoutineNotices.swift */; };
 		1185582FAF685017406512E8 /* WeekViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 379E94E75A325D4E2140AD85 /* WeekViews.swift */; };
 		884DBF5D5BCC02272DEE8EF4 /* HomeLifeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E22BC3F4EEEC3BD3F8A2D243 /* HomeLifeTests.swift */; };
+		EC3826803F22EE1875E395E2 /* HomeAI.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2ED13F64A913597C095023D8 /* HomeAI.swift */; };
+		32CDF2037D8C322C1C8D4566 /* HomeClaude.swift in Sources */ = {isa = PBXBuildFile; fileRef = EF4F592514DF15B50E0FC63B /* HomeClaude.swift */; };
+		8B0B6ABAA2359199F233B86D /* HomeAITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 46901C2E00D887884B111ABA /* HomeAITests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -370,6 +373,9 @@
 		00F6BD08D04D524A04992B04 /* RoutineNotices.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RoutineNotices.swift; sourceTree = "<group>"; };
 		379E94E75A325D4E2140AD85 /* WeekViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeekViews.swift; sourceTree = "<group>"; };
 		E22BC3F4EEEC3BD3F8A2D243 /* HomeLifeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeLifeTests.swift; sourceTree = "<group>"; };
+		2ED13F64A913597C095023D8 /* HomeAI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeAI.swift; sourceTree = "<group>"; };
+		EF4F592514DF15B50E0FC63B /* HomeClaude.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeClaude.swift; sourceTree = "<group>"; };
+		46901C2E00D887884B111ABA /* HomeAITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeAITests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -502,6 +508,7 @@
 		25568EC5EC5AE405FCDA96B5 /* Ask */ = {
 			isa = PBXGroup;
 			children = (
+				EF4F592514DF15B50E0FC63B /* HomeClaude.swift */,
 				D54B624141ACEF8172FE65C9 /* Agent.swift */,
 				1B3522B73D8A3990B3657A8B /* AgentClient.swift */,
 				D9AFFF17C4FE0D5727015CA8 /* AheadWriter.swift */,
@@ -598,6 +605,7 @@
 		A62441CB833872040AB4A992 /* Core */ = {
 			isa = PBXGroup;
 			children = (
+				2ED13F64A913597C095023D8 /* HomeAI.swift */,
 				00F6BD08D04D524A04992B04 /* RoutineNotices.swift */,
 				3A72BB774F011641CD976CF7 /* Notices.swift */,
 				8F1A212C0B624AA7BA0AD44D /* LaundryNotices.swift */,
@@ -684,6 +692,7 @@
 		F2701A6ACDEF68FAB9C3ABFD /* HuusholdTests */ = {
 			isa = PBXGroup;
 			children = (
+				46901C2E00D887884B111ABA /* HomeAITests.swift */,
 				E22BC3F4EEEC3BD3F8A2D243 /* HomeLifeTests.swift */,
 				B9018A168D6BC1276F054B6A /* AgentTests.swift */,
 				745F6C43C949FBC16AA4F3DC /* APIKeyTests.swift */,
@@ -914,6 +923,8 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				32CDF2037D8C322C1C8D4566 /* HomeClaude.swift in Sources */,
+				EC3826803F22EE1875E395E2 /* HomeAI.swift in Sources */,
 				1185582FAF685017406512E8 /* WeekViews.swift in Sources */,
 				F4494AD79CFA980966248EB6 /* RoutineNotices.swift in Sources */,
 				3CEAC9B4983793E58A60DECB /* Notices.swift in Sources */,
@@ -1021,6 +1032,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				8B0B6ABAA2359199F233B86D /* HomeAITests.swift in Sources */,
 				884DBF5D5BCC02272DEE8EF4 /* HomeLifeTests.swift in Sources */,
 				624A00F1D850F99F09632FFD /* APIKeyTests.swift in Sources */,
 				631E0E3C790B1C506B0DF09A /* AgentTests.swift in Sources */,

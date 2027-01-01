@@ -1,4 +1,4 @@
-// The connected AI: Ask/AgentClient, Agent, AskRunner, WebSearch, AheadWriter, LocalClaude and Identity/OpenAIKey.
+// The connected AI: Ask/AgentClient, Agent, AskRunner, WebSearch, AheadWriter, LocalClaude, HomeClaude and Identity/OpenAIKey.
 // Instructions and tools come from prompts.js, which Tools/html-strings.mjs makes from the Swift sources.
 'use strict'
 
@@ -28,16 +28,27 @@ const AI = {
   keyOf(store) { const { app, prefs } = store; return (app.frame || !this.key.value) && prefs.exampleKey ? prefs.exampleKey : app.frame ? { value: '', models: [], model: this.suggested, busy: false, message: null } : this.key },
   get address() { return (location.protocol.startsWith('http') ? location.origin : 'http://127.0.0.1:8787') + '/v1' },
 
-  /// 'mock', 'key', 'claude' or null, as chosen under Answers from.
-  remote(store) { const { source, claude } = store.prefs; return source === 'mock' ? 'mock' : source === 'claude' && claude ? 'claude' : source === 'key' && this.keyOf(store).value ? 'key' : null },
+  /// Whether questions go to the computer paired with the home first. The page can't reach a real one, so the bridge or the mock AI answers for it.
+  atHome(store) { const { source, claude, home } = store.prefs; return !!store.board.setup?.bridge && home && !(source === 'claude' && claude) },
+  /// 'home', 'spare', 'mock', 'key', 'claude' or null, as chosen under Answers from.
+  remote(store) { if (this.atHome(store)) return store.reach === 'awake' ? 'home' : store.prefs.spare && this.keyOf(store).value ? 'spare' : null; const { source, claude } = store.prefs; return source === 'mock' ? 'mock' : source === 'claude' && claude ? 'claude' : source === 'key' && this.keyOf(store).value ? 'key' : null },
   /// For the rest of the app a key counts even when questions are answered on this iPhone.
   route(store) {
-    const key = this.keyOf(store)
+    const key = this.keyOf(store), now = this.remote(store)
+    if (now === 'home') return { ...(this.bridge ? { local: true, model: 'claude', base: this.address, token: 'local' } : { mock: true, store, model: 'mock' }), atHome: true, via: L('Claude at home'), suggested: L('Suggested by Claude at home') }
+    if (now === 'spare') return { via: homeAnswer({ paired: true, usesHome: true, reach: store.reach, spare: true }).via, suggested: L('Suggested by OpenAI'), model: key.model, base: OPENAI, token: key.value, example: key === store.prefs.exampleKey }
+    if (this.atHome(store)) return null
     if (this.remote(store) === 'mock') return { mock: true, store, via: LANG === 'fi' ? 'Esimerkkitekoäly' : 'Mock AI', model: 'mock' }
     if (this.remote(store) === 'claude') return { local: true, via: L('Via Claude on your Mac'), model: 'claude', base: this.address, token: 'local' }
     return key.value ? { via: L('Via your OpenAI key · %@', key.model), model: key.model, base: OPENAI, token: key.value, example: key === store.prefs.exampleKey } : null
   },
-  service(store) { return this.route(store)?.local ? 'Claude' : 'OpenAI' },
+  service(store) { return this.atHome(store) || this.route(store)?.local ? 'Claude' : 'OpenAI' },
+  /// Claude at home and OpenAI are each allowed by themselves.
+  agreed(store) { return this.atHome(store) ? store.prefs.homeAgreed : store.prefs.agreed },
+  agree(store) { store.prefs[this.atHome(store) ? 'homeAgreed' : 'agreed'] = true },
+  /// The same for daily suggestions. Null at home when not asked yet.
+  tailored(store) { return !!(this.atHome(store) ? store.prefs.homeAhead : store.prefs.tailored) },
+  tailor(store, on) { store.prefs[this.atHome(store) ? 'homeAhead' : 'tailored'] = on },
 
   async checkBridge(app) {
     if (PUBLISHED) { this.bridge = false; return false }
@@ -170,6 +181,8 @@ const AI = {
   async lookAhead(app) {
     const { store } = app, { ahead } = store, route = this.route(store)
     if (!route || ahead.writing) return
+    // Nobody asked for this just now, so OpenAI never stands in for the computer at home.
+    if (this.remote(store) === 'spare') { ahead.problem = L('Can’t reach the computer at home. Check that it’s on and awake, and that you’re on the home’s Wi-Fi.'); app.update(); return }
     Object.assign(ahead, { writing: true, problem: null })
     app.update()
     try {

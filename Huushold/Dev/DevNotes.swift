@@ -151,7 +151,7 @@ extension DevNotes {
             switch defaults.string(forKey: "ask.source") ?? "local" {
             case "key": "my OpenAI key (\(defaults.string(forKey: "openai.model") ?? "default model"))"
             case "plan": "ChatGPT plan"
-            default: "on this iPhone"
+            default: HomeClaude.shared.answers ? "Claude at home" : "on this iPhone"
             }
         return "App \(version) (\(build)) · iOS \(UIDevice.current.systemVersion) · \(model) · Data: \(data) · Ask: \(ask)"
     }

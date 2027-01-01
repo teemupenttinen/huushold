@@ -42,9 +42,8 @@ const IDEAS = () => [
     ['account', D('Its own account', 'Oma tili näytölle'), D('A third account that is nobody.', 'Kolmas tili, joka ei ole kukaan teistä.'), 'draft-members'],
   ]],
   [D('The AI', 'Tekoäly'), [
-    ['brain', D('Claude from home', 'Claude kotikoneelta'), D('Pair a computer once with the whole home.', 'Tietokone paritetaan kerran koko kotiin.'), 'draft-brain'],
-    ['relay', D('Through the kitchen display', 'Keittiönäytön kautta'), D('Claude at home answers when you’re away too.', 'Kodin Claude vastaa myös, kun olette muualla.'), 'draft-brain-away'],
-    ['spare', D('OpenAI as the spare', 'OpenAI varalla'), D('Answers when the computer can’t be reached.', 'Vastaa, kun tietokoneeseen ei saa yhteyttä.'), 'draft-brain-asleep'],
+    ['brain', D('Claude from home', 'Claude kotikoneelta'), D('Pair a computer once with the whole home.', 'Tietokone paritetaan kerran koko kotiin.'), 'homeai'],
+    ['spare', D('OpenAI as the spare', 'OpenAI varalla'), D('Answers when the computer can’t be reached.', 'Vastaa, kun tietokoneeseen ei saa yhteyttä.'), 'homeai-asleep'],
   ]],
   [D('Left to simmer', 'Hautumassa'), [
     ['kids', D('A child’s view', 'Lapsen näkymä'), D('Own tasks and the day. No draft yet.', 'Omat tehtävät ja päivä. Ei vielä vedosta.'), null],
