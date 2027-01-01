@@ -120,7 +120,7 @@ struct MorningSummary: Equatable {
 
     /// The first few, and how many more.
     private static func list(_ items: [String], _ limit: Int) -> String {
-        let shown = shown(items.count, limit)
+        let shown = Self.shown(items.count, limit)
         let text = items.prefix(shown).joined(separator: ", ")
         return shown == items.count ? text : String(localized: "\(text) and \(items.count - shown) more")
     }
