@@ -279,7 +279,7 @@ extension Array where Element == Routine {
 }
 
 struct Suggestion: Codable, Hashable, Identifiable {
-    enum Kind: String, Codable { case tasks, list, add, link, memory, steps, due }
+    enum Kind: String, Codable { case tasks, list, add, link, memory, steps, due, routine }
     var id = UUID()
     var kind: Kind
     var title: String
@@ -294,6 +294,9 @@ struct Suggestion: Codable, Hashable, Identifiable {
     var stepOwner: String? = nil
     /// Both partners can accept the same proposal before syncing. Use the same step IDs.
     var stepIDs: [UUID]? = nil
+    /// A routine's weekdays, Monday 0 to Sunday 6, and its reminder in minutes from midnight.
+    var days: [Int]? = nil
+    var remind: Int? = nil
 }
 
 struct ChatLine: Identifiable, Codable, Hashable {

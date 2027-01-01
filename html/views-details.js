@@ -133,7 +133,7 @@ const samplePaper = () => {
 const paper = () => `<div class="paper" aria-hidden="true"><b>${T('Electricity contract')}</b><i style="width:55%"></i><i></i><i style="width:80%"></i><span>${esc(`${fmt(addDays(now(), -291), 'digits')} – ${fmt(addDays(now(), 74), 'digits')}`)}</span><i style="width:70%"></i><i style="width:40%"></i></div>`
 
 SHEETS.scan = { view: (props, sheet) => {
-  const app = A, { store } = app, s = app.state(sheet.id, { stage: 'pick', onDevice: false }), route = AI.route(store), service = AI.service(store), agreed = () => store.prefs.agreed || store.prefs.papersAgreed
+  const app = A, { store } = app, s = app.state(sheet.id, { stage: 'pick', onDevice: false }), route = AI.route(store), service = AI.service(store), agreed = () => AI.agreed(store) || store.prefs.papers?.[service]
   const read = async () => {
     s.stage = 'reading'
     if (app.frame) return
@@ -145,7 +145,7 @@ SHEETS.scan = { view: (props, sheet) => {
     affair ??= findAffair(text, store.me)
     app.run(() => { if (!affair) { s.stage = 'failed'; return } app.dismiss(); app.present('affair', { read: { affair, problem } }) })
   }
-  const start = () => route && !agreed() && !s.onDevice ? alertBox({ title: L('Let %@ read this?', service), text: L('Huushold sends the paper to %@, which fills in the details. Nothing else from your home goes with it. Cover your personal identity code and account numbers first.', service), buttons: [{ t: L('Only on this iPhone'), on: () => { s.onDevice = true; read() } }, { t: L('Continue'), main: true, on: () => { store.prefs.papersAgreed = true; read() } }] }) : read()
+  const start = () => route && !agreed() && !s.onDevice ? alertBox({ title: L('Let %@ read this?', service), text: L('Huushold sends the paper to %@, which fills in the details. Nothing else from your home goes with it. Cover your personal identity code and account numbers first.', service), buttons: [{ t: L('Only on this iPhone'), on: () => { s.onDevice = true; read() } }, { t: L('Continue'), main: true, on: () => { (store.prefs.papers ??= {})[service] = true; read() } }] }) : read()
   const ways = camera => `<div class="v g6">${primary(camera, start, { ic: 'doc.viewfinder', id: 'scan.photo' })}${primary(L('Choose a photo or PDF'), () => menu([{ t: L('Photos'), icon: 'photo.on.rectangle', on: start }, { t: L('PDF file'), icon: 'doc.plaintext', on: start }]), { plain: true, id: 'scan.file' })}</div>`
   const body = {
     pick: () => `${paper()}<p class="s16 w4 muted">${T('Photograph a bill, a policy or a contract. Huushold fills in the details and you check them.')}</p>${ways(L('Take a photo'))}<p class="detail">${route && !s.onDevice ? T('The photo goes to the AI you use. Huushold doesn’t keep it. Cover your personal identity code and account numbers.') : T('The text is read on this iPhone, and the photo isn’t kept. Cover your personal identity code and account numbers.')}</p>`,

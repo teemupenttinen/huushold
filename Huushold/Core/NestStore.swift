@@ -430,6 +430,9 @@ final class NestStore: CloudReplica {
         case .duty: board.duties[id: link.id] != nil
         case .letter: board.letters[id: link.id] != nil
         case .affair: board.affairs[id: link.id] != nil
+        case .person: board.people[id: link.id] != nil
+        case .weekNote: board.weekNotes[id: link.id] != nil
+        case .laundry: board.laundry != nil
         }
     }
 
@@ -563,6 +566,9 @@ final class NestStore: CloudReplica {
             case .affair:
                 focusAffair = link.id
                 path = [.homeDetails]
+            case .person: path = [.homeDetails]
+            case .laundry: path = [.laundry]
+            case .weekNote: showWeekHelp = true
             case .area: break
             }
     }

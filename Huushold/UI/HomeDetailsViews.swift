@@ -341,6 +341,7 @@ struct AffairScan: View {
     /// The AI may already be used with everything, or for papers alone.
     @AppStorage("ask.agentAgreed") private var agreed = false
     @AppStorage("details.papersAgreed") private var papersAgreed = false
+    @AppStorage("details.papersHome") private var papersHome = false
     @State private var stage = Stage.pick
     @State private var asking: Way?
     @State private var consent = false
@@ -353,7 +354,10 @@ struct AffairScan: View {
     @State private var work: Task<Void, Never>?
 
     private var route: OpenAIRoute? { OpenAIRoute.current(key: apiKey, account: account, source: source) }
-    private var service: String { route?.via == LocalClaude.via ? "Claude" : "OpenAI" }
+    private var service: String { route?.service ?? "OpenAI" }
+    private var usingHome: Bool { route?.atHome == true }
+    /// Each company is allowed by itself.
+    private var allowed: Bool { usingHome ? HomeClaude.shared.agreed || papersHome : agreed || papersAgreed }
 
     var body: some View {
         switch stage {
@@ -377,7 +381,7 @@ struct AffairScan: View {
         .padding(.top, 16).background(Color.snow).foregroundStyle(Color.ink)
         .alert("Let \(service) read this?", isPresented: $consent) {
             Button("Continue") {
-                papersAgreed = true
+                if usingHome { papersHome = true } else { papersAgreed = true }
                 proceed()
             }
             Button("Only on this iPhone", role: .cancel) {
@@ -459,7 +463,7 @@ struct AffairScan: View {
 
     private func start(_ way: Way) {
         asking = way
-        if route != nil, !agreed, !papersAgreed, !onDevice { consent = true } else { proceed() }
+        if route != nil, !allowed, !onDevice { consent = true } else { proceed() }
     }
 
     private func proceed() {
@@ -505,7 +509,7 @@ struct AffairScan: View {
         let text = PrivateNumbers.drop(from: found)
         var problem: String?
         guard !Task.isCancelled else { return }
-        if let route, agreed || papersAgreed, !onDevice, !(text.trimmed.isEmpty && paper.pages.isEmpty) {
+        if let route, allowed, !onDevice, !(text.trimmed.isEmpty && paper.pages.isEmpty) {
             let pages = PrivateNumbers.found(in: found) ? [] : paper.pages
             let photos = await Task.detached { pages.compactMap(AskRunner.prepare) }.value
             do {

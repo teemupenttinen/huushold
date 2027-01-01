@@ -209,6 +209,37 @@ enum SpokenReminder {
         return (found.range, due, hour != nil)
     }
 
+    /// "Imurointi lauantaisin kello kymmenen" or "vacuum every Saturday at 10": what, on which weekdays, and the minute of the day.
+    /// Nil for anything else, such as a question or one day only.
+    static func routine(_ spoken: String) -> (title: String, days: [Int], remind: Int?)? {
+        let text = spoken.trimmed.replacingOccurrences(
+            of: #"^(?:please\s+)?(?:add|lisää)\s+"#, with: "", options: [.regularExpression, .caseInsensitive])
+        guard !text.contains("?"), groups(#"^(what|when|who|which|how|do|does|is|are|mitä|mikä|mitkä|milloin|koska|kuka|ketkä|montako|onko)\b"#, in: text) == nil
+        else { return nil }
+        let finnish = ["maanantai", "tiistai", "keskiviikko", "torstai", "perjantai", "lauantai", "sunnuntai"]
+        let english = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
+        let (fi, en) = (finnish.joined(separator: "|"), english.joined(separator: "|"))
+        let name = #"(?:(?:\#(fi))(?:sin|isin)|(?:\#(en))s)"#
+        let every = #"(?:(?:joka|every)\s+(?:\#(fi)|\#(en))(?:\s+(?:ja|and)\s+(?:\#(fi)|\#(en)))*)"#
+        guard let when = groups(#"\b(?:on\s+)?(\#(name)(?:(?:\s*,\s*|\s+(?:ja|and)\s+)\#(name))*|\#(every))\b"#, in: text) else { return nil }
+        let days = (0..<7).filter { when.groups[0].contains(finnish[$0]) || when.groups[0].contains(english[$0]) }
+        var rest = (text as NSString).replacingCharacters(in: when.range, with: " ")
+        var remind: Int?
+        let hours = finnishHours + ["one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"]
+        if let clock = groups(#"\b(?:kello|klo|at)\s+(\d{1,2}|\#(hours.sorted { $0.count > $1.count }.joined(separator: "|")))(?:[.:](\d{2}))?(?:\s*([ap])\.?m\b\.?)?"#, in: rest) {
+            let word = hours.firstIndex(of: clock.groups[0]).map { $0 % 12 + 1 }
+            guard var hour = word ?? Int(clock.groups[0]), hour < 24, let minute = clock.groups[1].isEmpty ? 0 : Int(clock.groups[1]), minute < 60 else { return nil }
+            if clock.groups[2] == "p", hour < 12 { hour += 12 } else if clock.groups[2] == "a", hour == 12 { hour = 0 }
+            // A chore said to be at six, without more, is for the evening.
+            if word != nil, clock.groups[2].isEmpty, hour < 7 { hour += 12 }
+            remind = hour * 60 + minute
+            rest = (rest as NSString).replacingCharacters(in: clock.range, with: " ")
+        }
+        let title = rest.replacingOccurrences(of: #"\s+"#, with: " ", options: .regularExpression)
+            .trimmingCharacters(in: CharacterSet(charactersIn: " ,.!")).sentenceCased
+        return title.isEmpty ? nil : (title, days, remind)
+    }
+
     /// "at six" → "at 6" and "at half past six" → "at 6:30", which the detector reads after a day.
     private static func numbered(_ text: String) -> String {
         var result = text

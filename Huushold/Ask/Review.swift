@@ -80,6 +80,12 @@ extension Board {
                 text: card.lines.joined(separator: " "), source: String(localized: "Ask Huushold · \(me)"))
             memories.append(memory)
             return [memory.id]
+        case .routine:
+            guard let title = card.lines.first, card.lines.count == 1, let days = card.days, !days.isEmpty else { throw ReviewError.invalid }
+            var routine = Routine(title: title, room: String(localized: "Whole home"), owner: me)
+            (routine.started, routine.days, routine.remind) = (Date(), days, card.remind)
+            routines.append(routine)
+            return [routine.id]
         case .add, .link:
             guard let id = card.target, var list = lists[id: id], !list.personal else {
                 throw ReviewError.outdated
@@ -145,6 +151,11 @@ extension Board {
                 item.text == card.lines.joined(separator: " ")
             else { throw ReviewError.outdated }
             memories[id: item.id] = nil
+        case .routine:
+            guard let item = routines.first(where: { ids.contains($0.id) }), item.title == card.lines.first,
+                item.lastDone == nil, item.days == card.days, item.remind == card.remind
+            else { throw ReviewError.outdated }
+            routines[id: item.id] = nil
         }
     }
 }

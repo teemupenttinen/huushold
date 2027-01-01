@@ -183,6 +183,7 @@
 		EC3826803F22EE1875E395E2 /* HomeAI.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2ED13F64A913597C095023D8 /* HomeAI.swift */; };
 		8B0B6ABAA2359199F233B86D /* HomeAITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 46901C2E00D887884B111ABA /* HomeAITests.swift */; };
 		32CDF2037D8C322C1C8D4566 /* HomeClaude.swift in Sources */ = {isa = PBXBuildFile; fileRef = EF4F592514DF15B50E0FC63B /* HomeClaude.swift */; };
+		74474085ACE634DDA035FD4D /* NewToolsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 29DA095D1C21E911737CC6EC /* NewToolsTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -396,6 +397,7 @@
 		2ED13F64A913597C095023D8 /* HomeAI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeAI.swift; sourceTree = "<group>"; };
 		46901C2E00D887884B111ABA /* HomeAITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeAITests.swift; sourceTree = "<group>"; };
 		EF4F592514DF15B50E0FC63B /* HomeClaude.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeClaude.swift; sourceTree = "<group>"; };
+		29DA095D1C21E911737CC6EC /* NewToolsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NewToolsTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -719,6 +721,7 @@
 		F2701A6ACDEF68FAB9C3ABFD /* HuusholdTests */ = {
 			isa = PBXGroup;
 			children = (
+				29DA095D1C21E911737CC6EC /* NewToolsTests.swift */,
 				46901C2E00D887884B111ABA /* HomeAITests.swift */,
 				78704CA5386CF58160F7AC88 /* CleaningTests.swift */,
 				3666056248AB75014683B65A /* HomeDetailsTests.swift */,
@@ -1069,6 +1072,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				74474085ACE634DDA035FD4D /* NewToolsTests.swift in Sources */,
 				8B0B6ABAA2359199F233B86D /* HomeAITests.swift in Sources */,
 				2D66EB4F1B6F9D700F9D6342 /* CleaningTests.swift in Sources */,
 				2AD07355E75B88E47747FD67 /* HomeDetailsTests.swift in Sources */,
