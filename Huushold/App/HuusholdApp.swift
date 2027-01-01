@@ -152,6 +152,8 @@ struct AppRoot: View {
                 ContentUnavailableView(
                     "Couldn’t open Huushold", systemImage: "externaldrive.badge.exclamationmark", description: Text(error)
                 )
+            } else if let invitation = store.displayInvitation {
+                DisplayJoinView(invitation: invitation)
             } else if store.cloud.isJoining {
                 VStack(spacing: 16) {
                     MemberPair(size: 48)
@@ -159,6 +161,8 @@ struct AppRoot: View {
                     Text(store.cloud.status).font(.nest(15))
                     if store.syncing { ProgressView() } else { Button("Try again") { store.setCloud(true) } }
                 }.padding()
+            } else if store.started && store.isDisplay {
+                DisplayView()
             } else if store.started {
                 VStack(spacing: 0) {
                     NavigationStack(path: $store.path) {
@@ -234,11 +238,20 @@ struct AppRoot: View {
             isPresented: Binding(get: { store.incoming != nil }, set: { if !$0 { store.incoming = nil } }),
             presenting: store.incoming
         ) { metadata in
-            Button("Join") { Task { await store.join(metadata) } }
+            // A third phone is the display, unless somebody says it's an adult's.
+            if store.isDisplay || metadata.partnerJoined {
+                Button("Use as the home’s display") { store.displayInvitation = metadata }
+                Button("Join as the other adult") { Task { await store.join(metadata) } }
+            } else {
+                Button("Join") { Task { await store.join(metadata) } }
+                Button("Use as the home’s display") { store.displayInvitation = metadata }
+            }
             Button("Cancel", role: .cancel) {}
-        } message: { _ in
+        } message: { metadata in
             Text(
-                "This replaces the current household on this iPhone. A local recovery copy of your own board is kept. Sample data is discarded."
+                metadata.partnerJoined
+                ? "Somebody has already joined this household. If this is the old phone on the wall, use it as the home’s display. Joining replaces the current household on this iPhone."
+                : "This replaces the current household on this iPhone. A local recovery copy of your own board is kept. Sample data is discarded."
             )
         }
         .alert("Huushold", isPresented: Binding(get: { store.message != nil }, set: { if !$0 { store.message = nil } })) {

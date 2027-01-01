@@ -14,7 +14,7 @@ struct SuggestionRunner: ViewModifier {
     func body(content: Content) -> some View {
         let route = tailored ? OpenAIRoute.current(key: apiKey, account: account, source: source) : nil
         content.task(id: Opening(active: phase == .active, started: store.started, ai: route?.via)) {
-            guard phase == .active, store.started else { return }
+            guard phase == .active, store.started, !store.isDisplay else { return }
             if store.syncEnabled {
                 // The partner's new tasks come first, so they don't need another round.
                 try? await Task.sleep(for: .seconds(1))

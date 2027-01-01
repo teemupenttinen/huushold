@@ -101,6 +101,8 @@ final class NestStore: CloudReplica {
     /// A short, dismissible note, for example when both partners changed the same thing.
     var notice: String?
     var incoming: CKShare.Metadata?
+    /// An invitation opened to make this phone the home's display.
+    var displayInvitation: CKShare.Metadata?
     var showConnection = false
     /// Shared from other apps and not reviewed yet.
     private(set) var shared: [SharedItem] = []
@@ -130,9 +132,12 @@ final class NestStore: CloudReplica {
         didSet {
             if !ephemeral { UserDefaults.standard.set(isDisplay, forKey: "home.display") }
             Reminders.shared.update(self)
+            WidgetFeed.update(self)
         }
     }
     private(set) var syncEnabled = false
+    /// When this phone last had everything from iCloud. The display says how old its day is.
+    private(set) var synced = UserDefaults.standard.object(forKey: "home.synced") as? Date
     private(set) var loadError: String?
     var me: String { cloud.isParticipant ? board.household.second : board.household.first }
     var partner: String { cloud.isParticipant ? board.household.first : board.household.second }
@@ -463,7 +468,7 @@ final class NestStore: CloudReplica {
 
     /// Look for things shared since. A new one opens by itself, unless something else is open.
     func checkShared() {
-        guard started, let inbox else { return }
+        guard started, !isDisplay, let inbox else { return }
         shared = inbox.items()
         // Saved as notes in the share sheet, so there's nothing to review.
         let notes = shared.filter { $0.note == true }.compactMap { saveNote($0) }
@@ -668,7 +673,10 @@ final class NestStore: CloudReplica {
                 finished = nil
                 try cloud.finishJoining()
                 started = true
+                displayJoined()
             }
+            synced = .now
+            UserDefaults.standard.set(synced, forKey: "home.synced")
             return true
         } catch {
             if !Task.isCancelled && (cloud.isJoining || showSettings) { message = error.localizedDescription }
@@ -731,6 +739,7 @@ final class NestStore: CloudReplica {
         }
         guard !found.isEmpty else { return }
         board.history.insert(contentsOf: found.map(\.entry), at: 0)  // Saved and synced like any change.
+        guard !isDisplay else { return }  // Nobody here to tell. It's in History.
         notice = found.count == 1
             ? found[0].notice
             : String(localized: "You and \(partner) changed \(found.count) things at the same time. The versions that weren’t kept are in History.")
@@ -890,8 +899,10 @@ final class NestStore: CloudReplica {
         UserDefaults.standard.set(false, forKey: "exampleBoard")
     }
 
-    func join(_ metadata: CKShare.Metadata) async {
+    /// As the other adult, or as the home's display, which is nobody.
+    func join(_ metadata: CKShare.Metadata, asDisplay: Bool = false) async {
         guard !syncing, let disk, !ephemeral else { return }
+        let before = isDisplay
         syncing = true
         defer { syncing = false }
         do {
@@ -905,14 +916,23 @@ final class NestStore: CloudReplica {
                 values.isExcludedFromBackup = true
                 try url.setResourceValues(values)
             }
+            // Before accepting, so a restart midway doesn't turn a display into an adult.
+            isDisplay = asDisplay
             try await cloud.accept(metadata)
             if cloud.isJoining {
                 beginImport()
                 try disk.commit(rows)
             }
             showSettings = false
+            full = nil
             incoming = nil
+            displayInvitation = nil
+            // Only when this home was already on the phone. Otherwise after its first download.
+            displayJoined()
             setCloud(true)
-        } catch { message = error.localizedDescription }
+        } catch {
+            if !cloud.isJoining { isDisplay = before }
+            message = error.localizedDescription
+        }
     }
 }

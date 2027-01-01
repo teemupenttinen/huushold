@@ -38,8 +38,8 @@ const IDEAS = () => [
     ['people', D('The family’s details', 'Perheen tiedot'), D('Birthdays, allergies, passports and sizes.', 'Syntymäpäivät, allergiat, passit ja koot.'), 'draft-homefile-people'],
   ]],
   [D('The kitchen', 'Keittiö'), [
-    ['kitchen', D('The home’s display', 'Keittiönäyttö'), D('The day on an old iPhone.', 'Päivä vanhan iPhonen ruudulla.'), 'draft-kitchen'],
-    ['account', D('Its own account', 'Oma tili näytölle'), D('A third account that is nobody.', 'Kolmas tili, joka ei ole kukaan teistä.'), 'draft-members'],
+    ['kitchen', D('The home’s display', 'Keittiönäyttö'), D('The day on an old iPhone.', 'Päivä vanhan iPhonen ruudulla.'), 'display'],
+    ['account', D('Its own account', 'Oma tili näytölle'), D('A third account that is nobody.', 'Kolmas tili, joka ei ole kukaan teistä.'), 'members'],
   ]],
   [D('The AI', 'Tekoäly'), [
     ['brain', D('Claude from home', 'Claude kotikoneelta'), D('Pair a computer once with the whole home.', 'Tietokone paritetaan kerran koko kotiin.'), 'draft-brain'],

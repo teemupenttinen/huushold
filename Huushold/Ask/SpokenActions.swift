@@ -12,6 +12,7 @@ enum SpokenActions {
 
     static func ready(_ store: NestStore) throws {
         guard store.started else { throw Problem(text: String(localized: "Open Huushold on your iPhone and set up your household first.")) }
+        guard !store.isDisplay else { throw Problem(text: String(localized: "This phone is the home’s display. Use your own phone for this.")) }
     }
 
     // MARK: Reminders

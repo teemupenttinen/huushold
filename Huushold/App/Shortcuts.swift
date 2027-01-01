@@ -9,7 +9,7 @@ struct AskHuusholdIntent: AppIntent {
     @MainActor
     func perform() async throws -> some IntentResult {
         let store = NestStore.shared
-        if store.started && store.chat == nil { store.showAsk() }
+        if store.started && !store.isDisplay && store.chat == nil { store.showAsk() }
         return .result()
     }
 }
@@ -22,7 +22,7 @@ struct CaptureIntent: AppIntent {
     @MainActor
     func perform() async throws -> some IntentResult {
         let store = NestStore.shared
-        if store.started { store.showCapture = true }
+        if store.started && !store.isDisplay { store.showCapture = true }
         return .result()
     }
 }

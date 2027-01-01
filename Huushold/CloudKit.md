@@ -23,10 +23,20 @@ Each device keeps an offline copy in SwiftData and runs one [CKSyncEngine](https
 | --- | --- | --- | --- |
 | Owner | Private | The owner’s `Household` zone | `HuusholdSync-private.plist` |
 | Participant | Shared | The owner’s invited zone | `HuusholdSync-shared.plist` |
+| The home’s display | Shared | The owner’s invited zone | `HuusholdSync-shared.plist` |
 
 The owner invites the other member through a read-write [CKShare](https://developer.apple.com/documentation/cloudkit/ckshare). The device remembers the selected owner and account. A changed account or inaccessible share pauses sync. Joining starts with a download so the previous local household cannot be uploaded to the invited zone.
 
 Huushold queues edits as they are saved. The engine handles push notifications, retries and back-off. Saved change tokens let the next launch fetch only new changes. Each row keeps the record’s system fields, including its change tag, and the payload iCloud last confirmed. A previously synced device can start offline and send queued edits when it reconnects.
+
+### The home’s display
+
+An old iPhone on the wall can join the same share as a third participant, with its own Apple account. To CloudKit it’s a participant like the partner, with read and write access. What makes it the display is kept on that phone (`NestStore.isDisplay`), and the home’s choices for it are in the `setup` record (`HomeSetup.Display`).
+
+- Only the owner can invite it, from **Household → Who’s in this home**. The invitation asks whether the phone is the home’s display or an adult’s. When somebody besides the owner has already joined, the display is the first choice.
+- It’s nobody: it has no tabs, Ask, capture, reminders or widget content, and a tick on it asks who did it. History names that person.
+- Events aren’t synced by Huushold. Share the family calendar with the display’s Apple account in the Calendar app, then choose it on the display: touch and hold the clock.
+- After **Remove the display** on any phone, the display leaves the share by itself the next time it’s online. This doesn’t revoke its access. If the phone is lost or sold, the owner also has to remove its account where sharing is managed in Household settings.
 
 ### Earlier versions
 
@@ -54,4 +64,5 @@ A participant can leave in household settings. The app also prompts them to leav
 2. With B offline, tick a packing item. Rename the same item on A. Reconnect B and sync both ways. Check that the renamed item is ticked on both devices. Rename it on both while one is offline. Verify that the newer name stays, the device that merged shows a notice, and both partners can find the conflict and restore the other name in History.
 3. On A, draft a question about a task. Confirm that B sees it only after A sends it. Have B add a comment to the same discussion and check that A sees it alongside the question and answer. Delete a different item on A while B is offline. Reconnect B and confirm it stays deleted. Relaunch both apps and check that the console shows few or no records fetched.
 4. Repeat invitation acceptance with B’s app terminated. Interrupt the initial import, relaunch and retry. Confirm B’s prior household is never uploaded. Revoke B’s access on A and verify B’s next sync reports an error without redirecting data to another zone. On B, leave and keep a copy. Verify B owns a separate household, A’s household is unchanged and B can invite someone. Repeat with **Remove it from this iPhone** and confirm the household disappears from B.
-5. Upgrade a test installation containing legacy personal records and a household record with the same UUID. Confirm the household version stays visible and syncs, while the old personal records on disk and in iCloud remain unchanged. On a fresh installation, confirm no `Personal` zone is created.
+5. Invite a third account on A and accept on an old iPhone with **Use as the home’s display**. Check that A and B show it as connected, that it still opens as the display after a relaunch, and that ticking a routine there gives the person chosen the credit in History on all three. Turn its network off for 20 minutes and check that it says how old its information is. Remove the display on B, and check that the old phone leaves the household while A and B keep theirs.
+6. Upgrade a test installation containing legacy personal records and a household record with the same UUID. Confirm the household version stays visible and syncs, while the old personal records on disk and in iCloud remain unchanged. On a fresh installation, confirm no `Personal` zone is created.
