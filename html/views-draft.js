@@ -90,10 +90,17 @@ const draftStrip = store => `<div class="panel v g8" style="margin-bottom:12px;b
 /// At the top of Home: where a hand is useful, or what the other one has taken on.
 function helpHome(store) {
   if (!store.help) return ''
-  const list = helpful(store), taken = store.board.tasks.filter(t => !t.completed && (t.helping === store.me || t.steps.some(s => !s.done && s.owner === store.partner && t.owner === store.me)))
-  const more = list.length - 2
+  const taken = store.board.tasks.filter(t => !t.completed && (t.helping === store.me || t.steps.some(s => !s.done && s.owner === store.partner && t.owner === store.me)))
   return draftStrip(store) + nowHome(store) + when(taken.length, () => `<div class="v">${heading(D(`${store.partner} is helping`, `${store.partner} auttaa`))}${each(taken, t => `<button class="row" ${tap(() => store.open({ kind: 'task', id: t.id }), 'help.taken')}><span class="w22 violet">${icon('checkmark.circle', 17)}</span>${rowText({ title: t.helping ? t.title : openSteps(t, store.partner).map(s => s.title).join(', '), detail: t.helping ? areaOf(store, t.area)?.title : t.title, owner: store.partner })}</button>`)}</div>`)
-    + when(list.length || store.help.done || !taken.length, () => `<div class="v">${heading(D('You could help', 'Voisit auttaa'), `<button ${tap(() => { store.tab = 'household'; store.path = [{ name: 'areas' }] }, 'areas.open')}>${more > 0 ? X(`${more} more`, `${more} muuta`) : T('See all')}</button>`)}${helpDone(store)}${each(list.slice(0, 2), helpCard)}${when(!list.length && !store.help.done, `<div class="h s15 w4 muted" style="min-height:36px">${X('Nothing needs a hand right now.', 'Juuri nyt mikään ei kaipaa apua.')}</div>`)}</div>`)
+}
+/// First among the suggestions on Home, in the same list as everything else Huushold brings up.
+const helpAhead = store => !store.help ? '' : when(helpful(store).length || heavyRoutines(store).length || store.help.done, () => { const list = helpful(store), more = list.length - 2; return `<div class="v" style="padding-bottom:10px"><div class="h between s15 muted"><span>${X('You could help', 'Voisit auttaa')}</span><button class="m36" ${tap(() => { store.tab = 'household'; store.path = [{ name: 'areas' }] }, 'areas.open')}>${more > 0 ? X(`${more} more`, `${more} muuta`) : T('See all')}</button></div>${helpDone(store)}${each(list.slice(0, 2), helpCard)}${each(heavyRoutines(store).slice(0, 2), heavyCard)}</div>` })
+/// Routines the other one has marked as heavy this week. Taking one is for this time only.
+const heavyRoutines = store => (store.help?.week.routines ?? []).map(id => store.find('routine', id)).filter(r => r && r.owner === store.partner && !doneToday(r) && !store.help.later[r.id])
+function heavyCard(r) {
+  const { store } = A
+  return `<div class="v g10" style="padding:10px 0"><div class="h top g14"><span class="w22 violet" style="padding-top:2px">${icon('sparkles', 17)}</span><span class="v g4 grow"><span class="s17 w4">${esc(r.title)}</span><span class="detail">${esc([D(`Heavy for ${r.owner} this week`, `${r.owner}: painaa tällä viikolla`), L('%lld min', r.minutes)].join(' · '))}</span></span></div>
+    <div class="h g8" style="padding-left:36px">${little(D('I’ll do it this time', 'Hoidan tällä kertaa'), () => { const from = r.owner; r.owner = store.me; store.help.done = { text: D(`You’re on “${r.title}” this time. ${from} can see it.`, `Hoidat tällä kertaa: ${r.title}. ${from} näkee tämän.`), undo: () => { r.owner = from } } }, { dark: true, id: 'help.routine' })}${little(L('Not now'), () => { store.help.later[r.id] = true }, { id: 'help.later' })}</div></div>`
 }
 const helpLinks = store => !store.help ? '' : planLink(store) + laundryLink(store) + homefileLink(store) + brainLink(store) + canuseLink(store) + membersLink(store) + linkRow(D('Messages together', 'Viestit yhdessä'), 'bubble.left', () => store.path.push({ name: 'messages' }), 'messages.open') + linkRow(D('Responsibilities', 'Vastuut'), 'person.2', () => store.path.push({ name: 'areas' }), 'areas.open') + linkRow(D('What’s heavy this week?', 'Mikä painaa tällä viikolla?'), 'heart', () => A.present('helpweek'), 'help.week')
 
@@ -152,13 +159,13 @@ SHEETS.area = { view: ({ id }, sheet) => {
 
 /// Once a week. One marks what weighs, and the other then sees the parts worth taking.
 SHEETS.helpweek = { view: (props, sheet) => {
-  const { store } = A, { help } = store, mine = help.areas.filter(a => a.owner === store.me && !a.own), s = A.state(sheet.id, { heavy: mine.filter(a => a.heavy).map(a => a.id), words: help.week.by === store.me ? help.week.words : '' })
+  const { store } = A, { help } = store, mine = help.areas.filter(a => a.owner === store.me && !a.own), s = A.state(sheet.id, { heavy: mine.filter(a => a.heavy).map(a => a.id), words: help.week.by === store.me ? help.week.words : '', routines: help.week.by === store.me ? help.week.routines ?? [] : [] }), own = store.board.routines.filter(r => r.owner === store.me && !r.paused)
   const theirs = help.week.by === store.partner, heavy = help.areas.filter(a => a.owner === store.partner && a.heavy), list = helpful(store)
-  const send = () => { for (const a of mine) a.heavy = s.heavy.includes(a.id); help.week = { by: store.me, words: s.words.trim() }; A.dismiss() }
+  const send = () => { for (const a of mine) a.heavy = s.heavy.includes(a.id); help.week = { by: store.me, words: s.words.trim(), routines: s.routines }; A.dismiss() }
   return scroll(sheet.id, `<div class="page v g24" style="padding-top:12px">${sheetTop(D('This week', 'Tämä viikko'))}
-    ${when(theirs, () => `<div class="panel v g10"><span class="h g8 s15">${avatar(store.partner)}${X(`${store.partner}: what’s heavy now`, `${store.partner}: mikä painaa nyt`)}</span><p class="d20">${esc(heavy.length ? heavy.map(a => a.title).join(' · ') : D('Nothing in particular', 'Ei mikään erityisesti'))}</p>${when(help.week.words, `<p class="s16 w4">“${esc(help.week.words)}”</p>`)}</div>`)}
-    ${when(list.length || help.done, () => `<div class="v">${heading(D('Choose what you’ll take', 'Valitse, mihin tartut'))}${helpDone(store)}${each(list.slice(0, 3), helpCard)}</div>`)}
-    <div class="v g12">${heading(D('What’s heavy for you right now?', 'Mikä sinua painaa juuri nyt?'))}<div class="h wrap g8">${each(mine, a => { const on = s.heavy.includes(a.id); return `<button class="cap ${on ? 'on' : ''}" aria-pressed="${on}" ${tap(() => { s.heavy = on ? s.heavy.filter(x => x !== a.id) : [...s.heavy, a.id] }, 'week.area')}>${icon(a.icon, 14)}${esc(a.title)}</button>` })}</div>${field({ k: 'week.words', id: 'week.words', multi: true, rows: 2, cls: 'list-field', value: s.words, hint: D('What would help most? (optional)', 'Mikä auttaisi eniten? (ei pakollinen)'), on: v => { s.words = v } })}<p class="detail">${X(`${store.partner} sees this. Your responsibilities stay yours.`, `${store.partner} näkee tämän. Vastuusi pysyvät sinulla.`)}</p></div>
+    ${when(theirs, () => `<div class="panel v g10"><span class="h g8 s15">${avatar(store.partner)}${X(`${store.partner}: what’s heavy now`, `${store.partner}: mikä painaa nyt`)}</span><p class="d20">${esc(heavy.length || heavyRoutines(store).length ? [...heavy, ...heavyRoutines(store)].map(a => a.title).join(' · ') : D('Nothing in particular', 'Ei mikään erityisesti'))}</p>${when(help.week.words, `<p class="s16 w4">“${esc(help.week.words)}”</p>`)}</div>`)}
+    ${when(list.length || heavyRoutines(store).length || help.done, () => `<div class="v">${heading(D('Choose what you’ll take', 'Valitse, mihin tartut'))}${helpDone(store)}${each(list.slice(0, 3), helpCard)}${each(heavyRoutines(store), heavyCard)}</div>`)}
+    <div class="v g12">${heading(D('What’s heavy for you right now?', 'Mikä sinua painaa juuri nyt?'))}<div class="h wrap g8">${each(mine, a => { const on = s.heavy.includes(a.id); return `<button class="cap ${on ? 'on' : ''}" aria-pressed="${on}" ${tap(() => { s.heavy = on ? s.heavy.filter(x => x !== a.id) : [...s.heavy, a.id] }, 'week.area')}>${icon(a.icon, 14)}${esc(a.title)}</button>` })}</div>${when(own.length, () => `<span class="detail">${X('Routines', 'Rutiinit')}</span><div class="h wrap g8">${each(own, r => { const on = s.routines.includes(r.id); return `<button class="cap ${on ? 'on' : ''}" aria-pressed="${on}" ${tap(() => { s.routines = on ? s.routines.filter(x => x !== r.id) : [...s.routines, r.id] }, 'week.routine')}>${icon('sparkles', 14)}${esc(r.title)}</button>` })}</div>`)}${field({ k: 'week.words', id: 'week.words', multi: true, rows: 2, cls: 'list-field', value: s.words, hint: D('What would help most? (optional)', 'Mikä auttaisi eniten? (ei pakollinen)'), on: v => { s.words = v } })}<p class="detail">${X(`${store.partner} sees this. Your responsibilities stay yours.`, `${store.partner} näkee tämän. Vastuusi pysyvät sinulla.`)}</p></div>
     ${primary(L('Done'), send, { ic: 'checkmark', id: 'week.send' })}</div>`)
 } }
 
@@ -652,10 +659,10 @@ const sampleBriefs = store => { store.briefs = { morning: { on: true, at: 435 },
 
 const IDEAS = () => [
   [D('Doing it together', 'Yhdessä tekeminen'), [
-    ['help', D('You could help', 'Voisit auttaa'), D('Home shows early where a hand is useful, and why.', 'Koti näyttää ajoissa, missä voi auttaa ja miksi.'), 'draft-home'],
+    ['help', D('You could help', 'Voisit auttaa'), D('The suggestions show early where a hand is useful, and why.', 'Ehdotukset näyttävät ajoissa, missä voi auttaa ja miksi.'), 'draft-home'],
     ['areas', D('Responsibilities', 'Vastuut'), D('Who looks after what, and what it includes.', 'Kumpi huolehtii mistäkin ja mitä siihen kuuluu.'), 'draft-areas'],
     ['open', D('Everything open', 'Kaikki keskeneräinen'), D('Both always see what each is doing.', 'Molemmat näkevät aina, mitä kumpikin tekee.'), 'draft-now-all'],
-    ['weighs', D('What weighs this week', 'Mikä painaa tällä viikolla'), D('Say it, and the other can take a piece.', 'Kerro se, niin toinen voi ottaa osan.'), 'draft-week'],
+    ['weighs', D('What weighs this week', 'Mikä painaa tällä viikolla'), D('Mark a responsibility or a routine, and the other can take it.', 'Merkitse vastuu tai rutiini, niin toinen voi ottaa osan.'), 'draft-week'],
     ['messages', D('Messages together', 'Viestit yhdessä'), D('Ideas from both, one text, then send.', 'Molempien ideat, yhteinen teksti, sitten lähetys.'), 'draft-messages'],
   ]],
   [D('Cleaning', 'Siivous'), [

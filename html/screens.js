@@ -236,7 +236,8 @@ group('Draft: responsibilities', () => {
   const area = n => (app, store) => { store.tab = 'household'; store.path = [{ name: 'areas' }, { name: 'area', id: store.help.areas[n].id }] }
   const party = (app, store) => { store.path = [{ name: 'task', id: store.board.tasks.find(t => t.steps.length === 4).id }] }
   const told = (app, store) => { store.help.areas[1].heavy = store.help.areas[2].heavy = true; store.help.week = { by: 'Anna', words: fi('Synttärit ovat kesken, enkä ehdi lukea koulun viestejä.', 'The party is half done, and I can’t keep up with the school messages.') } }
-  draft('home', 'Home: where you could help', as('Mikko'))
+  const plan = (app, store) => { sampleGuides(store); samplePlan(store) }, heavy = (app, store) => { plan(app, store); store.help.week = { by: 'Anna', words: '', routines: store.board.routines.filter(r => r.owner === 'Anna' && !doneToday(r)).slice(0, 1).map(r => r.id) } }
+  draft('home', 'Suggestions: where you could help', as('Mikko', scrolled))
   draft('part', 'Taking a part', as('Mikko', tapped('help.take')))
   draft('taken', 'Taken, with Undo', as('Mikko', tapped('help.take', 1)))
   draft('none', 'Nothing needs a hand', as('Mikko', (app, store) => { for (const t of store.board.tasks) t.help = 'own' }))
@@ -249,7 +250,8 @@ group('Draft: responsibilities', () => {
   draft('area-new', 'New responsibility', as('Anna', sheet('area')))
   draft('task', 'A task to help with', as('Mikko', party))
   draft('task-own', 'Your task, and what the other one sees', as('Anna', party))
-  draft('week', 'Weekly: saying what’s heavy', as('Anna', sheet('helpweek')))
+  draft('week', 'Weekly: saying what’s heavy', as('Anna', plan, sheet('helpweek')))
+  draft('week-routine', 'Suggestions: a routine that’s heavy', as('Mikko', heavy, scrolled))
   draft('week-answer', 'Weekly: what the other one said', as('Mikko', told, sheet('helpweek')))
 })
 
