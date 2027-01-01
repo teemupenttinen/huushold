@@ -99,6 +99,57 @@ struct NeedTests {
     }
 }
 
+struct GrowthTests {
+    private let calendar = Calendar(identifier: .gregorian)
+    private func day(_ month: Int, _ day: Int, hour: Int = 12) -> Date {
+        calendar.date(from: DateComponents(year: 2027, month: month, day: day, hour: hour))!
+    }
+    private func measured(_ measurements: [BodyMeasurement], _ rhythm: MeasuringRhythm = .month) -> Child {
+        Child(name: "Testi", size: 104, shoeSize: 27, measurements: measurements, rhythm: rhythm, added: day(1, 1))
+    }
+
+    @Test func sizesFromMeasurements() {
+        #expect([98, 98.5, 104, 104.1, 30, 190].map { Size.body(height: $0) } == [98, 104, 104, 110, 50, 176])
+        #expect([16.5, 14, 5].map { Size.shoe(foot: $0) } == [27, 23, 16])
+    }
+
+    @Test func remindersFollowTheRhythm() {
+        func dates(_ child: Child, now: Date) -> [Date] { Reminder.plan(Wardrobe(children: [child]), now: now, calendar: calendar).map(\.date) }
+        #expect(dates(measured([]), now: day(1, 2)) == [2, 3, 4, 5].map { day($0, 1, hour: 18) })
+        #expect(dates(measured([], .twoWeeks), now: day(1, 2)).prefix(2) == [day(1, 15, hour: 18), day(1, 29, hour: 18)])
+        // Measuring starts the count again, and a missed day moves to the next turn.
+        #expect(dates(measured([BodyMeasurement(date: day(1, 20), height: 90)]), now: day(3, 1)).first == day(3, 20, hour: 18))
+        #expect(dates(measured([], .never), now: day(1, 2)).isEmpty)
+    }
+
+    @Test func growthComesFromMeasurementsFarEnoughApart() {
+        let child = measured([BodyMeasurement(date: day(1, 1), height: 100), BodyMeasurement(date: day(3, 2), height: 101.2), BodyMeasurement(date: day(3, 3), height: 101.22)])
+        #expect(abs(child.growth - 0.02) < 0.0005)
+        #expect(measured([]).outgrows == nil)
+    }
+
+    @Test func tellsWhenClothesAreGettingSmall() throws {
+        var child = measured([BodyMeasurement(date: day(1, 1), height: 102)])
+        child.id = UUID()
+        func clothes(_ type: String, _ size: String, count: Int = 1) -> Garment { Garment(childID: child.id, typeID: type, size: size, count: count) }
+        var wardrobe = Wardrobe(children: [child], garments: [clothes("housut", "98/104", count: 2), clothes("housut", "110"), clothes("housut", "92")])
+        let found = try #require(Reminder.plan(wardrobe, now: day(1, 2), calendar: calendar).first { $0.id.hasSuffix("pieni") })
+        // One centimetre at 0.55 cm a month.
+        #expect(found.date == day(2, 24, hour: 18) || found.date == day(2, 25, hour: 18))
+        #expect(found.body.hasPrefix("2 vaatetta on kokoa 104"))
+        #expect(Reminder.child(in: found.id) == child.id)
+        wardrobe.garments.removeFirst()
+        #expect(!Reminder.plan(wardrobe, now: day(1, 2), calendar: calendar).contains { $0.id.hasSuffix("pieni") })
+    }
+
+    @Test func opensAChildSavedBeforeMeasuring() throws {
+        let old = #"{"id":"8C5E6E0A-0D0B-4A43-9C3E-0A2B6B1F7A11","name":"A","size":98,"shoeSize":26,"targets":{}}"#
+        let child = try JSONDecoder().decode(Child.self, from: Data(old.utf8))
+        #expect(child.rhythm == .never)
+        #expect(child.measurements.isEmpty)
+    }
+}
+
 struct AITests {
     private func json(_ data: Data) throws -> [String: Any] { try #require(JSONSerialization.jsonObject(with: data) as? [String: Any]) }
 

@@ -109,6 +109,7 @@ struct ChildEditor: View {
     @State var child: Child
     let isNew: Bool
     @Environment(WardrobeStore.self) private var store
+    @Environment(Reminders.self) private var reminders
     @Environment(\.dismiss) private var dismiss
     @State private var confirmsDelete = false
 
@@ -127,6 +128,15 @@ struct ChildEditor: View {
                     Picker("Kengänkoko", selection: $child.shoeSize) { ForEach(Size.shoeSizes, id: \.self) { Text("\($0)").tag($0) } }
                 } footer: {
                     Text("Kun lapsi kasvaa, vaihda koko tähän. Sovellus näyttää silloin, mitkä vaatteet jäivät pieneksi ja mitä pitää ostaa.")
+                }
+                Section {
+                    Picker("Muistuta mittaamaan", selection: $child.rhythm) { ForEach(MeasuringRhythm.allCases) { Text($0.name).tag($0) } }
+                } footer: {
+                    if reminders.denied, child.rhythm != .never {
+                        Text("Ilmoitukset on estetty. Salli ne iPhonen asetuksissa kohdassa Vaatekaappi.").foregroundStyle(.red)
+                    } else {
+                        Text("Saat ilmoituksen myös, kun vaatteet ovat mittojen ja arvioidun kasvun mukaan käymässä pieniksi.")
+                    }
                 }
                 if !isNew {
                     Button("Poista lapsi ja vaatteet", role: .destructive) { confirmsDelete = true }

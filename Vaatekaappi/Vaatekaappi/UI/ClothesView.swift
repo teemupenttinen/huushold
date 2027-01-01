@@ -37,6 +37,7 @@ struct ClothesView: View {
     @State private var group: ClothingGroup?
     @State private var search = ""
     @State private var capture: CaptureStart?
+    @State private var measures = false
 
     var body: some View {
         let mine = store.wardrobe.garments.filter { $0.childID == child.id }
@@ -52,6 +53,7 @@ struct ClothesView: View {
                             store.setState(.outgrown, of: Set(outgrown.map(\.id)))
                         }
                     }
+                    if filter == .available, search.isEmpty { measuringBanner }
                     if groups.count > 1 { chips(groups) }
                     ForEach(ClothingGroup.allCases.filter { groups[$0] != nil && (group == nil || groups[group!] == nil || group == $0) }) { group in
                         let garments = (groups[group] ?? []).sorted { ($0.type.name, $1.added) < ($1.type.name, $0.added) }
@@ -92,7 +94,27 @@ struct ClothesView: View {
                     }
                 }
             }
+            .sheet(isPresented: $measures) { MeasureView(child: child) }
             .fullScreenCover(item: $capture) { CaptureView(child: child, start: $0) }
+        }
+    }
+
+    @ViewBuilder private var measuringBanner: some View {
+        let small = store.wardrobe.gettingSmall(child).count
+        let isGettingSmall = small > 0 && child.outgrows.map { $0 <= .now } == true
+        if isGettingSmall || child.isMeasuringDue() {
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(isGettingSmall ? "Vaatteet käyvät pian pieniksi" : "On aika mitata").font(.headline)
+                    if isGettingSmall {
+                        Text("Kokoa \(child.size) tai pienempiä: \(small)").font(.subheadline).foregroundStyle(.secondary)
+                    }
+                }
+                Spacer()
+                Button("Mittaa") { measures = true }.buttonStyle(.borderedProminent)
+            }
+            .padding()
+            .background(.quaternary, in: .rect(cornerRadius: 16))
         }
     }
 

@@ -10,6 +10,9 @@ struct Child: Identifiable, Codable, Hashable, Sendable {
     var shoeSize = 26
     /// How many of each need the family wants, when it differs from the suggestion.
     var targets: [String: Int] = [:]
+    var measurements: [BodyMeasurement] = []
+    var rhythm = MeasuringRhythm.month
+    var added = Date.now
 
     /// The same child one size up, for buying ahead.
     var grown: Child {
@@ -25,6 +28,22 @@ struct Child: Identifiable, Codable, Hashable, Sendable {
         let (mine, room) = type.sizing == .shoe ? (shoeSize, 1) : (size, 6)
         if range.upperBound < mine { return .tooSmall }
         return range.lowerBound > mine + room ? .later : .fits
+    }
+}
+
+extension Child {
+    /// A child saved before measuring was added has no measurements and gets no reminders until they're turned on.
+    init(from decoder: any Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        id = try values.decode(UUID.self, forKey: .id)
+        name = try values.decode(String.self, forKey: .name)
+        birthday = try values.decodeIfPresent(Date.self, forKey: .birthday)
+        size = try values.decode(Int.self, forKey: .size)
+        shoeSize = try values.decode(Int.self, forKey: .shoeSize)
+        targets = try values.decode([String: Int].self, forKey: .targets)
+        measurements = try values.decodeIfPresent([BodyMeasurement].self, forKey: .measurements) ?? []
+        rhythm = try values.decodeIfPresent(MeasuringRhythm.self, forKey: .rhythm) ?? .never
+        added = try values.decodeIfPresent(Date.self, forKey: .added) ?? .now
     }
 }
 
