@@ -95,7 +95,7 @@ function helpHome(store) {
   return draftStrip(store) + nowHome(store) + when(taken.length, () => `<div class="v">${heading(D(`${store.partner} is helping`, `${store.partner} auttaa`))}${each(taken, t => `<button class="row" ${tap(() => store.open({ kind: 'task', id: t.id }), 'help.taken')}><span class="w22 violet">${icon('checkmark.circle', 17)}</span>${rowText({ title: t.helping ? t.title : openSteps(t, store.partner).map(s => s.title).join(', '), detail: t.helping ? areaOf(store, t.area)?.title : t.title, owner: store.partner })}</button>`)}</div>`)
     + when(list.length || store.help.done || !taken.length, () => `<div class="v">${heading(D('You could help', 'Voisit auttaa'), `<button ${tap(() => { store.tab = 'household'; store.path = [{ name: 'areas' }] }, 'areas.open')}>${more > 0 ? X(`${more} more`, `${more} muuta`) : T('See all')}</button>`)}${helpDone(store)}${each(list.slice(0, 2), helpCard)}${when(!list.length && !store.help.done, `<div class="h s15 w4 muted" style="min-height:36px">${X('Nothing needs a hand right now.', 'Juuri nyt mikään ei kaipaa apua.')}</div>`)}</div>`)
 }
-const helpLinks = store => !store.help ? '' : membersLink(store) + linkRow(D('Messages together', 'Viestit yhdessä'), 'bubble.left', () => store.path.push({ name: 'messages' }), 'messages.open') + linkRow(D('Responsibilities', 'Vastuut'), 'person.2', () => store.path.push({ name: 'areas' }), 'areas.open') + linkRow(D('What’s heavy this week?', 'Mikä painaa tällä viikolla?'), 'heart', () => A.present('helpweek'), 'help.week')
+const helpLinks = store => !store.help ? '' : canuseLink(store) + membersLink(store) + linkRow(D('Messages together', 'Viestit yhdessä'), 'bubble.left', () => store.path.push({ name: 'messages' }), 'messages.open') + linkRow(D('Responsibilities', 'Vastuut'), 'person.2', () => store.path.push({ name: 'areas' }), 'areas.open') + linkRow(D('What’s heavy this week?', 'Mikä painaa tällä viikolla?'), 'heart', () => A.present('helpweek'), 'help.week')
 
 /// On a task's page: taking it, or for its owner how much the other one is asked in.
 function helpTask(store, task) {
@@ -253,7 +253,7 @@ function openThings(store) {
     for (const s of t.steps) if (!s.done && s.owner !== t.owner) add(s.owner, s.title, 'next', t.title, area?.icon ?? 'checkmark.circle', open)
   }
   for (const m of store.letters.filter(m => !isBlank(m) && (!m.sent || m.waiting))) add(m.sent ? m.sentBy : m.by, D(`Message: ${m.to || m.about}`, `Viesti: ${m.to || m.about}`), m.sent ? 'waiting' : 'doing', m.about, 'bubble.left', () => { store.path.push({ name: 'message', id: m.id }) })
-  for (const r of store.board.routines.filter(isDue)) add(r.owner, r.title, 'next', `${r.room} · ${L('%lld min', r.minutes)}`, 'sparkles', () => A.present('routine', { id: r.id }))
+  for (const r of store.board.routines.filter(isDue)) add(r.owner, r.title, 'next', `${r.room} · ${L('%lld min', r.minutes)}`, 'sparkles', () => A.present(routineSheet(store), { id: r.id }))
   return all
 }
 function nowHome(store) {
@@ -379,7 +379,7 @@ SPECIAL.kitchen = () => {
   const clean = !routine ? `<p class="big muted">${X('Nothing today. Enjoy.', 'Tänään ei mitään. Nauttikaa.')}</p>`
     : k.done ? `<div class="kitchen-clean done"><span class="tick-big">${icon('checkmark', 22, '', 3)}</span><span class="v g3 grow"><span class="big">${esc(routine.title)}</span><span class="bring">${k.done.who ? X(`${k.done.who} did it. Thank you!`, `Tekijä: ${k.done.who}. Kiitos!`) : X('Done together. Thank you!', 'Teitte yhdessä. Kiitos!')}</span></span><button class="little" ${tap(() => kitchenUndo(store), 'kitchen.undo')}>${T('Undo')}</button></div>`
     : k.asking ? `<div class="kitchen-who"><div class="h between"><span class="big">${X('Who did it?', 'Kuka teki?')}</span><button class="s16 muted m44" ${tap(() => { k.asking = false }, 'kitchen.cancel')}>${T('Cancel')}</button></div><div class="who-row">${each([first, second], name => `<button ${tap(() => kitchenTick(store, routine, name), 'kitchen.who.' + name)}>${avatar(name, 40)}${esc(name)}</button>`)}<button ${tap(() => kitchenTick(store, routine, null), 'kitchen.who.both')}>${memberPair(40)}${X('Together', 'Yhdessä')}</button></div></div>`
-    : `<button class="kitchen-clean" ${tap(() => { k.asking = true }, 'kitchen.clean')}><span class="tick-big"></span><span class="v g3 grow"><span class="big">${esc(routine.title)}</span><span class="bring">${esc(routine.room)} · ${esc(L('%lld min', routine.minutes))}</span></span></button>`
+    : `<button class="kitchen-clean" ${tap(() => { k.asking = true }, 'kitchen.clean')}><span class="tick-big"></span><span class="v g3 grow"><span class="big">${esc(routine.title)}</span><span class="bring">${esc(routine.room)} · ${esc(L('%lld min', routine.minutes))}</span></span></button>` + when(store.guides?.[routine.id], () => `<div class="kitchen-how">${k.how ? each(store.guides[routine.id].steps, x => `<p>${esc(x.title)} <span>${esc(x.how)}</span></p>`) : ''}<button class="s16 violet m44" style="text-align:left" ${tap(() => { k.how = !k.how }, 'kitchen.how')}>${k.how ? X('Hide', 'Piilota') : X('With what and how?', 'Millä ja miten?')}</button></div>`)
   return `<div class="kitchen"><header><div class="v"><span class="kitchen-clock">${esc(fmt(clock, 'time'))}</span><span class="kitchen-date">${esc(upper(fmt(clock, 'weekday')))} ${esc(fmt(clock, 'short'))}</span></div><div class="kitchen-house">${weekHouse(k.lit)}</div></header>
     ${when(part === 'offline', () => `<p class="kitchen-off">${icon('wifi', 16)}${X('No connection. This is from 8:12.', 'Ei verkkoa. Tiedot ovat klo 8.12.')}</p>`)}
     ${scroll('kitchen', `<div class="kitchen-body">
@@ -426,3 +426,77 @@ PAGES.kitchen = (route, { back, key }) => {
     ${cells([cellToggle(D('Dim at night', 'Himmennä yöksi'), k.dim, v => { k.dim = v }, { ic: 'moon', id: 'kitchen.dim' })])}
     ${cells([cellButton(D('Remove the display', 'Poista näyttö'), remove, { color: 'red', id: 'kitchen.remove' })])}</div>`)
 }
+
+// MARK: With what and how (also a draft)
+// Opening a routine tells what to take out and what each surface is washed with, so nothing has to be worked out before starting.
+
+const PRODUCTS = () => ({
+  dish: [D('Dish soap', 'Astianpesuaine'), D('Such as Fairy. Takes off grease, not limescale.', 'Esim. Fairy. Irrottaa rasvan, ei kalkkia.')],
+  acid: [D('Bathroom cleaner', 'Kylpyhuoneen puhdistusaine'), D('Acidic. For limescale.', 'Hapan. Kalkkiin.')],
+  wc: [D('Toilet cleaner', 'WC-puhdistusaine'), D('For the inside of the toilet only.', 'Vain pöntön sisäpintaan.')],
+  soda: [D('Baking soda', 'Ruokasooda'), D('Scours gently.', 'Hankaa kevyesti.')],
+})
+const SURFACES = () => ({ tiles: D('Glazed tiles', 'Lasitetut kaakelit'), grout: D('Grout', 'Saumat'), taps: D('Taps', 'Hanat'), glass: D('Shower glass', 'Suihkun lasi'), sink: D('Porcelain sink', 'Posliinilavuaari'), toilet: D('Toilet', 'WC-pönttö'), stone: D('Marble and limestone', 'Marmori ja kalkkikivi') })
+/// yes, care or no, and why.
+const CAN_USE = () => {
+  const only = ['no', D('Made for the toilet only', 'Tarkoitettu vain pönttöön')]
+  return {
+    dish: { tiles: ['yes', D('A drop in warm water, then rinse', 'Tippa lämpimään veteen, huuhtele lopuksi')], grout: ['yes', D('Rinse well', 'Huuhtele hyvin')], taps: ['yes', D('Wipe dry so no marks stay', 'Kuivaa, niin ei jää jälkiä')], glass: ['yes', D('Only a drop, then wipe dry', 'Vain tippa, kuivaa lopuksi')], sink: ['yes', D('Rinse', 'Huuhtele')], toilet: ['care', D('Fine outside. Toilet cleaner inside', 'Käy ulkopintaan. Sisälle WC-puhdistusaine')], stone: ['care', D('Very mild, rinse well and dry', 'Hyvin mietona, huuhtele hyvin ja kuivaa')] },
+    acid: { tiles: ['yes', D('Takes off limescale. Rinse well', 'Irrottaa kalkin. Huuhtele hyvin')], grout: ['care', D('Wet the grout first, rinse soon', 'Kastele sauma ensin, huuhtele pian')], taps: ['care', D('A short while only, rinse at once', 'Vain hetki, huuhtele heti')], glass: ['yes', D('Rinse and wipe dry', 'Huuhtele ja kuivaa')], sink: ['yes', D('Rinse well', 'Huuhtele hyvin')], toilet: ['yes', D('Not together with other cleaners', 'Ei yhdessä muiden aineiden kanssa')], stone: ['no', D('Acid eats into the stone', 'Happo syövyttää kiveä')] },
+    wc: { tiles: only, grout: only, taps: only, glass: only, sink: only, toilet: ['yes', D('Leave it in for as long as the label says', 'Anna vaikuttaa pakkauksen ohjeen mukaan')], stone: ['no', D('Can eat into the stone', 'Voi syövyttää kiveä')] },
+    soda: { tiles: ['care', D('Can scratch a shiny tile. Try a hidden spot', 'Voi naarmuttaa kiiltävää. Kokeile piiloon')], grout: ['yes', D('With a brush and a little water', 'Harjalla ja pienellä vesimäärällä')], taps: ['no', D('Can scratch the chrome', 'Voi naarmuttaa kromia')], glass: ['no', D('Can scratch the glass', 'Voi naarmuttaa lasia')], sink: ['care', D('Rub gently', 'Hankaa kevyesti')], toilet: ['yes', D('With a brush', 'Harjan kanssa')], stone: ['no', D('Can scratch the stone', 'Voi naarmuttaa kiveä')] },
+  }
+}
+
+/// `quick` is what's done when there are only five minutes.
+function sampleGuides(store) {
+  const bath = newRoutine(D('Clean the bathroom', 'Siivoa kylpyhuone'), L('Bathroom'), 'Mikko', { minutes: 15, interval: 7 })
+  store.board.routines.unshift(bath)
+  const step = (title, how, quick = false) => ({ id: uid(), title, how, quick })
+  const shower = store.board.routines.find(r => r.title === L('Clean the shower')), sheets = store.board.routines.find(r => r.title === L('Change the sheets'))
+  store.guides = { [bath.id]: {
+    take: [D('Dish soap', 'Astianpesuaine'), D('Toilet cleaner', 'WC-puhdistusaine'), D('2 cloths', '2 liinaa'), D('Toilet brush', 'WC-harja'), D('Mop', 'Moppi')],
+    steps: [
+      step(D('Toilet, inside', 'Pöntön sisäpinta'), D('Toilet cleaner in. Leave it while you do the rest.', 'WC-puhdistusaine sisään. Anna vaikuttaa muun ajan.'), true),
+      step(D('Sink and tap', 'Lavuaari ja hana'), D('A drop of dish soap in warm water. Rinse and wipe dry.', 'Tippa astianpesuainetta lämpimään veteen. Huuhtele ja kuivaa.'), true),
+      step(D('Mirror', 'Peili'), D('A damp cloth, then a dry one.', 'Kostea liina, sitten kuiva.')),
+      step(D('Tiles and shower', 'Kaakelit ja suihku'), D('The same dish soap water. Rinse well, it gets slippery.', 'Sama astianpesuvesi. Huuhtele hyvin, pinta on liukas.')),
+      step(D('Finish the toilet', 'Pönttö loppuun'), D('Brush and flush. Wipe the outside with its own cloth.', 'Harjaa ja huuhdo. Pyyhi ulkopinta omalla liinalla.'), true),
+      step(D('Floor', 'Lattia'), D('A damp mop, from the back towards the door.', 'Nihkeä moppi, perältä ovelle päin.')),
+    ], kid: D('Take the towels to the laundry. Cleaners stay with the adults.', 'Viedä pyyhkeet pyykkiin. Pesuaineet pysyvät aikuisilla.'), own: '',
+  } }
+  store.suggested = {
+    [shower?.id]: { take: [D('Bathroom cleaner', 'Kylpyhuoneen puhdistusaine'), D('Squeegee', 'Lasta'), D('Gloves', 'Hanskat')], steps: [step(D('Open the door', 'Avaa ovi'), D('So the air moves.', 'Ilma pääsee vaihtumaan.'), true), step(D('Glass and tiles', 'Lasi ja kaakelit'), D('Bathroom cleaner on limescale. Not on marble.', 'Kylpyhuoneen puhdistusaine kalkkiin. Ei marmorille.'), true), step(D('Rinse and dry', 'Huuhtele ja kuivaa'), D('Lots of water, then the squeegee.', 'Runsaasti vettä, sitten lasta.'), true), step(D('Drain', 'Lattiakaivo'), D('Lift out the hair.', 'Poista hiukset.'))], kid: '', own: '' },
+    [sheets?.id]: { take: [D('Clean sheets', 'Puhtaat lakanat')], steps: [step(D('Strip the bed', 'Riisu sänky'), D('Straight into the washing machine.', 'Suoraan pesukoneeseen.'), true), step(D('Put on the clean ones', 'Laita puhtaat'), D('Sheet first, then pillows and duvets.', 'Ensin aluslakana, sitten tyynyt ja peitot.'), true)], kid: D('Put the pillows in place.', 'Laittaa tyynyt paikoilleen.'), own: '' },
+  }
+}
+/// Which sheet a routine opens: how to do it here, the editor in the app as it is now.
+const routineSheet = store => store.guides ? 'clean' : 'routine'
+const neverMix = () => `<p class="never h g10 top"><span class="fix" style="padding-top:2px">${icon('exclamationmark.triangle', 16)}</span><span>${X('Never mix chlorine with other cleaners, acids above all. It makes a poisonous gas.', 'Älä koskaan sekoita klooria muihin pesuaineisiin, etenkään happamiin. Siitä syntyy myrkyllistä kaasua.')}</span></p>`
+
+SHEETS.clean = { view: ({ id }, sheet) => {
+  const { store } = A, app = A, r = store.board.routines.find(x => x.id === id), g = store.guides[id], s = A.state(sheet.id, { quick: false, done: [] })
+  if (!r) return ''
+  const edit = `<button class="s15 muted m44" ${tap(() => app.present('routine', { id }), 'clean.edit')}>${X('Edit the routine', 'Muokkaa rutiinia')}</button>`
+  const finish = () => { if (!doneToday(r)) store.finishRoutine(r); A.dismiss() }, top = `<div class="v g4">${sheetTop(r.title)}<span class="s15 w4 muted">${esc(r.room)} · ${esc(L('%lld min', r.minutes))}</span></div>`
+  if (!g) return scroll(sheet.id, `<div class="page v g24" style="padding-top:12px">${top}<div class="panel v g12"><p class="s16 w4">${X('No instructions yet. Write them once, and neither of you has to think about it again.', 'Ohjetta ei vielä ole. Kun se on kerran tehty, kummankaan ei tarvitse enää miettiä.')}</p>${primary(D('Suggest instructions', 'Ehdota ohjetta'), () => { store.guides[id] = store.suggested[id] ?? { take: [], steps: [], kid: '', own: '' } }, { ic: 'sparkles', id: 'clean.suggest' })}</div>${primary(L('Done'), finish, { plain: true, id: 'clean.done' })}${edit}</div>`)
+  const steps = g.steps.filter(x => x.quick || !s.quick), all = steps.length && steps.every(x => s.done.includes(x.id))
+  return scroll(sheet.id, `<div class="page v g24" style="padding-top:12px">${top}
+    ${when(g.steps.some(x => !x.quick), () => segments([[false, D('All of it', 'Koko siivous')], [true, D('Only 5 minutes', 'Vain 5 minuuttia')]], s.quick, v => { s.quick = v }, 'clean.quick'))}
+    ${when(g.take.length, () => `<div class="v g10"><h2 class="s15 w4 muted">${X('Take these', 'Ota nämä esiin')}</h2><div class="h wrap g8">${each(g.take, x => `<span class="take">${esc(x)}</span>`)}</div></div>`)}
+    <div class="v">${each(steps, x => { const on = s.done.includes(x.id); return `<button class="clean-step ${on ? 'on' : ''}" aria-pressed="${on}" ${tap(() => { s.done = on ? s.done.filter(d => d !== x.id) : [...s.done, x.id] }, 'clean.step')}>${tickMark(on)}<span class="v g3 grow"><span class="s17">${esc(x.title)}</span><span class="s15 w4 muted">${esc(x.how)}</span></span></button>` })}</div>
+    ${primary(all ? D('All done', 'Kaikki tehty') : D('This is enough for today', 'Tämä riittää tänään'), finish, { ic: 'checkmark', id: 'clean.done', plain: !all, off: !s.done.length })}
+    ${when(g.kid, () => `<div class="panel h g12 top"><span class="w22 violet">${icon('heart', 17)}</span><span class="v g3"><span class="s16">${X('Ella can help', 'Ella voi auttaa')}</span><span class="s15 w4 muted">${esc(g.kid)}</span></span></div>`)}
+    <div class="v g10">${linkRow(D('Can I use this here?', 'Käykö tämä aine tähän?'), 'questionmark.circle', () => app.present('canuse'), 'clean.canuse')}${neverMix()}</div>
+    <div class="v g8">${heading(D('Our own notes', 'Omat huomiot'))}${field({ k: 'clean.own', id: 'clean.own', multi: true, rows: 2, cls: 'list-field', value: g.own, hint: D('Such as where the cloths are', 'Esim. missä liinat ovat'), on: v => { g.own = v } })}</div>${edit}</div>`)
+} }
+
+SHEETS.canuse = { view: (props, sheet) => {
+  const s = A.state(sheet.id, { product: 'dish' }), products = PRODUCTS(), surfaces = SURFACES(), answers = CAN_USE()[s.product]
+  const word = { yes: D('Yes', 'Käy'), care: D('With care', 'Varoen'), no: D('No', 'Ei') }, mark = { yes: 'checkmark', care: 'exclamationmark.triangle', no: 'xmark' }
+  return scroll(sheet.id, `<div class="page v g24" style="padding-top:12px">${sheetTop(D('Can I use this here?', 'Käykö tämä aine tähän?'))}
+    <div class="h wrap g8">${each(Object.entries(products), ([key, [name]]) => `<button class="cap ${s.product === key ? 'on' : ''}" aria-pressed="${s.product === key}" ${tap(() => { s.product = key }, 'canuse.' + key)}>${esc(name)}</button>`)}</div><p class="s16 w4 muted">${esc(products[s.product][1])}</p>
+    <div class="v">${each(Object.entries(surfaces), ([key, name]) => { const [verdict, why] = answers[key]; return `<div class="use-row"><span class="use ${verdict}">${icon(mark[verdict], 14, '', 2.6)}</span><span class="v g3 grow"><span class="s17">${esc(name)}</span><span class="s15 w4 muted">${esc(why)}</span></span><span class="s15 use-word ${verdict}">${esc(word[verdict])}</span></div>` })}</div>
+    ${neverMix()}<p class="detail">${X('The label on the bottle and the surface’s own care instructions come first.', 'Pakkauksen ohje ja pinnan oma hoito-ohje menevät aina tämän edelle.')}</p></div>`)
+} }
+const canuseLink = store => when(store.guides, () => linkRow(D('Cleaners and surfaces', 'Pesuaineet ja pinnat'), 'sparkles', () => A.present('canuse'), 'canuse.open'))

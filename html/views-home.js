@@ -29,7 +29,7 @@ PAGES.home = () => {
 }
 
 function homeRoutine(routine, done) {
-  return `<div class="h g14">${tickButton(done, routine.title, () => A.store.finishRoutine(routine), { off: done, id: 'routine.tick' })}<button class="h g14 grow" style="min-height:46px" ${tap(() => A.present('routine', { id: routine.id }), 'routine.open')}><span class="title grow ${done ? 'muted' : ''}">${esc(routine.title)}</span><span class="s14 w4 muted num fix">${T('%lld min', routine.minutes)}</span>${done ? '' : avatar(routine.owner)}</button></div>`
+  return `<div class="h g14">${tickButton(done, routine.title, () => A.store.finishRoutine(routine), { off: done, id: 'routine.tick' })}<button class="h g14 grow" style="min-height:46px" ${tap(() => A.present(routineSheet(A.store), { id: routine.id }), 'routine.open')}><span class="title grow ${done ? 'muted' : ''}">${esc(routine.title)}</span><span class="s14 w4 muted num fix">${T('%lld min', routine.minutes)}</span>${done ? '' : avatar(routine.owner)}</button></div>`
 }
 
 function taskDetailToday(task) {

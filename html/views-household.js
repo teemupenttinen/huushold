@@ -8,7 +8,7 @@ PAGES.household = () => {
   const { store } = A, { routines } = store.board, s = A.state('household', { all: false, room: null }), due = routines.filter(isDue), active = routines.filter(r => !r.paused), together = routines.some(r => r.pausedTogether)
   const row = (r, inRoom = false) => {
     const done = doneToday(r), sub = r.paused ? L('Paused') : done ? L('Done today') : isDue(r) ? (inRoom ? L('To do') : r.room) : r.interval === 1 ? L('Daily') : L('Every %lld days', r.interval)
-    return `<div class="row">${tickButton(done, r.title, () => store.finishRoutine(r), { off: done || r.paused, id: 'routine.tick' })}<button class="grow" ${tap(() => A.present('routine', { id: r.id }), 'routine.open')}>${rowText({ title: r.title, detail: `${sub} · ${L('%lld min', r.minutes)}`, owner: r.owner, done: done || r.paused })}</button></div>`
+    return `<div class="row">${tickButton(done, r.title, () => store.finishRoutine(r), { off: done || r.paused, id: 'routine.tick' })}<button class="grow" ${tap(() => A.present(routineSheet(A.store), { id: r.id }), 'routine.open')}>${rowText({ title: r.title, detail: `${sub} · ${L('%lld min', r.minutes)}`, owner: r.owner, done: done || r.paused })}</button></div>`
   }
   const status = routineStatus(routines), rooms = [...new Set(routines.map(r => r.room))].sort((a, b) => a.localeCompare(b, LANG)), add = room => A.present('routine', { room, added: () => { s.all = true } })
   return scroll('household', `<div class="page edge v gap">${pageHeader(L('Household'))}

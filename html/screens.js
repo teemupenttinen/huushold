@@ -302,8 +302,20 @@ group('Draft: the home’s display', () => {
   draft('kitchen-join', 'On the old phone: the invitation', on({ stage: 'invited' }))
   draft('kitchen-settings', 'What the display shows', as({}, go('household', { name: 'members' }, { name: 'kitchen' })))
 })
+group('Draft: with what and how to clean', () => {
+  const as = (...steps) => then((app, store) => { sampleHelp(store, 'Mikko'); sampleRecap(store); sampleKitchen(store); sampleGuides(store) }, ...steps)
+  const clean = (title, values) => (app, store) => { store.tab = 'household'; app.present('clean', { id: store.board.routines.find(r => r.title === title()).id }); if (values) seed(app, app.sheets.at(-1).id, values(store)) }
+  const bath = () => D('Clean the bathroom', 'Siivoa kylpyhuone')
+  draft('clean-home', 'Home, with the routine to open', as())
+  draft('clean', 'The bathroom: what to take and how', as(clean(bath)))
+  draft('clean-quick', 'Only five minutes, some done', as(clean(bath, store => ({ quick: true, done: Object.values(store.guides)[0].steps.slice(0, 2).map(x => x.id) }))))
+  draft('clean-none', 'A routine without instructions', as(clean(() => L('Clean the shower'))))
+  draft('canuse', 'Dish soap: where it can be used', as((app, store) => { store.tab = 'household' }, sheet('canuse')))
+  draft('canuse-acid', 'An acidic cleaner: not on marble', as((app, store) => { store.tab = 'household' }, sheet('canuse', () => ({}), { product: 'acid' })))
+  draft('clean-kitchen', 'The same on the kitchen display', as((app, store) => { store.kitchen.how = true }, app => openKitchen(app)))
+})
 /// What the Draft button opens: Home in the newest draft, which has the earlier ones in it too.
-const DRAFT = 'draft-kitchen-home'
+const DRAFT = 'draft-clean-home'
 
 /// Brings what is at the end of a page into view.
 function toEnd(app) { app.draw(); app.drawnEnd = true }
