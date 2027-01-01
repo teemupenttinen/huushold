@@ -137,7 +137,7 @@ function helpAhead(store) {
   const tasks = helpful(store), routines = heavyRoutines(store), done = helpDone(store)
   return when(tasks.length || routines.length || done, () => `<div class="v" style="padding-bottom:10px"><div class="h between s15 muted"><span>${T('You could help')}</span><button class="m36" ${tap(() => { store.tab = 'household'; store.path = [{ name: 'duties' }] }, 'help.more')}>${tasks.length > 2 ? T('%lld more', tasks.length - 2) : T('See all')}</button></div>${done}${each(tasks.slice(0, 2), helpCard)}${each(routines.slice(0, 2), heavyCard)}</div>`)
 }
-const helpLinks = store => linkRow(L('Responsibilities'), 'person.2', () => store.path.push({ name: 'duties' }), 'duties.open') + linkRow(L('What’s heavy this week?'), 'heart', () => A.present('helpweek'), 'help.week') + linkRow(L('Messages together'), 'bubble.left', () => store.path.push({ name: 'messages' }), 'letters.open')
+const helpLinks = store => linkRow(L('Responsibilities'), 'person.2', () => store.path.push({ name: 'duties' }), 'duties.open') + linkRow(L('What’s heavy this week?'), 'heart', () => A.present('helpweek'), 'help.week')
 
 /// On a task's page: taking it, or for its owner how much the other one is asked in. An everyday task has nothing here.
 function helpTask(store, task) {
@@ -145,12 +145,12 @@ function helpTask(store, task) {
   if (task.completed || !(duty || task.help === 'ask' || task.waiting || task.doing || task.helping || done)) return ''
   const link = when(duty, () => `<button class="h g8 s15 w4 muted m36" ${tap(() => A.push('duty', duty.id), 'duty.open')}>${icon(duty.icon, 15)}${esc(duty.title)}</button>`)
   const doing = mine ? helpSwitch(L('I’m on it now'), task.doing, () => { task.doing = task.doing ? null : true }, 'task.doing') : when(task.doing, `<span class="h g8 s15 violet">${icon('clock', 15)}${T('%@ is on it now', task.owner)}</span>`)
-  const write = `<div>${little(L('Write a message together'), () => startMessage(store, { to: '', about: task.title, duty: duty?.id ?? null }), { id: 'letter.fromTask' })}</div>`, why = helpReason(store, task)
+  const why = helpReason(store, task)
   const wishes = () => `<div class="panel v g10"><span class="s15">${T('Would you like help?')}</span>${segments([['show', L('Can help')], ['ask', L('I’d like help')], ['own', L('I’ll do it')]], task.help ?? 'show', v => { task.help = v }, 'help.choose')}
     ${helpSwitch(L('Waiting for a reply'), task.waiting, () => { task.waiting = task.waiting ? null : now() }, 'help.waiting', 's15')}<p class="detail">${T('%@ always sees what’s open, whichever you choose.', store.partner)}</p></div>`
   return `<div class="v g18">${link}${doing}${done}${task.helping ? `<p class="s15 w4 muted">${T('%@ is helping %@.', task.owner, task.helping)}</p>`
-    : !mine ? when(why, () => `<div class="panel v g12">${when(why.text, () => `<p class="s15 w4">${esc(why.text)}</p>`)}<div>${takeHelp(store, task)}</div></div>`) + write
-    : !duty || duty.owner === store.me ? wishes() + write : ''}</div>`
+    : !mine ? when(why, () => `<div class="panel v g12">${when(why.text, () => `<p class="s15 w4">${esc(why.text)}</p>`)}<div>${takeHelp(store, task)}</div></div>`)
+    : !duty || duty.owner === store.me ? wishes() : ''}</div>`
 }
 
 // MARK: Pages

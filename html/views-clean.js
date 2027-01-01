@@ -256,7 +256,7 @@ function routineNotice(store, refill) {
 const NOTICES = {
   routine: store => routineNotice(store, false),
   refill: store => routineNotice(store, true),
-  laundry: store => { const l = store.laundry ?? store.board.laundry, ready = l?.ready instanceof Date ? l.ready.getHours() * 60 + l.ready.getMinutes() : l?.ready ?? 690; return l && { time: ready, title: D('The laundry is done', 'Pyykit ovat valmiit'), text: D(`${l.owner} put the machine on. Could you hang it?`, `${l.owner} laittoi koneen päälle. Ehditkö ripustaa?`), acts: [[D('I’ll hang it', 'Minä ripustan'), () => takeStep(store, 'hang', store.me)], [D('In 30 min', '30 min päästä')], [D('Can’t now', 'En ehdi')]] } },
+  laundry: store => { const n = laundryNotice(store); return n && { ...n, acts: n.acts.map((title, i) => i ? [title] : [title, n.take]) } },
   morning: () => ({ time: 435, title: D('Good morning. One minute for the day?', 'Huomenta. Minuutti päivälle?'), text: D('Concert at 17:00, bring indoor shoes.', 'Konsertti klo 17.00, mukaan sisäkengät.'), acts: [[D('Read', 'Lue'), () => openBrief(A, 'morning')], [D('Listen', 'Kuuntele'), () => { openBrief(A, 'morning'); A.local.brief.playing = true }]] }),
 }
 /// A reminder on the lock screen. Tapping the alert opens what it's about.

@@ -25,6 +25,7 @@ struct TodayView: View {
                         Date.now.formatted(.dateTime.weekday(.wide)).sentenceCased, subtitle: Date.now.formatted(.dateTime.day().month(.wide)))
                     BriefingHome()
                     LaundryHome()
+                    LetterAsks()
                     WeekHome()
                     HelpTaken()
                     SharedWaiting()

@@ -32,7 +32,7 @@ const Mock = {
     await wait(this.pause)
     const { store } = route, message = text => ({ output: [{ type: 'message', role: 'assistant', content: [{ type: 'output_text', text }] }] })
     const form = body.text?.format.name
-    if (form) return message(JSON.stringify(form === 'suggestions' ? this.shared(body.input[0].content[0].text, store) : form === 'looking_ahead' ? this.ahead(body.input) : form === 'affair' ? this.affair(body.input[0].content[0].text, store) : this.finds()))
+    if (form) return message(JSON.stringify(form === 'suggestions' ? this.shared(body.input[0].content[0].text, store) : form === 'looking_ahead' ? this.ahead(body.input) : form === 'message' ? this.letter(body.input[0].content[0].text, store) : form === 'affair' ? this.affair(body.input[0].content[0].text, store) : this.finds()))
 
     const [{ text }, ...images] = body.input[0].content, [notes, question] = text.replace(/^Household notes:\n/, '').split(/\n\nRequest:\n(?=[^]*$)/)
     const results = body.input.filter(i => i.type === 'function_call_output').map(i => i.output), sorts = !body.instructions.includes(PROMPTS.agent) || [PROMPTS.capture, PROMPTS.spoken].some(p => body.instructions.includes(p.slice(0, 60)))
@@ -176,6 +176,10 @@ const Mock = {
   },
 
   finds: () => ({ answer: LANG === 'fi' ? 'Kaksi sopivaa löytyi.' : 'Two good ones.', finds: sampleLinks().map(l => ({ title: l.title, url: l.id, price: l.price, details: l.detail, note: l.note, checked: true })) }),
+  letter(text, store) {
+    const [, work] = /^Do: (.*)/.exec(text), ideas = [...text.matchAll(/^- (.+?): (.*)/gm)].map(([, who, text]) => ({ who, text }))
+    return { text: letterWork(work, { ideas, text: text.split('\nText:\n')[1] ?? '' }, namesOf(store)) }
+  },
   shared(text, store) {
     const [, title = '', body] = /Shared with Huushold:\n(?:Title: (.*)\n)?([^]*)/.exec(text)
     return { suggestions: sharedDrafts({ title, text: body }, store.me).map(d => ({ kind: d.kind, title: d.title.replace(/ is$/, ''), start: d.date ? d.timed ? stamp(d.date) : dayText(d.date) : '', end: d.end ? stamp(d.end) : '', location: '', owner: store.me, notes: d.notes })) }

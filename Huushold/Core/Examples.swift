@@ -128,6 +128,15 @@ extension Board {
                     .init(name: String(localized: "Size"), value: "128"),
                 ])
         ]
+        b.letters = [
+            Letter(
+                to: String(localized: "Daycare"), about: String(localized: "Ella’s meeting"), by: "Anna",
+                ideas: [
+                    Letter.Idea(who: "Anna", text: String(localized: "Tuesday afternoon works for both of us")),
+                    Letter.Idea(who: "Mikko", text: String(localized: "Thursday doesn’t work")),
+                ])
+        ]
+        b.laundry = Laundry(owner: "Anna", days: [1, 3, 5])
         return b
     }
 }

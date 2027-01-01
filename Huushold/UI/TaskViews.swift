@@ -22,6 +22,7 @@ struct TaskDetailView: View {
                     VStack(alignment: .leading, spacing: 22) {
                         header(task)
                         TaskHelp(task: task)
+                        TaskLetterButton(task: task)
                         details(task)
                         if let links = task.links, !links.isEmpty { saved(links) }
                         if let listID = task.listID, let list = store.board.lists[id: listID] {

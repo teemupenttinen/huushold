@@ -150,6 +150,8 @@ input.input { field-sizing: fixed } .input::placeholder { color: var(--faint); o
 /* MARK: The home’s details (views-details.js) */
 .fact-row { min-height: 52px } .fact-row .fact { width: 190px; text-align: right; color: var(--muted); background: none; padding: 0; font-size: 16px; font-weight: 400 }
 .paper { align-self: center; width: 190px; height: 240px; padding: 22px 18px; border-radius: 6px; background: var(--ink); color: var(--paper); display: flex; flex-direction: column; gap: 13px; font-size: 14px; transform: rotate(-2deg) } .paper i { height: 6px; border-radius: 3px; background: var(--paper); opacity: .18 } .paper span { font-size: 12px }
+/* MARK: Messages written together (views-letters.js) */
+.look-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--violet); flex: none }
 
 /* MARK: Draft: the week as a house (views-draft.js). Not in the app yet */
 :root { --night: #1B1D27; --night-hill: #252832; --night-wall: #34323A; --night-roof: #45363A; --lamp: #FFC98A; --unlit: #24252E; --fluff: #B5AEA2 }
@@ -169,7 +171,6 @@ input.input { field-sizing: fixed } .input::placeholder { color: var(--faint); o
 .recap-card { display: flex; align-items: center; gap: 12px; width: 100%; padding: 16px 12px 16px 18px !important; border-radius: 22px; background: var(--night) !important } .recap-card .mini { width: 124px; flex: none }
 .week-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 22px 14px } .week-tile { display: flex; flex-direction: column; gap: 3px; min-width: 0 } .week-tile .week-house { background: var(--night); border-radius: 18px; padding: 8px; margin-bottom: 6px }
 .recap-page > .week-house { width: calc(100% + 48px); margin: 0 -24px; mask-image: linear-gradient(#000 84%, transparent) } .week-card .week-house { mask-image: linear-gradient(#000 84%, transparent) }
-.look-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--violet); flex: none }
 
 /* MARK: Draft: the home's display (views-draft.js). Read from across the kitchen, so everything is larger */
 .kitchen { position: absolute; inset: 0; display: flex; flex-direction: column; background: linear-gradient(var(--night), var(--snow) 46%) } .kitchen.join { background: var(--snow); padding-top: 50px }

@@ -361,6 +361,53 @@ group('The home’s AI', () => {
   screen('homeai-consent', 'Letting Claude manage the household', 'ChatView', as({}, (app, store) => { store.path = []; store.tab = 'ask'; store.draft('general').text = L('What’s on tomorrow?') }, tapped('chat.send')))
 })
 
+group('Messages together', () => {
+  const as = (me, ...steps) => then((app, store) => { sampleMessagesFor(store); store.viewer = me }, ...steps), list = go('household', { name: 'messages' })
+  const message = (n, more) => (app, store) => { const m = Object.assign(store.board.letters[n], more); store.tab = 'household'; store.path = [{ name: 'messages' }, { name: 'message', id: m.id }] }
+  const write = (app, store) => { store.tab = 'household'; store.path = [{ name: 'messages' }]; app.run(() => startMessage(store, {})) }
+  const written = { look: null, old: [{ id: uid(), text: fi('Hei!\n\nTiistai käy.', 'Hi!\n\nTuesday is fine.'), who: 'Mikko', at: minutesAgo(50) }] }
+  screen('messages', 'Messages', 'LettersView', as('Mikko', list))
+  screen('messages-empty', 'No messages yet', 'LettersView', as('Mikko', (app, store) => { store.board.letters = [] }, list))
+  screen('message-new', 'A new message', 'LetterView LetterPage', as('Anna', write))
+  screen('message-ideas', 'Gathering what to say', 'LetterView LetterPage', as('Mikko', message(1)))
+  screen('message', 'The other one asks you to look', 'LetterView LetterPage', as('Mikko', message(0)))
+  screen('message-edit', 'Editing the same text', 'LetterView LetterPage', as('Mikko', message(0, written)))
+  screen('message-good', 'The other one says it’s good', 'LetterView LetterPage', as('Anna', message(0, { look: null, ok: 'Mikko' })))
+  screen('message-consent', 'Asking before the AI writes', 'LetterView LetterPage', as('Mikko', withKey, (app, store) => { store.prefs.agreed = false }, message(1), tapped('message.write')))
+  screen('message-writing', 'The AI is writing', 'LetterView LetterPage', as('Mikko', withKey, message(0, written), (app, store) => seed(app, 'message' + store.board.letters[0].id, { writing: true })))
+  screen('message-failed', 'The AI couldn’t write', 'LetterView LetterPage', as('Mikko', withKey, message(1), (app, store) => seed(app, 'message' + store.board.letters[1].id, { problem: new ChatFailure('offline', AI.route(store)).message })))
+  screen('message-send', 'Choosing where to send it', 'LetterView LetterPage', as('Mikko', message(0, written), tapped('message.send')))
+  screen('message-asked', 'Back from sending', 'LetterView LetterPage', as('Mikko', message(0, written), tapped('message.send'), app => app.tap('menu.item')))
+  screen('message-sent', 'Sent, waiting for a reply', 'LetterView LetterPage', as('Mikko', message(2)))
+  screen('message-home', 'Home: the other one asks you to look', 'LetterAsks', as('Mikko', go('home')))
+  screen('message-task', 'From a task', 'TaskLetterButton', (app, store) => { const task = store.board.tasks[0]; store.board.duties = [{ id: uid(), title: fi('Koulu ja päiväkoti', 'School and daycare'), icon: 'backpack', owner: 'Anna' }]; task.duty = store.board.duties[0].id; store.path = [{ name: 'task', id: task.id }] })
+})
+
+group('Laundry', () => {
+  const as = (me, more, ...steps) => then((app, store) => { store.viewer = me; sampleLaundry(store, more) }, ...steps), page = go('household', { name: 'laundry' }), SWIFT = 'LaundryView LaundryPage LaundryStatus'
+  const washed = { ready: minutesAgo(10) }, drying = { stage: 'drying', hung: minutesAgo(180) }, dry = { stage: 'drying', hung: minutesAgo(1500) }, take = (id, name) => app => takeStep(app.store, id, name)
+  screen('laundry-first', 'Who looks after it?', 'LaundryView LaundryStart', as('Anna', {}, (app, store) => { store.board.laundry = null }, page))
+  screen('laundry', 'For the one who helps', SWIFT, as('Mikko', {}, page))
+  screen('laundry-owner', 'For the one who looks after it', SWIFT, as('Anna', {}, take('hang', 'Mikko'), page))
+  screen('laundry-empty', 'Nothing in the machine', SWIFT, as('Anna', { stage: 'none', ready: null }, page))
+  screen('laundry-washed', 'The machine is done', SWIFT + ' LaundryHung LaundryAway', as('Anna', washed, page))
+  screen('laundry-drying', 'Drying', SWIFT, as('Anna', drying, page))
+  screen('laundry-dry', 'Dry, for the one who helps', SWIFT, as('Mikko', dry, page))
+  screen('laundry-home', 'On the helper’s Home', 'LaundryHome', as('Mikko', {}))
+  screen('laundry-mine', 'On the helper’s Home, when it’s time to hang', 'LaundryHome LaundryHung', as('Mikko', washed, take('hang', 'Mikko')))
+  screen('laundry-fold', 'On the helper’s Home, when it’s dry', 'LaundryHome', as('Mikko', dry))
+  screen('laundry-taken', 'On the owner’s Home, when help is coming', 'LaundryHome', as('Anna', {}, take('hang', 'Mikko')))
+  screen('laundry-notice', 'The reminder to help', '', as('Mikko', {}, app => { app.local.notice = { kind: 'laundry', did: '' }; app.special = SPECIAL.notice }))
+})
+
+group('Draft: everything in sight', () => {
+  const as = (name, ...more) => then((app, store) => { sampleHelp(store, name); sampleRecap(store) }, ...more)
+  draft('now-home', 'Home: what both are doing', as('Mikko'))
+  draft('now-all', 'Everything open', as('Mikko', go('home', { name: 'open' })))
+  draft('now-partner', 'Everything open, the other one’s', as('Mikko', go('home', { name: 'open' }), app => seed(app, 'open', { who: 'Anna' })))
+  draft('now-task', 'A task in progress', as('Mikko', (app, store) => { store.path = [{ name: 'task', id: store.board.tasks.find(t => t.owner === 'Mikko' && t.doing).id }] }))
+})
+
 // Not in the app yet. See views-draft.js.
 group('Draft: the briefing and emptying your head', () => {
   const as = (...steps) => then((app, store) => { sampleHelp(store, 'Mikko'); sampleRecap(store); sampleKitchen(store); sampleGuides(store); samplePlan(store); sampleBriefs(store) }, ...steps)
@@ -394,20 +441,6 @@ group('Draft: the week as a house', () => {
   draft('weeks', 'Earlier weeks', week('Mikko', (app, store) => { store.recap.moment = store.recap.moments[1] }, go('household', { name: 'weeks' })))
 })
 
-group('Draft: everything in sight, and messages together', () => {
-  const as = (name, ...more) => then((app, store) => { sampleHelp(store, name); sampleRecap(store) }, ...more)
-  const message = (n, more) => (app, store) => { store.tab = 'household'; Object.assign(store.board.letters[n], more); store.path = [{ name: 'messages' }, { name: 'message', id: store.board.letters[n].id }] }
-  draft('now-home', 'Home: what both are doing', as('Mikko', (app, store) => { store.help.everything = true }))
-  draft('now-all', 'Everything open', as('Mikko', go('home', { name: 'open' })))
-  draft('now-partner', 'Everything open, the other one’s', as('Mikko', go('home', { name: 'open' }), app => seed(app, 'open', { who: 'Anna' })))
-  draft('messages', 'Messages', as('Mikko', go('household', { name: 'messages' })))
-  draft('messages-empty', 'No messages yet', as('Mikko', (app, store) => { store.board.letters = [] }, go('household', { name: 'messages' })))
-  draft('message-ideas', 'Gathering what to say', as('Mikko', message(1)))
-  draft('message', 'Editing the same text', as('Mikko', message(0)))
-  draft('message-send', 'Choosing where to send it', as('Mikko', message(0), tapped('message.send')))
-  draft('message-sent', 'Sent, waiting for a reply', as('Mikko', message(2)))
-})
-
 group('Draft: the home’s display', () => {
   const as = (more, ...steps) => then((app, store) => { sampleHelp(store, 'Mikko'); sampleRecap(store); sampleKitchen(store, more) }, ...steps), on = (more, ...steps) => as(more, app => openKitchen(app), ...steps)
   draft('kitchen', 'In the kitchen, by day', on({}))
@@ -424,16 +457,6 @@ group('Draft: the home’s display', () => {
   draft('members-invited', 'Display invited', as({ stage: 'invited' }, go('household', { name: 'members' })))
   draft('kitchen-join', 'On the old phone: the invitation', on({ stage: 'invited' }))
   draft('kitchen-settings', 'What the display shows', as({}, go('household', { name: 'members' }, { name: 'kitchen' })))
-})
-
-group('Draft: laundry', () => {
-  const as = (me, more, ...steps) => then((app, store) => { sampleHelp(store, me); sampleGuides(store); samplePlan(store); sampleLaundry(store, more) }, ...steps), page = go('household', { name: 'laundry' })
-  draft('laundry', 'For the one who helps', as('Mikko', {}, page))
-  draft('laundry-owner', 'For the one who looks after it', as('Anna', {}, app => takeStep(app.store, 'hang', 'Mikko'), page))
-  draft('laundry-empty', 'Nothing in the machine', as('Anna', { stage: 'none' }, page))
-  draft('laundry-home', 'On the helper’s Home', as('Mikko', {}))
-  draft('laundry-taken', 'On the owner’s Home, when help is coming', as('Anna', {}, app => takeStep(app.store, 'hang', 'Mikko')))
-  draft('laundry-notice', 'The reminder to help', as('Mikko', {}, app => { app.local.notice = { kind: 'laundry', did: '' }; app.special = SPECIAL.notice }))
 })
 
 group('Draft: every idea, to choose from', () => {

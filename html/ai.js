@@ -163,6 +163,19 @@ const AI = {
     throw new Error(error)
   },
 
+  /// A message from the ideas, or in another tone (LetterWriter).
+  async letter(app, work, letter, names) {
+    const lines = ['Do: ' + work, 'From: ' + names.join(' and ')]
+    if (letter.to.trim()) lines.push('To: ' + letter.to)
+    if (letter.about.trim()) lines.push('About: ' + letter.about)
+    if (work === 'write') lines.push('\nIdeas:', ...letter.ideas.map(i => `- ${i.who}: ${i.text}`)); else lines.push('\nText:\n' + letter.text)
+    const route = this.route(app.store), { text } = await this.structured({
+      instructions: fill(PROMPTS.letter), input: [{ role: 'user', content: [{ type: 'input_text', text: lines.join('\n') }] }],
+    }, 'message', { type: 'object', additionalProperties: false, required: ['text'], properties: { text: { type: 'string' } } }, route, 60)
+    if (!text?.trim()) throw new ChatFailure('invalidResponse', route)
+    return text.trim()
+  },
+
   /// Tasks and dates in what was shared (SharedReader).
   async shared(app, item) {
     const { store } = app, text = { type: 'string' }, properties = { kind: { type: 'string', enum: ['task', 'event'] }, title: text, start: text, end: text, location: text, owner: text, notes: text }, limit = 12

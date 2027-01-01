@@ -143,12 +143,42 @@
         }
       }
     },
+    "%@ asks you to look" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ pyytää sinua katsomaan"
+          }
+        }
+      }
+    },
+    "%@ asks: does this look right?" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ kysyy: onko tämä hyvä?"
+          }
+        }
+      }
+    },
     "%@ at %@" : {
       "localizations" : {
         "fi" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ klo %@"
+          }
+        }
+      }
+    },
+    "%@ chooses the days." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ valitsee päivät."
           }
         }
       }
@@ -173,6 +203,16 @@
         }
       }
     },
+    "%@ does this" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ hoitaa tämän"
+          }
+        }
+      }
+    },
     "%@ expires %@. A new one can take weeks." : {
       "localizations" : {
         "fi" : {
@@ -189,6 +229,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ täyttää vuosia %@. Lahjasta ei ole vielä tehtävää."
+          }
+        }
+      }
+    },
+    "%@ has been asked to look." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ sai pyynnön katsoa."
           }
         }
       }
@@ -263,12 +313,42 @@
         }
       }
     },
+    "%@ likes to do this" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ tekee tämän mielellään itse"
+          }
+        }
+      }
+    },
     "%@ looks after it" : {
       "localizations" : {
         "fi" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ huolehtii"
+          }
+        }
+      }
+    },
+    "%@ looks after this from now on" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ huolehtii tästä jatkossa"
+          }
+        }
+      }
+    },
+    "%@ looks after this. You’re reminded when a hand is useful." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ huolehtii tästä. Saat muistutuksen, kun avusta on hyötyä."
           }
         }
       }
@@ -313,6 +393,16 @@
         }
       }
     },
+    "%@ says it’s good" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hyvä näin: %@"
+          }
+        }
+      }
+    },
     "%@ schedule" : {
       "localizations" : {
         "fi" : {
@@ -329,6 +419,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ näkee tämän. Vastuusi pysyvät sinulla."
+          }
+        }
+      }
+    },
+    "%@ sent this · %@" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ lähetti · %@"
           }
         }
       }
@@ -369,6 +469,56 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@ täyttää %2$lld %3$@. Lahjasta ei ole vielä tehtävää."
+          }
+        }
+      }
+    },
+    "%@ will fold the laundry" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ viikkaa pyykit"
+          }
+        }
+      }
+    },
+    "%@ will hang the laundry" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ripustaa pyykit"
+          }
+        }
+      }
+    },
+    "%@ will look" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ katsoo vielä"
+          }
+        }
+      }
+    },
+    "%@ would be glad if you folded it." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ilahtuisi, jos viikkaisit ne."
+          }
+        }
+      }
+    },
+    "%@ would be glad if you hung it up." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ilahtuisi, jos ripustaisit ne."
           }
         }
       }
@@ -455,6 +605,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@: syntymäpäivä"
+          }
+        }
+      }
+    },
+    "%@’s laundry day" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ pesee tänään pyykkiä"
           }
         }
       }
@@ -1711,6 +1871,16 @@
         }
       }
     },
+    "Add an idea" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lisää idea"
+          }
+        }
+      }
+    },
     "Add an OpenAI API key" : {
       "localizations" : {
         "fi" : {
@@ -2334,6 +2504,16 @@
         }
       }
     },
+    "All put away" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kaikki paikoillaan"
+          }
+        }
+      }
+    },
     "All routines" : {
       "localizations" : {
         "fi" : {
@@ -2654,6 +2834,16 @@
         }
       }
     },
+    "Ask %@ to look" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kysy vielä: %@"
+          }
+        }
+      }
+    },
     "Ask Huushold" : {
       "localizations" : {
         "fi" : {
@@ -2903,6 +3093,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tavaroiden takaa"
+          }
+        }
+      }
+    },
+    "Best regards,\n%@ and %@" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Terveisin\n%@ ja %@"
           }
         }
       }
@@ -3276,6 +3476,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Peru"
+          }
+        }
+      }
+    },
+    "Can’t now" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En ehdi"
           }
         }
       }
@@ -4885,6 +5095,16 @@
         }
       }
     },
+    "Delete this message?" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Poistetaanko viesti?"
+          }
+        }
+      }
+    },
     "Delete this responsibility?" : {
       "localizations" : {
         "fi" : {
@@ -5148,6 +5368,16 @@
         }
       }
     },
+    "Did you send it?" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lähetitkö viestin?"
+          }
+        }
+      }
+    },
     "Dinner at Grandma’s" : {
       "localizations" : {
         "fi" : {
@@ -5368,6 +5598,16 @@
         }
       }
     },
+    "Draft" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Luonnos"
+          }
+        }
+      }
+    },
     "Draft an email" : {
       "localizations" : {
         "fi" : {
@@ -5388,6 +5628,16 @@
         }
       }
     },
+    "Dries in %lld h" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kuivuu %lld tunnissa"
+          }
+        }
+      }
+    },
     "Dry cloth" : {
       "localizations" : {
         "fi" : {
@@ -5404,6 +5654,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "kuivumassa"
+          }
+        }
+      }
+    },
+    "Drying · %@ %@" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kuivumassa · %@ %@"
           }
         }
       }
@@ -5598,6 +5858,16 @@
         }
       }
     },
+    "Edited by %@ · %@" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Muokkasi %@ · %@"
+          }
+        }
+      }
+    },
     "edited the details of %@" : {
       "localizations" : {
         "fi" : {
@@ -5734,6 +6004,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ellan vaatteet"
+          }
+        }
+      }
+    },
+    "Ella’s meeting" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ellan vasukeskustelu"
           }
         }
       }
@@ -6194,6 +6474,16 @@
         }
       }
     },
+    "Fold" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Viikkaus"
+          }
+        }
+      }
+    },
     "folding" : {
       "localizations" : {
         "fi" : {
@@ -6604,6 +6894,16 @@
         }
       }
     },
+    "Hang up to dry" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ripustus"
+          }
+        }
+      }
+    },
     "hanging up" : {
       "localizations" : {
         "fi" : {
@@ -6724,12 +7024,32 @@
         }
       }
     },
+    "Help is welcome" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apu on tervetullutta"
+          }
+        }
+      }
+    },
     "Help us get ready for %@ on %@" : {
       "localizations" : {
         "fi" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Auta meitä valmistautumaan: %@, %@"
+          }
+        }
+      }
+    },
+    "Help welcome" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apu käy"
           }
         }
       }
@@ -6760,6 +7080,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tästä pääset alkuun."
+          }
+        }
+      }
+    },
+    "Hi!" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hei!"
           }
         }
       }
@@ -6944,6 +7274,16 @@
         }
       }
     },
+    "Hung up" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ripustettu"
+          }
+        }
+      }
+    },
     "Huushold" : {
       "localizations" : {
         "fi" : {
@@ -6990,6 +7330,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Huushold ei voi lukea kalentereitasi. Salli täysi käyttöoikeus Asetuksissa, niin tapahtumat näkyvät Koti-näkymässä."
+          }
+        }
+      }
+    },
+    "Huushold can’t see whether the message was sent." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Huushold ei näe, lähtikö viesti."
           }
         }
       }
@@ -7090,6 +7440,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Huushold tallentaa muutokset heti. Voit kumota ne järjestelyn jälkeen."
+          }
+        }
+      }
+    },
+    "Huushold sends the ideas, the message and both your names to %@. This also lets Huushold use %@ elsewhere in the app, where it can send your tasks, notes, routines and memory and file what you ask for." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Huushold lähettää ideat, viestin ja molempien nimet. Vastaanottaja on %@. Samalla Huushold saa käyttää palvelua %@ muuallakin sovelluksessa. Silloin se voi lähettää tehtävänne, muistiinpanonne, rutiininne ja kodin muistin sekä kirjata, mitä pyydät."
           }
         }
       }
@@ -7207,12 +7567,32 @@
     "ID" : {
       "shouldTranslate" : false
     },
+    "Ideas" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ideoita"
+          }
+        }
+      }
+    },
     "Import text file" : {
       "localizations" : {
         "fi" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tuo tekstitiedosto"
+          }
+        }
+      }
+    },
+    "In 30 min" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "30 min päästä"
           }
         }
       }
@@ -7253,6 +7633,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "työn alla"
+          }
+        }
+      }
+    },
+    "In the morning of a laundry day" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pyykkipäivän aamuna"
           }
         }
       }
@@ -7417,6 +7807,16 @@
         }
       }
     },
+    "It will need hanging up later. Could you?" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Myöhemmin pitää ripustaa. Ehditkö?"
+          }
+        }
+      }
+    },
     "Item" : {
       "localizations" : {
         "fi" : {
@@ -7487,6 +7887,16 @@
         }
       }
     },
+    "I’ll do it myself" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Teen itse"
+          }
+        }
+      }
+    },
     "I’ll do it this time" : {
       "localizations" : {
         "fi" : {
@@ -7507,12 +7917,42 @@
         }
       }
     },
+    "I’ll fold it" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Minä viikkaan"
+          }
+        }
+      }
+    },
     "I’ll handle this alone" : {
       "localizations" : {
         "fi" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Hoidan tämän itse"
+          }
+        }
+      }
+    },
+    "I’ll hang it" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Minä ripustan"
+          }
+        }
+      }
+    },
+    "I’ll take it" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otan tämän"
           }
         }
       }
@@ -7761,6 +8201,26 @@
         }
       }
     },
+    "Laundry days" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pyykkipäivät"
+          }
+        }
+      }
+    },
+    "Laundry options" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pyykkien valinnat"
+          }
+        }
+      }
+    },
     "Laundry: %@" : {
       "localizations" : {
         "fi" : {
@@ -7887,6 +8347,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Saako %@ ehdottaa teille asioita?"
+          }
+        }
+      }
+    },
+    "Let %@ write with you?" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saako %@ kirjoittaa kanssanne?"
           }
         }
       }
@@ -8121,6 +8591,16 @@
         }
       }
     },
+    "Looks good" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hyvä näin"
+          }
+        }
+      }
+    },
     "Lots of water, then the squeegee." : {
       "localizations" : {
         "fi" : {
@@ -8147,6 +8627,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "kone valmis kello %@"
+          }
+        }
+      }
+    },
+    "Machine on" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kone päälle"
           }
         }
       }
@@ -8312,6 +8802,16 @@
       }
     },
     "Message deleted" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Viesti poistettu"
+          }
+        }
+      }
+    },
+    "Message removed" : {
       "localizations" : {
         "fi" : {
           "stringUnit" : {
@@ -8701,6 +9201,16 @@
         }
       }
     },
+    "Not yet" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En vielä"
+          }
+        }
+      }
+    },
     "Nothing here yet. Add what suits you with one tap, and change it as you like." : {
       "localizations" : {
         "fi" : {
@@ -8717,6 +9227,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ei mikään erityisesti"
+          }
+        }
+      }
+    },
+    "Nothing in the machine." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kone on tyhjä."
           }
         }
       }
@@ -8787,6 +9307,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Yksi laatikko kaikelle on nopein."
+          }
+        }
+      }
+    },
+    "One of you looks after the whole, and the other gets a reminder when a hand is useful." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toinen huolehtii kokonaisuudesta, ja toinen saa muistutuksen, kun avusta on hyötyä."
           }
         }
       }
@@ -8877,6 +9407,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Vain kuiva liina, ei pesuainetta."
+          }
+        }
+      }
+    },
+    "Only you get these. If %@ has already done it, nothing comes." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Muistutus tulee vain sinulle. Jos %@ on jo ehtinyt, sitä ei tule."
           }
         }
       }
@@ -9191,6 +9731,16 @@
         }
       }
     },
+    "Previous version" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Edellinen versio"
+          }
+        }
+      }
+    },
     "price" : {
       "localizations" : {
         "fi" : {
@@ -9217,6 +9767,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Vedä kuivaksi"
+          }
+        }
+      }
+    },
+    "Put away" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paikoilleen vienti"
           }
         }
       }
@@ -9351,6 +9911,16 @@
         }
       }
     },
+    "Remind me" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Muistuta minua"
+          }
+        }
+      }
+    },
     "reminder at %@" : {
       "localizations" : {
         "fi" : {
@@ -9447,6 +10017,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tarkista 1 tehtävä"
+          }
+        }
+      }
+    },
+    "Rewrite from ideas" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kirjoita ideoista uudelleen"
           }
         }
       }
@@ -9601,6 +10181,26 @@
         }
       }
     },
+    "Sent" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lähetetty"
+          }
+        }
+      }
+    },
+    "Sent messages" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lähetetyt"
+          }
+        }
+      }
+    },
     "sent the message %@" : {
       "localizations" : {
         "fi" : {
@@ -9637,6 +10237,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ensin hyllyt, viimeiseksi matalat pöydät."
+          }
+        }
+      }
+    },
+    "Shorter" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lyhyempi"
           }
         }
       }
@@ -9787,6 +10397,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "täydennettävä"
+          }
+        }
+      }
+    },
+    "Sort and wash" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lajittelu ja pesu"
           }
         }
       }
@@ -13110,6 +13730,16 @@
         }
       }
     },
+    "Thank you in advance!" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kiitos jo etukäteen!"
+          }
+        }
+      }
+    },
     "Thanks sent to %@" : {
       "localizations" : {
         "fi" : {
@@ -13380,6 +14010,66 @@
         }
       }
     },
+    "The laundry is done" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pyykit ovat valmiit"
+          }
+        }
+      }
+    },
+    "The laundry is dry" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pyykit ovat kuivia"
+          }
+        }
+      }
+    },
+    "The laundry is dry." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pyykit ovat kuivia."
+          }
+        }
+      }
+    },
+    "The machine is done around %@." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kone on valmis noin klo %@."
+          }
+        }
+      }
+    },
+    "The machine is done." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kone on valmis."
+          }
+        }
+      }
+    },
+    "The message" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Viesti"
+          }
+        }
+      }
+    },
     "the message %@" : {
       "localizations" : {
         "fi" : {
@@ -13530,6 +14220,16 @@
         }
       }
     },
+    "The wash takes %lld min" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pesu kestää %lld min"
+          }
+        }
+      }
+    },
     "The whole clean" : {
       "localizations" : {
         "fi" : {
@@ -13586,6 +14286,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tavarat pois lattialta"
+          }
+        }
+      }
+    },
+    "Think out loud here. Either of you can edit and send." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ideoikaa täällä. Kumpi tahansa voi muokata ja lähettää."
           }
         }
       }
@@ -13710,6 +14420,26 @@
         }
       }
     },
+    "This is yours. %@ is reminded of the parts where help is welcome." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tämä on sinun. %@ saa muistutuksen kohdista, joihin apu käy."
+          }
+        }
+      }
+    },
+    "This load" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tämä koneellinen"
+          }
+        }
+      }
+    },
     "This note is gone. Touch and hold to choose another." : {
       "localizations" : {
         "fi" : {
@@ -13817,6 +14547,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Torstai 24. joulukuuta"
+          }
+        }
+      }
+    },
+    "Thursday doesn’t work" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Torstai ei käy"
           }
         }
       }
@@ -14067,6 +14807,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Yritä uudelleen"
+          }
+        }
+      }
+    },
+    "Tuesday afternoon works for both of us" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tiistai-iltapäivä sopii meille molemmille"
           }
         }
       }
@@ -14507,12 +15257,42 @@
         }
       }
     },
+    "Waiting for a reply, %lld days" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odottaa vastausta, %lld päivää"
+          }
+        }
+      }
+    },
+    "Waiting for a reply, 1 day" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odottaa vastausta, 1 päivä"
+          }
+        }
+      }
+    },
     "Warm water, a drop of dish soap and the brush." : {
       "localizations" : {
         "fi" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Lämmin vesi, tippa astianpesuainetta ja harja."
+          }
+        }
+      }
+    },
+    "Warmer" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ystävällisempi"
           }
         }
       }
@@ -14563,6 +15343,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Juomapullot"
+          }
+        }
+      }
+    },
+    "We hope your week has gone well." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toivottavasti viikkonne on sujunut mukavasti."
           }
         }
       }
@@ -14677,6 +15467,16 @@
         }
       }
     },
+    "What is it about?" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mitä asia koskee?"
+          }
+        }
+      }
+    },
     "What is it?" : {
       "localizations" : {
         "fi" : {
@@ -14753,6 +15553,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mistä muistutan sinua?"
+          }
+        }
+      }
+    },
+    "What should it say?" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mitä pitäisi sanoa?"
           }
         }
       }
@@ -14950,12 +15760,32 @@
         }
       }
     },
+    "When it’s dry and can be folded" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kun pyykit ovat kuivia"
+          }
+        }
+      }
+    },
     "When should I remind you?" : {
       "localizations" : {
         "fi" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Milloin muistutan sinua?"
+          }
+        }
+      }
+    },
+    "When the machine is done" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kun kone on valmis"
           }
         }
       }
@@ -15019,6 +15849,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Kuka teki sen?"
+          }
+        }
+      }
+    },
+    "Who is it to?" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kenelle?"
           }
         }
       }
@@ -15233,6 +16073,16 @@
         }
       }
     },
+    "Without AI" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ilman tekoälyä"
+          }
+        }
+      }
+    },
     "without help: %@" : {
       "localizations" : {
         "fi" : {
@@ -15343,6 +16193,26 @@
         }
       }
     },
+    "Write here" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kirjoita tähän"
+          }
+        }
+      }
+    },
+    "Write it from these" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kirjoita näistä viesti"
+          }
+        }
+      }
+    },
     "Write it on the groceries if it was the last one." : {
       "localizations" : {
         "fi" : {
@@ -15379,6 +16249,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Kirjoita itse"
+          }
+        }
+      }
+    },
+    "Writing…" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kirjoitetaan…"
+          }
+        }
+      }
+    },
+    "Yes" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kyllä"
           }
         }
       }
@@ -15499,6 +16389,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Et enää näe toisen muutoksia (%@), eikä hän näe sinun."
+          }
+        }
+      }
+    },
+    "You took the folding this time." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otit viikkauksen tällä kertaa."
+          }
+        }
+      }
+    },
+    "You took the hanging this time." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otit ripustuksen tällä kertaa."
           }
         }
       }
@@ -15649,6 +16559,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Istuntosi vanhentui. Kirjaudu ChatGPT:hen uudelleen."
+          }
+        }
+      }
+    },
+    "You’ll fold it. Change" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sinä viikkaat. Muuta"
+          }
+        }
+      }
+    },
+    "You’ll hang it. Change" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sinä ripustat. Muuta"
           }
         }
       }

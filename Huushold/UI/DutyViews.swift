@@ -629,10 +629,8 @@ struct TaskHelp: View {
                     Text("\(task.owner) is helping \(helping).").font(.nest(15, .regular)).foregroundStyle(Color.muted)
                 } else if !mine {
                     offer
-                    message
                 } else if duty == nil || duty?.owner == store.me {
                     wishes
-                    message
                 }
             }
             .onDisappear { store.helping.clearDone() }
@@ -684,13 +682,5 @@ struct TaskHelp: View {
     private func wish(_ wish: HelpWish, _ title: String) -> some View {
         ChoiceButton(title: title, selected: (task.help ?? .show) == wish) { store.board.tasks[id: task.id]?.help = wish }
             .accessibilityIdentifier("help.choose.\(wish.rawValue)")
-    }
-
-    private var message: some View {
-        LittleButton("Write a message together") {
-            let letter = Letter(about: task.title, duty: store.board.duty(of: task)?.id, by: store.me)
-            store.board.letters.insert(letter, at: 0)
-            if let openPage { openPage(.letter(letter.id)) } else { store.path.append(.letter(letter.id)) }
-        }.accessibilityIdentifier("letter.fromTask")
     }
 }

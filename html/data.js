@@ -105,6 +105,8 @@ function exampleBoard() {
     newAffair('contract', L('Home internet'), 'Anna', { company: L('Operator'), price: 30, auto: true }),
   ]
   board.people = [newPerson('Ella', [[L('School or daycare'), L('First grade')], [L('Allergies'), L('Nuts')], [L('Size'), '128']])]
+  board.letters = [newMessage('Anna', { to: L('Daycare'), about: L('Ella’s meeting'), ideas: [{ who: 'Anna', text: L('Tuesday afternoon works for both of us') }, { who: 'Mikko', text: L('Thursday doesn’t work') }] })]
+  board.laundry = newLaundry('Anna', { days: [1, 3, 5] })
   return board
 }
 

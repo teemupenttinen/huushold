@@ -300,8 +300,8 @@ class Store {
   }
   start(board, demo) {
     Object.assign(this, {
-      board, demo, started: true, joining: null, loadError: null, tab: 'home', path: [], notice: null, shared: [], drafts: {}, finished: null, removedTask: null, removedNote: null, newNote: null,
-      addedEvents: [], ahead: { answered: {}, later: {}, today: [], done: null, writing: false, ideas: [], problem: null }, introduced: false, aiOffered: false, help: { done: null, later: {} }, viewer: null, recap: null, kitchen: null, briefs: null, laundry: null, reach: 'awake',
+      board, demo, started: true, joining: null, loadError: null, tab: 'home', path: [], notice: null, shared: [], drafts: {}, finished: null, removedTask: null, removedNote: null, newNote: null, newLetter: null,
+      addedEvents: [], ahead: { answered: {}, later: {}, today: [], done: null, writing: false, ideas: [], problem: null }, introduced: false, aiOffered: false, help: { done: null, later: {} }, viewer: null, recap: null, kitchen: null, briefs: null, reach: 'awake',
       prefs: { source: 'local', agreed: false, dust: true, reminders: true, devnotes: false, tailored: false, dismissed: [], calendars: [], calendarAccess: 'none', claude: false, sync: false, account: 'setup', home: true, spare: false, homeAgreed: false, homeAhead: null, ...(this.prefs && !demo ? this.prefs : {}) },
       devNotes: [],
     })

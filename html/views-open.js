@@ -17,13 +17,12 @@ function openThings(store) {
   return all
 }
 function nowHome(store) {
-  const all = openThings(store), looks = store.board.letters.filter(m => m.look === store.me && !m.sent)
+  const all = openThings(store)
   const row = name => {
     const theirs = all.filter(x => x.who === name), now = theirs.filter(x => x.state === 'doing'), rest = theirs.length - now.length
     return `<button class="h top g14" style="width:100%;padding:9px 0" ${tap(() => { A.state('open', { who: '' }).who = name; store.path.push({ name: 'open' }) }, 'open.person')}><span style="width:30px" class="fix">${avatar(name, 30)}</span><span class="v g4 grow">${now.length ? each(now, x => `<span class="s17 w4">${esc(x.title)}</span>`) : `<span class="s17 w4 muted">${X('Nothing in progress', 'Ei mitään työn alla')}</span>`}<span class="detail">${rest ? X(`${rest} more open`, `${rest} muuta kesken`) : X('Nothing else open', 'Ei muuta kesken')}</span></span></button>`
   }
   return `<div class="v">${heading(D('In progress now', 'Työn alla nyt'), `<button ${tap(() => { A.state('open', { who: '' }).who = ''; store.path.push({ name: 'open' }) }, 'open.all')}>${T('See all')}</button>`)}${row(store.partner)}${row(store.me)}</div>`
-    + when(looks.length, () => `<div class="v">${each(looks, m => `<button class="panel h g14" style="width:100%" ${tap(() => store.path.push({ name: 'message', id: m.id }), 'message.look')}><span class="w22 violet">${icon('bubble.left', 18)}</span><span class="v g3 grow"><span class="s16 w4">${X(`${store.partner} asks: does this look right?`, `${store.partner} kysyy: onko tämä hyvä?`)}</span><span class="detail">${esc([m.to, m.about].filter(Boolean).join(' · '))}</span></span>${icon('chevron.right', 13, 'muted', 2)}</button>`)}</div>`)
 }
 PAGES.open = (route, { back, key }) => {
   const { store } = A, s = A.state('open', { who: '' }), all = openThings(store).filter(x => !s.who || x.who === s.who)
