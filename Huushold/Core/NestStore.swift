@@ -117,7 +117,11 @@ final class NestStore: CloudReplica {
             }
             if !restoring && board != oldValue { save() }
             // Also for changes from iCloud, so a task the partner adds or finishes counts.
-            if board.tasks != oldValue.tasks || board.household != oldValue.household { Reminders.shared.update(self) }
+            if board.tasks != oldValue.tasks || board.household != oldValue.household || board.routines != oldValue.routines
+                || board.dates != oldValue.dates || board.memories != oldValue.memories
+            {
+                Reminders.shared.update(self)
+            }
             if started && board != oldValue { WidgetFeed.update(self) }
         }
     }
@@ -406,6 +410,14 @@ final class NestStore: CloudReplica {
     func open(_ link: AgentLog.Link) {
         guard exists(link) else { return }
         show { self.showPage(link) }
+    }
+
+    /// From the morning summary.
+    func openHome() {
+        show {
+            self.path = []
+            self.tab = .home
+        }
     }
 
     func open(_ event: DayEvent) {

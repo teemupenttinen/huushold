@@ -235,6 +235,30 @@ function aheadFrom(item) {
   return { id: item.key, kind, title, date: item.date, message, task, by, steps: [], notes: item.notes, origin: item.source.memory ? L('From a memory') : item.source.event ? L('From your calendar') : '', link: item.source.date ? { kind: 'date', id: item.source.date } : item.source.memory ? { kind: 'memory', id: item.source.memory } : null, options: null }
 }
 
+// MARK: The morning summary
+
+/// What the person has ahead of them on one day, said at 9:05. MorningSummary in Core/Reminders.swift.
+function morningSummary(store, moment = at(now(), 9, 5)) {
+  const { board, me, ahead } = store, day = startOf(moment), next = addDays(day, 1), week = addDays(day, 7)
+  const named = (title, date) => `${title} (${fmt(date, 'narrow')})`, byStart = (a, b) => b.allDay - a.allDay || a.start - b.start
+  // A single one more takes as much room as saying so.
+  const list = (items, limit) => items.length > limit + 1 ? L('%@ and %lld more', items.slice(0, limit).join(', '), items.length - limit) : items.join(', ')
+  const concerns = t => t.steps.some(s => !s.done && s.owner === me) || (t.owner === me && t.steps.every(s => s.done))
+  const tasks = board.tasks.filter(t => !t.completed && t.due && concerns(t)).sort((a, b) => a.due - b.due)
+  const todo = [...tasks.filter(t => t.due < next).map(t => t.due < day ? L('%@ (late)', t.title) : t.title), ...board.routines.filter(r => r.owner === me && isDue(r)).map(r => r.title)]
+  const planned = store.events.filter(e => e.start < next && e.end > (e.allDay ? day : moment)).sort(byStart).map(e => e.allDay || e.start < day ? e.title : `${fmt(e.start, 'time')} ${e.title}`)
+  const dates = comingDates(store).filter(d => !store.isMine(d)), special = dates.filter(d => sameDay(d.date, day) && !d.source.event).map(d => d.title)
+  const open = d => !d.skipped && !store.isCovered(d) && !ahead.answered[d.key] && !(ahead.later[d.key] > dayText(day))
+  const wanted = dates.filter(d => d.date >= next && addDays(d.date, -d.lead) <= day && open(d)).map(aheadFrom).filter(s => s.by < week).map(s => named(s.task, s.by))
+  const soon = tasks.filter(t => t.due >= next && t.due < week).map(t => named(t.title, t.due))
+  const away = store.events.filter(e => e.allDay && e.start >= next && e.start < week && !dates.some(d => d.source.event === e.id)).sort(byStart).map(e => named(e.title, e.start))
+  const prepare = [...wanted, ...soon, ...away], lines = []
+  if (todo.length) lines.push(list(todo, 3))
+  if (special.length + planned.length) lines.push(list([...special, ...planned], 3))
+  if (prepare.length) lines.push(L('To prepare: %@', list(prepare, lines.length ? 2 : 3)))
+  return { title: todo.length ? L('%lld to do today', todo.length) : L('Nothing due today'), body: lines.length ? lines.join('\n') : L('Nothing to prepare for the week ahead either.'), quiet: !lines.length }
+}
+
 // MARK: Reading dates
 
 /// Dates as people write them in Finnish and English. Simpler than the app, which uses iOS's own reader.
@@ -300,7 +324,7 @@ class Store {
     Object.assign(this, {
       board, demo, started: true, joining: null, loadError: null, tab: 'home', path: [], notice: null, shared: [], drafts: {}, finished: null, removedTask: null, removedNote: null, newNote: null,
       addedEvents: [], ahead: { answered: {}, later: {}, today: [], done: null, writing: false, ideas: [], problem: null }, introduced: false, aiOffered: false,
-      prefs: { source: 'local', agreed: false, dust: true, reminders: true, devnotes: false, tailored: false, dismissed: [], calendars: [], calendarAccess: 'none', claude: false, sync: false, account: 'setup', ...(this.prefs && !demo ? this.prefs : {}) },
+      prefs: { source: 'local', agreed: false, dust: true, reminders: true, morning: true, devnotes: false, tailored: false, dismissed: [], calendars: [], calendarAccess: 'none', claude: false, sync: false, account: 'setup', ...(this.prefs && !demo ? this.prefs : {}) },
       devNotes: [],
     })
     this.before = this.snapshot()
@@ -390,13 +414,15 @@ class Store {
   // Suggestions at the end of Home: at most two a day from the dates alone, three with AI.
   get suggestions() {
     const { answered, later, today, ideas } = this.ahead, all = comingDates(this)
-    const covered = item => this.board.tasks.some(t => t.ahead === item.key || ((!t.completed || t.completed > addDays(item.date, -item.lead - 14)) && (KINDS[item.kind].words?.test(t.title) || (item.kind === 'birthday' && /\b(?:gifts?|presents?|\w*lahja\w*)\b/i.test(t.title))) && (!comingWords(item.title, item.kind).length || shareWord(comingWords(item.title, item.kind), comingWords(t.title, item.kind)) || item.kind !== 'birthday')))
+    const covered = item => this.isCovered(item)
     const ready = all.filter(item => !item.skipped && !this.isMine(item) && addDays(item.date, -item.lead) <= now() && !covered(item)).map(aheadFrom)
     const list = [...ideas, ...ready].filter(s => !answered[s.id] && !(later[s.id] && later[s.id] > dayText(now())))
     const limit = ideas.length ? 3 : 2
     for (const s of list) if (today.length < limit && !today.includes(s.id)) today.push(s.id)
     return today.map(id => list.find(s => s.id === id)).filter(Boolean)
   }
+  /// Whether an open or just finished task already takes care of it.
+  isCovered(item) { return this.board.tasks.some(t => t.ahead === item.key || ((!t.completed || t.completed > addDays(item.date, -item.lead - 14)) && (KINDS[item.kind].words?.test(t.title) || (item.kind === 'birthday' && /\b(?:gifts?|presents?|\w*lahja\w*)\b/i.test(t.title))) && (!comingWords(item.title, item.kind).length || shareWord(comingWords(item.title, item.kind), comingWords(t.title, item.kind)) || item.kind !== 'birthday'))) }
   /// Refresh on Home: those dealt with make room for the next ones.
   lookAgain() { this.ahead.today = [] }
   isMine(item) { const name = this.me.toLowerCase(); return item.kind === 'birthday' && item.title.toLowerCase().split(/[^\p{L}]+/u).some(w => [name, name + 'n', name + 's'].includes(w)) }

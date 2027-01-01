@@ -135,7 +135,8 @@ final class LookingAhead {
         all.filter { $0.isTime(now) && isOpen($0.key, now) && !Horizon.isCovered($0, among: all, in: store) }
     }
 
-    private func isOpen(_ key: String, _ now: Date) -> Bool {
+    /// Not answered, nor put off past this day.
+    func isOpen(_ key: String, _ now: Date) -> Bool {
         state.answered[key] == nil && (state.later[key] ?? "") <= Day.text(now)
     }
 

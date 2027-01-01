@@ -1121,6 +1121,7 @@ final class HuusholdUITests: XCTestCase {
         app.buttons["Household settings"].tap()
         let connect = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Sign in with ChatGPT'")).firstMatch
         XCTAssertTrue(app.switches["settings.reminders"].waitForExistence(timeout: 4))
+        XCTAssertTrue(app.switches["settings.morning"].exists)
         snapshot("settings-reminders")
         scroll(to: connect, in: app)
         XCTAssertTrue(connect.waitForExistence(timeout: 4))

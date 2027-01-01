@@ -175,10 +175,13 @@ struct Routine: Identifiable, Codable, Hashable {
     /// Paused with all the others, so it also resumes with them. One paused by itself stays paused.
     var pausedTogether: Bool? = nil
 
-    var due: Bool { !paused && elapsed >= interval }
+    var due: Bool { due(on: .now) }
+    /// Whether its turn has come by then, if it isn't done before.
+    func due(on day: Date) -> Bool { !paused && elapsed(on: day) >= interval }
     var doneToday: Bool { lastDone.map { Calendar.current.isDateInToday($0) } ?? false }
     /// Days into its rhythm. Without a day to count from, it's due.
-    var elapsed: Int { countsFrom.map { Self.days(from: $0, to: .now) } ?? interval }
+    var elapsed: Int { elapsed(on: .now) }
+    private func elapsed(on day: Date) -> Int { countsFrom.map { Self.days(from: $0, to: day) } ?? interval }
     var freshness: Double { max(0, 1 - Double(elapsed) / Double(max(1, interval))) }
 
     private var countsFrom: Date? { [lastDone, started].compactMap { $0 }.max() }

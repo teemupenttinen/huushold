@@ -113,12 +113,32 @@
         }
       }
     },
+    "%@ (late)" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ (myöhässä)"
+          }
+        }
+      }
+    },
     "%@ and %@" : {
       "localizations" : {
         "fi" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ ja %@"
+          }
+        }
+      }
+    },
+    "%@ and %lld more" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ ja %2$lld muuta"
           }
         }
       }
@@ -5871,6 +5891,16 @@
         }
       }
     },
+    "Nothing to prepare for the week ahead either." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Myöskään tulevalle viikolle ei ole valmisteltavaa."
+          }
+        }
+      }
+    },
     "Once a day and when you open the app with new tasks, Huushold sends %@ your tasks, notes, archived notes, routines, memory and dates. It also sends how often tasks were put off and groceries bought, which suggestions you took or turned down, and the next four months of the calendars you chose. Nothing changes until you tap a suggestion. You can turn this off under Dates to remember." : {
       "localizations" : {
         "fi" : {
@@ -5977,6 +6007,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Näytä Koti-näkymässä"
+          }
+        }
+      }
+    },
+    "Summary every morning at 9:05" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yhteenveto joka aamu klo 9.05"
           }
         }
       }
@@ -9240,12 +9280,12 @@
         }
       }
     },
-    "This iPhone alerts you at the due time of your own tasks. You can also say “Add a reminder in Huushold” to Siri." : {
+    "This iPhone alerts you at the due time of your own tasks. The morning summary tells what you have that day and what to prepare for the week ahead. You can also say “Add a reminder in Huushold” to Siri." : {
       "localizations" : {
         "fi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tämä iPhone hälyttää omien tehtäviesi määräaikana. Voit myös sanoa Sirille ”Lisää muistutus sovelluksessa Huushold”."
+            "value" : "Tämä iPhone hälyttää omien tehtäviesi määräaikana. Aamun yhteenveto kertoo, mitä sinulla on sinä päivänä ja mitä kannattaa valmistella tulevalle viikolle. Voit myös sanoa Sirille ”Lisää muistutus sovelluksessa Huushold”."
           }
         }
       }
@@ -9407,6 +9447,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tekemättä"
+          }
+        }
+      }
+    },
+    "To prepare: %@" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Valmisteltavaa: %@"
           }
         }
       }

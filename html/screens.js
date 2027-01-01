@@ -20,6 +20,8 @@ const withKey = (app, store) => Object.assign(store.prefs, { exampleKey: example
 const taskID = store => store.board.tasks[0].id
 const noteOf = (store, n) => store.board.lists[n].id // 0 groceries, 1 Lapland, 2 Christmas, 3 schedule, 4 packed before
 const emptyHousehold = (app, store) => { store.board = emptyBoard('Anna', 'Mikko'); store.demo = false }
+/// Nothing for Anna to do today, and an empty calendar.
+const clearDay = store => { store.board.tasks = []; store.board.routines = []; Object.defineProperty(store, 'events', { value: store.events.filter(e => e.start >= addDays(startOf(now()), 1)) }) }
 const fi = (finnish, english) => LANG === 'fi' ? finnish : english
 
 // Example replies
@@ -226,6 +228,10 @@ group('Outside the app', () => {
   screen('widgets', 'Home Screen widgets', 'TodoView NoteView Panel PanelRow', special('widgets'))
   screen('widgets-large', 'Large, and nothing to show', 'TodoView Setup', special('widgetsLarge'))
   screen('lock', 'Lock Screen widgets', 'LockList', special('lock'))
+  screen('morning', 'The morning summary at 9:05', 'MorningSummary', special('morning'))
+  // Nothing today: what's worth preparing for the week is told instead.
+  screen('morning-week', 'The morning summary, nothing due today', 'MorningSummary', (app, store) => { clearDay(store); special('morning')(app) })
+  screen('morning-free', 'The morning summary, nothing at all', 'MorningSummary', (app, store) => { emptyHousehold(app, store); special('morning')(app) })
 })
 
 group(SYSTEM, () => {

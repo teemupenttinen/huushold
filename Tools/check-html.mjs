@@ -102,7 +102,7 @@ for (const lang of ['fi', 'en']) {
   const ids = SCREENS.map(s => s.id), mapped = new Set([...SCREENS.flatMap(s => s.swift), ...Object.keys(PARTS), ...NOT_SCREENS])
   for (const id of ids) if (ids.indexOf(id) !== ids.lastIndexOf(id)) fail(`Two views have the id “${id}”`)
   for (const [name, file] of swift) if (!mapped.has(name)) fail(`${name} (${file}) has no view in html/screens.js`)
-  for (const name of mapped) if (!swift.has(name) && !read('HuusholdWidget/HuusholdWidgets.swift').includes(name)) fail(`html/screens.js names ${name}, which is no longer in the app`)
+  for (const name of mapped) if (!swift.has(name) && !read('HuusholdWidget/HuusholdWidgets.swift').includes(name) && !read('Huushold/Core/Reminders.swift').includes(`struct ${name}:`)) fail(`html/screens.js names ${name}, which is no longer in the app`)
   for (const [part, draw] of Object.entries(PARTS)) if (vm.runInContext(`typeof ${draw}`, context) !== 'function') fail(`html/screens.js says ${part} is drawn by ${draw}(), which doesn’t exist`)
   if (!preview) {
   const texts = new Set(Object.keys(STRINGS))

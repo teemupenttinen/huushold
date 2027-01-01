@@ -43,6 +43,87 @@ final class ReminderTests: XCTestCase {
         XCTAssertEqual(TaskEditor.nextHour(after: at(23, 20)), at(23, 20))
     }
 
+    // MARK: The morning summary
+
+    /// A household with nothing in it, a few hours before 9:05 on Wednesday 23 December.
+    private func empty() -> NestStore {
+        let store = NestStore(ephemeral: true)
+        store.board.tasks = []
+        store.board.routines = []
+        store.board.dates = []
+        store.board.memories = []
+        return store
+    }
+
+    func testTheSummaryHasTheDayAndWhatToPrepare() throws {
+        let store = empty()
+        store.board.tasks = [
+            NestTask(title: "Book the meeting", owner: store.me, due: at(18)),
+            NestTask(title: "Renew passport", owner: store.me, due: at(18, day: 20)),
+            NestTask(title: "Partner's", owner: store.partner, due: at(18)),
+            NestTask(title: "Done", owner: store.me, due: at(18), completed: at(5)),
+            NestTask(title: "Return the skis", owner: store.me, due: at(12, day: 28)),
+            NestTask(title: "Next month", owner: store.me, due: at(12, day: 31)),
+        ]
+        let events = [
+            DayEvent(id: "early", title: "Gym", start: at(7), end: at(8)),
+            DayEvent(id: "dentist", title: "Dentist", start: at(10, 30), end: at(11)),
+            DayEvent(id: "cottage", title: "Cottage weekend", start: at(0, day: 26), end: at(0, day: 28), allDay: true),
+            DayEvent(id: "parents", title: "Parents’ evening", start: at(18, day: 27), end: at(19, day: 27)),
+        ]
+        let plan = MorningSummary.plan(store, events: events, now: at(6))
+        XCTAssertEqual(plan.count, MorningSummary.days)
+        XCTAssertEqual(plan.map(\.at).first, at(9, 5))
+        XCTAssertEqual(Set(plan.map(\.id)).count, plan.count)
+        let first = try XCTUnwrap(plan.first)
+        XCTAssertEqual(first.title, "2 to do today")
+        XCTAssertFalse(first.quiet)
+        let lines = first.body.components(separatedBy: "\n")
+        XCTAssertEqual(lines.count, 3, first.body)
+        XCTAssertEqual(lines[0], "Renew passport (late), Book the meeting")
+        XCTAssertTrue(lines[1].hasSuffix("Dentist"), lines[1])
+        XCTAssertFalse(first.body.contains("Gym"))
+        XCTAssertTrue(lines[2].hasPrefix("To prepare: Return the skis ("), lines[2])
+        XCTAssertTrue(lines[2].contains("Cottage weekend ("), lines[2])
+        XCTAssertFalse(first.body.contains("Parents"), "an evening is told on its own day")
+        XCTAssertFalse(first.body.contains("Next month"), "more than a week away")
+    }
+
+    func testAPassedMorningIsLeftOutAndAnEmptyOneIsQuiet() throws {
+        let store = empty()
+        XCTAssertEqual(MorningSummary.plan(store, events: [], now: at(9, 5)).first?.at, at(9, 5, day: 24))
+        let first = try XCTUnwrap(MorningSummary.plan(store, events: [], now: at(9, 4)).first)
+        XCTAssertEqual(first.at, at(9, 5))
+        XCTAssertTrue(first.quiet)
+        XCTAssertEqual(first.title, "Nothing due today")
+        XCTAssertEqual(first.body, "Nothing to prepare for the week ahead either.")
+    }
+
+    func testARoutineIsToldOnTheDayItsTurnComes() {
+        let store = empty()
+        store.board.routines = [
+            Routine(title: "Vacuum", room: "Hall", owner: store.me, interval: 3, lastDone: at(18, day: 22)),
+            Routine(title: "Paused", room: "Hall", owner: store.me, paused: true),
+            Routine(title: "Partner's", room: "Hall", owner: store.partner),
+        ]
+        let plan = MorningSummary.plan(store, events: [], now: at(6), days: 4)
+        XCTAssertEqual(plan.map { $0.body.contains("Vacuum") }, [false, false, true, true])
+        XCTAssertFalse(plan.contains { $0.body.contains("Paused") || $0.body.contains("Partner") })
+    }
+
+    func testADateIsPreparedForInItsWeekUnlessATaskHasIt() {
+        let store = empty()
+        // A gift should be there four days before, so the 2nd of January is this week on the 23rd.
+        store.board.dates = [KeyDate(title: "Ella’s birthday", day: "2027-01-02")]
+        func bodies() -> [String] { MorningSummary.plan(store, events: [], now: at(6), days: 1).map(\.body) }
+        XCTAssertTrue(bodies()[0].hasPrefix("To prepare: Figure out a gift for Ella ("), bodies()[0])
+        store.board.tasks = [NestTask(title: "Buy Ella a gift", owner: store.partner)]
+        XCTAssertFalse(bodies()[0].contains("Ella"))
+        store.board.tasks = []
+        store.board.dates[0].skipped = "2027-01-02"
+        XCTAssertFalse(bodies()[0].contains("Ella"))
+    }
+
     // MARK: What was said
 
     func testSpokenTimes() {

@@ -138,7 +138,14 @@ struct SettingsView: View {
                         Label("Remind me when tasks are due", systemImage: "bell")
                     }
                     .accessibilityIdentifier("settings.reminders")
-                    if reminders.enabled && reminders.status == .denied {
+                    Toggle(isOn: Binding(get: { reminders.morning }, set: { on in
+                        reminders.morning = on
+                        reminders.update(store)
+                    })) {
+                        Label("Summary every morning at 9:05", systemImage: "sun.max")
+                    }
+                    .accessibilityIdentifier("settings.morning")
+                    if (reminders.enabled || reminders.morning) && reminders.status == .denied {
                         Button("Allow notifications in Settings") {
                             if let url = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(url) }
                         }
@@ -146,7 +153,7 @@ struct SettingsView: View {
                 } header: {
                     Text("Reminders")
                 } footer: {
-                    Text("This iPhone alerts you at the due time of your own tasks. You can also say “Add a reminder in Huushold” to Siri.")
+                    Text("This iPhone alerts you at the due time of your own tasks. The morning summary tells what you have that day and what to prepare for the week ahead. You can also say “Add a reminder in Huushold” to Siri.")
                 }
                 Section {
                     Toggle(isOn: $dust) {

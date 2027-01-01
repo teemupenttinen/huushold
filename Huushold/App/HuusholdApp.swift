@@ -48,6 +48,9 @@ struct HuusholdApp: App {
                         Reminders.shared.update(store)
                         HuusholdShortcuts.updateAppShortcutParameters()
                         Task { await store.refresh() }
+                    } else if value == .background {
+                        // The morning summaries also depend on the calendars chosen and the suggestions answered.
+                        Reminders.shared.update(store)
                     }
                 }
         }
@@ -92,7 +95,7 @@ extension AppDelegate: @preconcurrency UNUserNotificationCenterDelegate {
         completion([.banner, .list, .sound])
     }
 
-    /// Tapping an alert opens its task.
+    /// Tapping an alert opens its task, and the morning summary opens Home.
     func userNotificationCenter(
         _ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
         withCompletionHandler completion: @escaping () -> Void
@@ -102,6 +105,8 @@ extension AppDelegate: @preconcurrency UNUserNotificationCenterDelegate {
             NestStore.shared.openShared(id)
         } else if let task = TaskAlert.task(in: identifier) {
             NestStore.shared.open(AgentLog.Link(kind: .task, id: task))
+        } else if identifier.hasPrefix(MorningSummary.prefix) {
+            NestStore.shared.openHome()
         }
         completion()
     }
