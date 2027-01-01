@@ -14,7 +14,7 @@ PAGES.home = () => {
   return scroll('home', `<div class="page edge"><div class="v gap">
     ${pageHeader(upper(fmt(today, 'weekday')), fmt(today, 'dayMonth'))}
     ${dayHome(store)}${laundryHome(store)}${recapHome(store)}${helpHome(store)}
-    ${when(store.shared.length, () => `<button class="h g14 m44" style="width:100%" ${tap(() => A.present('review', { item: store.shared[0] }), 'shared.waiting')}><span class="w22 violet">${icon('tray.and.arrow.down', 17)}</span><span class="v g2 grow"><span class="s16 w4">${store.shared.length === 1 ? T('1 thing to review') : T('%lld things to review', store.shared.length)}</span><span class="detail one">${esc(headline(store.shared[0]))}</span></span><span class="faint">${icon('chevron.right', 12, '', 2.2)}</span></button>`)}
+    ${when(store.shared.length, () => `<button class="h g14 m44" style="width:100%" ${tap(() => store.shared[0].dump ? openDump(A, { item: store.shared[0] }) : A.present('review', { item: store.shared[0] }), 'shared.waiting')}><span class="w22 violet">${icon('tray.and.arrow.down', 17)}</span><span class="v g2 grow"><span class="s16 w4">${store.shared.length === 1 ? T('1 thing to review') : T('%lld things to review', store.shared.length)}</span><span class="detail one">${esc(headline(store.shared[0]))}</span></span><span class="faint">${icon('chevron.right', 12, '', 2.2)}</span></button>`)}
     <div class="v">${linkHeading(L('Calendar'), () => store.path.push({ name: 'calendar' }), 'calendar.open', L('Add event'), () => A.present('event', {}), 'event.add')}
       ${!store.calendarReady ? chooseCalendars() : events.length ? each(events, eventRow) : `<div class="m36 h s15 w4 muted">${T('No events today')}</div>`}</div>
     <div class="v">
@@ -52,7 +52,7 @@ function newTaskField(s, owner = null) {
 }
 function taskBars() {
   const { store } = A, finished = store.finished && store.find('task', store.finished)
-  return `<div class="bars">${when(store.removedTask, () => undoBar(L('“%@” deleted', store.removedTask.task.title), () => store.undoRemovedTask(), 'tasks.undo'))}${when(finished, () => undoBar(L('“%@” done', finished.title), () => store.reopen(finished.id), 'tasks.reopen'))}</div>`
+  return `<div class="bars">${when(store.removedTask, () => undoBar(L('“%@” deleted', store.removedTask.task.title), () => store.undoRemovedTask(), 'tasks.undo'))}${when(finished, () => undoBar(L('“%@” done', finished.title), () => store.reopen(finished.id), 'tasks.reopen'))}${when(store.savedDump, () => undoBar(store.savedDump.items.length === 1 ? L('1 thing saved') : L('%lld things saved', store.savedDump.items.length), () => undoDump(store), 'dump.undo'))}</div>`
 }
 
 // MARK: Suggestions (AheadSection in DatesView.swift)
@@ -279,6 +279,7 @@ SHEETS.capture = { view: ({ said }, sheet) => {
       const remember = () => { const fresh = s.note.split('\n').map(t => t.trim()).filter(t => t && !store.board.memories.some(m => listKey(m.text) === listKey(t))); store.board.memories.push(...fresh.map(t => newMemory(t, L('Quick capture · %@', store.me), { added: now() }))); s.saved = fresh.length || -1 }
       body += `${when(s.saved, () => `<div class="h g8 violet s15 w6">${icon('checkmark.circle.fill', 17)}${s.saved < 0 ? T('Already in memory') : T('Saved %lld to memory', s.saved)}</div>`)}<div class="h g10"><button class="primary s14" style="font-size:14px!important" ${n ? '' : 'disabled'} ${tap(() => { s.drafts = lines.map(t => newTask(t, store.me)) }, 'capture.review')}>${n === 0 ? T('Review tasks') : n === 1 ? T('Review 1 task') : T('Review %lld tasks', n)}</button><button class="plain-cap" style="font-size:14px!important" ${s.note.trim() && !s.saved ? '' : 'disabled'} ${tap(remember, 'capture.memory')}>${T('Save to household memory')}</button></div>`
     }
+    if (!said && !s.working && !s.note && !s.images.length) body += dumpEntry()
   }
   return scroll(sheet.id, `<div class="page v g22" style="padding-top:8px">${sheetTop(said ? L('You said') : L('Quick capture'))}${body}</div>`)
 } }

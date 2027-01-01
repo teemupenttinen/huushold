@@ -126,6 +126,18 @@ group('Capture and sharing', () => {
   screen('capture-sorting', 'The AI is sorting', 'CaptureView', then(withKey, (app, store) => sheet('capture', undefined, { note: thoughts(), working: { progress: [L('Added task “%@”', fi('Varaa kampaaja', 'Book a haircut'))], stop: new AbortController() } })(app, store)))
   screen('capture-sorted', 'Sorted, with Undo', 'ActionsCard ReplyText', then(withKey, (app, store) => { const result = tyres(app, store); sheet('capture', undefined, { result })(app, store) }))
   screen('capture-consent', 'Letting OpenAI sort', 'CaptureView', then(withKey, (app, store) => { store.prefs.agreed = false; sheet('capture', undefined, { note: thoughts() })(app, store) }, tapped('capture.sort')))
+  const dump = values => app => openDump(app, { text: sampleSaid(), ...values })
+  const sortedDump = more => (app, store) => openDump(app, { text: sampleSaid(), step: 'sorted', items: readDump(mockDump('Said:\n' + sampleSaid(), store), store), ...more })
+  screen('dump', 'Emptying your head, hands-free', 'DumpView DumpWaves FullScreenPage', dump({ active: true }))
+  screen('dump-start', 'Before any words', 'DumpView', dump({ active: true, text: '' }))
+  screen('dump-type', 'Typing it instead', 'DumpView', dump({ active: false }))
+  screen('dump-denied', 'Not allowed to listen', 'DumpView', dump({ active: false, text: '', problem: L('Allow microphone access in Settings to use dictation.'), denied: true }))
+  screen('dump-sorting', 'Sorting it out', 'DumpView', dump({ step: 'sorting' }))
+  screen('dump-sorted', 'What came of it', 'DumpView DumpRow DumpQuestion', sortedDump())
+  screen('dump-local', 'Sorted on this iPhone, as the AI couldn’t be reached', 'DumpView DumpRow', (app, store) => openDump(app, { text: sampleSaid(), step: 'sorted', note: L('The AI couldn’t be reached, so this was sorted on this iPhone.'), items: findDump(sampleSaid(), store) }))
+  screen('dump-none', 'Everything was left out', 'DumpView', sortedDump({ items: [] }))
+  screen('dump-consent', 'Letting OpenAI sort it', 'DumpView', then(withKey, (app, store) => { store.prefs.agreed = false }, dump({ active: false }), tapped('dump.stop')))
+  screen('dump-saved', 'Saved, with Undo', 'UndoTaskBar', then(sortedDump(), tapped('dump.save')))
   screen('review-shared', 'Reviewing something shared', 'ReviewSheet SharedReviewView SuggestedRow', sheet('review', () => ({ item: sharedLetter() })))
   screen('review-reading', 'The AI is reading it', 'SharedReviewView', sheet('review', () => ({ item: sharedLetter() }), { reading: true }))
   screen('review-spoken', 'Reviewing what was said', 'SharedReviewView SuggestedRow', sheet('review', () => ({ item: { id: uid(), title: '', link: null, spoken: true, text: fi('Osta maitoa ja leipää. Muistuta minua huomenna klo 9.00 soittamaan hammaslääkärille.', 'Buy milk and bread. Remind me to call the dentist tomorrow at 9:00.') } })))
@@ -316,7 +328,7 @@ group('Draft: with what and how to clean', () => {
   draft('canuse-acid', 'An acidic cleaner: not on marble', as((app, store) => { store.tab = 'household' }, sheet('canuse', () => ({}), { product: 'acid' })))
   draft('clean-kitchen', 'The same on the kitchen display', as((app, store) => { store.kitchen.how = true }, app => openKitchen(app)))
 })
-group('Draft: the plan, reminders, briefing and emptying your head', () => {
+group('Draft: the plan, reminders and briefing', () => {
   const as = (...steps) => then((app, store) => { sampleHelp(store, 'Mikko'); sampleRecap(store); sampleKitchen(store); sampleGuides(store); samplePlan(store); sampleBriefs(store) }, ...steps)
   const routine = (find, values) => (app, store) => { store.tab = 'household'; store.path = [{ name: 'plan' }]; app.present('routine', { id: store.board.routines.find(find).id }) }
   const notice = kind => (app, store) => { app.local.notice = { kind, did: '' }; app.special = SPECIAL.notice }
@@ -332,8 +344,6 @@ group('Draft: the plan, reminders, briefing and emptying your head', () => {
   draft('brief', 'The morning briefing', as(app => openBrief(app, 'morning')))
   draft('brief-evening', 'The evening briefing', as(app => openBrief(app, 'evening')))
   draft('brief-settings', 'When the briefings come', as(sheet('briefset')))
-  draft('dump', 'Emptying your head, hands free', as(app => openDump(app)))
-  draft('dump-sorted', 'What came of it', as(app => openDump(app, 'sorted')))
 })
 group('Draft: laundry', () => {
   const as = (me, more, ...steps) => then((app, store) => { sampleHelp(store, me); sampleGuides(store); samplePlan(store); sampleLaundry(store, more) }, ...steps), page = go('household', { name: 'laundry' })

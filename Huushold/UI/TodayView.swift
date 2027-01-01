@@ -436,6 +436,21 @@ struct CaptureView: View {
         } else {
             localReview
         }
+        if said == nil, working == nil, note.isEmpty, images.isEmpty { emptying }
+    }
+
+    /// For when there's too much to type.
+    private var emptying: some View {
+        Button { store.open(.dump) } label: {
+            HStack(spacing: 14) {
+                Image(systemName: "waveform").font(.system(size: 17)).foregroundStyle(Color.violet).frame(width: 22)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Empty your head").font(.nest(16, .regular))
+                    Text("Speak hands-free and see what came of it.").font(.nest(13, .regular)).foregroundStyle(Color.muted)
+                }
+                Spacer(minLength: 0)
+            }.frame(minHeight: 52).contentShape(Rectangle())
+        }.buttonStyle(.plain).accessibilityIdentifier("dump.open")
     }
 
     @ViewBuilder private var localReview: some View {

@@ -326,7 +326,7 @@ struct SharedWaiting: View {
     @Environment(NestStore.self) private var store
     var body: some View {
         if let next = store.shared.first {
-            Button { store.reviewing = next } label: {
+            Button { store.openWaiting(next) } label: {
                 HStack(spacing: 14) {
                     Image(systemName: "tray.and.arrow.down").font(.system(size: 17)).foregroundStyle(Color.violet).frame(width: 22)
                     VStack(alignment: .leading, spacing: 2) {
