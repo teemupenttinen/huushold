@@ -19,6 +19,19 @@ Choose **Explore a sample household** to try Anna and Mikko’s lists. The sampl
 5. Paste a checklist from Notes or dictate a task in quick capture. On a supported device, the attachment menu can extract text from a photo or import a UTF-8 text file. Review the text before sending.
 6. In **Household**, start a timed cleaning plan, edit a routine or review the week together.
 
+### Sharing the planning
+
+Everything here can also be done by saying it to Ask when an AI is connected. Update the app on both phones at the same time: an older version doesn't know these fields and drops them from a task or routine it edits.
+
+- **Emptying your head**: say everything on your mind at once, hands free. Huushold sorts it into tasks, events, notes and messages, and saves only what you accept.
+- **Responsibilities**: each looks after their own, and both always see what's unfinished. Suggestions on Home show where a hand is useful, and **What's heavy this week?** tells the other one what weighs, routines included.
+- **Messages together**: both add ideas and edit one text before one of you sends it. Huushold never sends anything by itself.
+- **Cleaning plan**: routines on weekdays with reminders, guides for what to use and in which order, things that run out, and ready-made routines such as going through the fridge once a week. **Cleaners and surfaces** tells whether a cleaner suits a surface.
+- **Laundry**: one looks after it and the other is asked in at the right moment.
+- **Our weeks** and the **briefings**: what got done as a house with lit windows, and the day ahead or tomorrow in a minute, to read or listen to.
+- **The home's details**: insurance, bills, contracts and the family's facts, typed in or read from a photo or PDF. The AI sees only names and end days unless you allow more.
+- **Who's in this home**: an old iPhone with its own Apple Account can be the kitchen display.
+
 ### Languages
 
 The app is in Finnish by default, whatever language the iPhone uses. To use it in English, open iOS **Settings → Huushold → Language**. The widgets and the share sheet follow the next time the app opens.
