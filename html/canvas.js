@@ -41,7 +41,7 @@ function list() {
 }
 
 function about() {
-  $('#about').innerHTML = `<h2>${esc(current.title)}</h2><p>SwiftUI: <code>${esc(current.swift.join(', '))}</code></p><div class="actions"><button data-do="reset">${view === 'app' ? 'Start this view again' : 'Open in the app'}</button><button data-do="name">Copy its name</button></div>`
+  $('#about').innerHTML = `<h2>${esc(current.title)}</h2><p>${current.swift.length ? `SwiftUI: <code>${esc(current.swift.join(', '))}</code>` : 'A draft. The app doesn’t have it yet.'}</p><div class="actions"><button data-do="reset">${view === 'app' ? 'Start this view again' : 'Open in the app'}</button><button data-do="name">Copy its name</button></div>`
 }
 
 // MARK: The canvas
@@ -76,7 +76,7 @@ function reveal({ id }) {
 /// Every view in SCREENS, always. A new one shows up here by itself.
 function build() {
   if (stills.size) return
-  $('#stage').innerHTML = [...new Set(SCREENS.map(s => s.group))].map(g => `<section class="row-of"><h2>${esc(g)}</h2><div>${SCREENS.filter(s => s.group === g).map(s => `<article class="still" tabindex="0" data-id="${s.id}"><p><span>${esc(s.title)}</span><small>${esc(s.swift.join(', '))}</small></p><div class="phone" inert></div></article>`).join('')}</div></section>`).join('')
+  $('#stage').innerHTML = [...new Set(SCREENS.map(s => s.group))].map(g => `<section class="row-of"><h2>${esc(g)}</h2><div>${SCREENS.filter(s => s.group === g).map(s => `<article class="still" tabindex="0" data-id="${s.id}"><p><span>${esc(s.title)}</span><small>${esc(s.swift.join(', ') || 'Draft, not in the app yet')}</small></p><div class="phone" inert></div></article>`).join('')}</div></section>`).join('')
   for (const el of document.querySelectorAll('.still')) stills.set(el.dataset.id, { el })
   list()
   if (!placed) { fitAll(); zoom(1) } else move()
@@ -183,11 +183,12 @@ live.drawn = () => { const { key, bridge } = AI, is = JSON.stringify([key.value.
 // MARK: Buttons
 
 const DO = {
+  draft: () => open(SCREENS.find(s => !s.swift.length).id),
   in: () => zoom(1.25), out: () => zoom(0.8), actual: () => zoom(1 / camera.z), fit: fitAll,
   full: button => { const on = $('#stage').classList.toggle('full'); button.setAttribute('aria-pressed', on) },
   design: button => { const on = document.body.classList.toggle('designing'); button.setAttribute('aria-pressed', on); saved.set('designing', on || null); if (on) design() },
   reset: () => { read.shown = false; open(current.id, 'app') },
-  name: () => copy(`“${current.title}” (html/screens.js: ${current.id}, SwiftUI: ${current.swift.join(', ')})`, 'Copied. Paste it to Claude.'),
+  name: () => copy(`“${current.title}” (html/screens.js: ${current.id}, ${current.swift.length ? 'SwiftUI: ' + current.swift.join(', ') : 'a draft, not in the app yet'})`, 'Copied. Paste it to Claude.'),
   'copy-design': () => { const names = Object.keys(changed); if (!names.length) { toast('Nothing changed yet'); return } copy(`Change these design values in the app and in html/app.css:\n${names.map(n => `- ${n}: ${original[n]} → ${changed[n]}`).join('\n')}`, 'Copied. Paste it to Claude.') },
   'undo-design': () => { for (const name of Object.keys(changed)) setValue(name, original[name]); design() },
   ai: button => button.setAttribute('aria-pressed', document.body.classList.toggle('trying')), mock: () => answers(AI.remote(live.store) === 'mock' ? 'local' : 'mock'),

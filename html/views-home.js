@@ -13,6 +13,7 @@ PAGES.home = () => {
   const today = now(), events = store.eventsOn(today)
   return scroll('home', `<div class="page edge"><div class="v gap">
     ${pageHeader(upper(fmt(today, 'weekday')), fmt(today, 'dayMonth'))}
+    ${helpHome(store)}
     ${when(store.shared.length, () => `<button class="h g14 m44" style="width:100%" ${tap(() => A.present('review', { item: store.shared[0] }), 'shared.waiting')}><span class="w22 violet">${icon('tray.and.arrow.down', 17)}</span><span class="v g2 grow"><span class="s16 w4">${store.shared.length === 1 ? T('1 thing to review') : T('%lld things to review', store.shared.length)}</span><span class="detail one">${esc(headline(store.shared[0]))}</span></span><span class="faint">${icon('chevron.right', 12, '', 2.2)}</span></button>`)}
     <div class="v">${linkHeading(L('Calendar'), () => store.path.push({ name: 'calendar' }), 'calendar.open', L('Add event'), () => A.present('event', {}), 'event.add')}
       ${!store.calendarReady ? chooseCalendars() : events.length ? each(events, eventRow) : `<div class="m36 h s15 w4 muted">${T('No events today')}</div>`}</div>
@@ -123,6 +124,7 @@ PAGES.task = ({ id }, { back, key }) => {
   const taskAdd = (title, ic, on, tid) => `<button class="h g12" style="min-height:50px;width:100%" ${tap(on, tid)}><span class="w22 muted">${icon(ic, 17)}</span><span class="grow s16 w4">${esc(title)}</span><span class="violet">${icon('plus', 17)}</span></button>`
   return navBar({ back, end: finish + iconButton('ellipsis', L('Task options'), options, { id: 'task.options' }) }) + scroll(key, `<div class="page edge v g22">
     <div class="v g12"><h1 class="t-page">${esc(task.title)}</h1><div class="h wrap s14 w4 muted" style="gap:6px 18px"><span class="h g7">${avatar(task.owner)}<span>${T('Assigned to')}</span><b class="w5 ink">${esc(task.owner)}</b></span>${when(task.due, () => `<span class="h g6">${icon('calendar', 14)}${esc(dueDay(task.due))} ${esc(fmt(task.due, 'time'))}</span>`)}${when(rhythm(task), () => `<span class="h g6">${icon('repeat', 14)}${esc(rhythmName(rhythm(task)))}</span>`)}</div>${when(done, () => taskCredit(task))}</div>
+    ${helpTask(store, task)}
     <div class="v"><div class="line"></div>
       ${task.notes || s.adding === 'notes' || s.describing ? `<div style="padding:12px 0;min-height:50px">${field({ k: 'description', id: 'task.description', multi: true, value: s.describing ? s.notes : task.notes, hint: L('Add a description'), focus: () => { s.describing = true; s.notes = task.notes }, on: v => { s.notes = v }, blur: saveNotes })}</div>` : taskAdd(L('Add a description'), 'text.alignleft', () => { s.adding = 'notes'; s.describing = true; s.notes = ''; A.focus = 'description' }, 'task.describe')}
       <div class="line"></div>

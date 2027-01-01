@@ -299,14 +299,15 @@ class Store {
   start(board, demo) {
     Object.assign(this, {
       board, demo, started: true, joining: null, loadError: null, tab: 'home', path: [], notice: null, shared: [], drafts: {}, finished: null, removedTask: null, removedNote: null, newNote: null,
-      addedEvents: [], ahead: { answered: {}, later: {}, today: [], done: null, writing: false, ideas: [], problem: null }, introduced: false, aiOffered: false,
+      addedEvents: [], ahead: { answered: {}, later: {}, today: [], done: null, writing: false, ideas: [], problem: null }, introduced: false, aiOffered: false, help: null, viewer: null,
       prefs: { source: 'local', agreed: false, dust: true, reminders: true, devnotes: false, tailored: false, dismissed: [], calendars: [], calendarAccess: 'none', claude: false, sync: false, account: 'setup', ...(this.prefs && !demo ? this.prefs : {}) },
       devNotes: [],
     })
     this.before = this.snapshot()
   }
-  get me() { return this.board.household.first }
-  get partner() { return this.board.household.second }
+  /// `viewer` and `help` are for the Draft views only (views-draft.js).
+  get me() { return this.viewer ?? this.board.household.first }
+  get partner() { const { first, second } = this.board.household; return this.me === first ? second : first }
   get openLists() { return this.board.lists.filter(l => !l.archived) }
   get archivedLists() { return this.board.lists.filter(l => l.archived).sort((a, b) => b.archived - a.archived) }
   get events() { return this.demo ? [...sampleEvents(), ...this.addedEvents] : this.addedEvents }

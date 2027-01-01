@@ -5,7 +5,9 @@
 const SCREENS = []
 let currentGroup = ''
 const group = (name, screens) => { currentGroup = name; screens() }
-const screen = (id, title, swift, set = () => {}) => SCREENS.push({ id, group: currentGroup, title, swift: swift.split(' '), set })
+const screen = (id, title, swift, set = () => {}) => SCREENS.push({ id, group: currentGroup, title, swift: swift ? swift.split(' ') : [], set })
+/// Something being tried out here first: it has no SwiftUI views yet.
+const draft = (id, title, set) => screen('draft-' + id, title, '', set)
 
 // Ways to get somewhere
 const go = (tab, ...path) => (app, store) => { store.tab = tab; store.path = path }
@@ -226,6 +228,29 @@ group('Outside the app', () => {
   screen('widgets', 'Home Screen widgets', 'TodoView NoteView Panel PanelRow', special('widgets'))
   screen('widgets-large', 'Large, and nothing to show', 'TodoView Setup', special('widgetsLarge'))
   screen('lock', 'Lock Screen widgets', 'LockList', special('lock'))
+})
+
+// Not in the app yet. See views-draft.js.
+group('Draft: responsibilities', () => {
+  const as = (name, ...more) => then((app, store) => { sampleHelp(store, name) }, ...more)
+  const area = n => (app, store) => { store.tab = 'household'; store.path = [{ name: 'areas' }, { name: 'area', id: store.help.areas[n].id }] }
+  const party = (app, store) => { store.path = [{ name: 'task', id: store.board.tasks.find(t => t.steps.length === 4).id }] }
+  const told = (app, store) => { store.help.areas[1].heavy = store.help.areas[2].heavy = true; store.help.week = { by: 'Anna', words: fi('Synttärit ovat kesken, enkä ehdi lukea koulun viestejä.', 'The party is half done, and I can’t keep up with the school messages.') } }
+  draft('home', 'Home: where you could help', as('Mikko'))
+  draft('part', 'Taking a part', as('Mikko', tapped('help.take')))
+  draft('taken', 'Taken, with Undo', as('Mikko', tapped('help.take', 1)))
+  draft('none', 'Nothing needs a hand', as('Mikko', (app, store) => { for (const t of store.board.tasks) t.help = 'own' }))
+  draft('helping', 'Home: what the other one took', as('Anna', (app, store) => { const [, , tap, boots] = store.board.tasks; for (const t of [tap, boots]) Object.assign(t, { owner: 'Mikko', helping: 'Anna' }) }))
+  draft('household', 'Household, with the new rows', as('Mikko', go('household'), scrolled))
+  draft('areas', 'Responsibilities', as('Mikko', told, go('household', { name: 'areas' })))
+  draft('areas-empty', 'No responsibilities yet', as('Mikko', (app, store) => { store.help.areas = [] }, go('household', { name: 'areas' })))
+  draft('area', 'The other one’s responsibility', as('Mikko', area(4)))
+  draft('area-own', 'Your own responsibility', as('Anna', area(2)))
+  draft('area-new', 'New responsibility', as('Anna', sheet('area')))
+  draft('task', 'A task to help with', as('Mikko', party))
+  draft('task-own', 'Your task, and what the other one sees', as('Anna', party))
+  draft('week', 'Weekly: saying what’s heavy', as('Anna', sheet('helpweek')))
+  draft('week-answer', 'Weekly: what the other one said', as('Mikko', told, sheet('helpweek')))
 })
 
 /// Brings what is at the end of a page into view.
