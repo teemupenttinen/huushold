@@ -26,7 +26,7 @@ const Mock = {
     await wait(this.pause)
     const { store } = route, message = text => ({ output: [{ type: 'message', role: 'assistant', content: [{ type: 'output_text', text }] }] })
     const form = body.text?.format.name
-    if (form) return message(JSON.stringify(form === 'suggestions' ? this.shared(body.input[0].content[0].text, store) : form === 'looking_ahead' ? this.ahead(body.input) : this.finds()))
+    if (form) return message(JSON.stringify(form === 'suggestions' ? this.shared(body.input[0].content[0].text, store) : form === 'looking_ahead' ? this.ahead(body.input) : form === 'affair' ? this.affair(body.input[0].content[0].text, store) : this.finds()))
 
     const [{ text }, ...images] = body.input[0].content, [notes, question] = text.replace(/^Household notes:\n/, '').split(/\n\nRequest:\n(?=[^]*$)/)
     const results = body.input.filter(i => i.type === 'function_call_output').map(i => i.output), sorts = !body.instructions.includes(PROMPTS.agent) || [PROMPTS.capture, PROMPTS.spoken].some(p => body.instructions.includes(p.slice(0, 60)))
@@ -135,6 +135,10 @@ const Mock = {
   shared(text, store) {
     const [, title = '', body] = /Shared with Huushold:\n(?:Title: (.*)\n)?([^]*)/.exec(text)
     return { suggestions: sharedDrafts({ title, text: body }, store.me).map(d => ({ kind: d.kind, title: d.title.replace(/ is$/, ''), start: d.date ? d.timed ? stamp(d.date) : dayText(d.date) : '', end: d.end ? stamp(d.end) : '', location: '', owner: store.me, notes: d.notes })) }
+  },
+  affair(text, store) {
+    const found = findAffair(text.split('Text on the paper:\n')[1], store.me)
+    return { kind: found?.group ?? 'bill', title: found?.title ?? '', company: found?.company ?? '', price: found?.price ? String(found.price) : '', per: found?.yearly ? 'year' : 'month', end: found?.due ?? '', automatic: !!found?.auto, notes: (found?.notes ?? '').replace('\n', '. ') }
   },
   ahead(text) {
     const fi = (finnish, english) => LANG === 'fi' ? finnish : english, ref = pattern => new RegExp(`^(\\w+) .*${pattern}`, 'm').exec(text)?.[1]

@@ -32,10 +32,9 @@ const IDEAS = () => [
     ['recap', D('The week as a house', 'Viikkokooste talona'), D('A window for every day something got done.', 'Ikkuna jokaiselle päivälle, jona tehtiin jotain.'), 'draft-recap-house'],
   ]],
   [D('The home’s affairs', 'Kodin asiat'), [
-    ['homefile', D('Insurance, bills and contracts', 'Vakuutukset, laskut ja sopimukset'), D('What you have, where, for how much and until when.', 'Mitä teillä on, missä, mihin hintaan ja mihin asti.'), 'draft-homefile'],
-    ['scan', D('Add from a photo', 'Lisää kuvasta'), D('Photograph a bill or contract and the details fill in.', 'Kuvaa lasku tai sopimus, niin tiedot täyttyvät.'), 'draft-homefile-scan'],
-    ['places', D('Where things are', 'Missä mikäkin on'), D('The water valve, the fuse box, the receipts.', 'Veden pääsulku, sähkötaulu, kuitit.'), 'draft-homefile-home'],
-    ['people', D('The family’s details', 'Perheen tiedot'), D('Birthdays, allergies, passports and sizes.', 'Syntymäpäivät, allergiat, passit ja koot.'), 'draft-homefile-people'],
+    ['homefile', D('Insurance, bills and contracts', 'Vakuutukset, laskut ja sopimukset'), D('What you have, where, for how much and until when.', 'Mitä teillä on, missä, mihin hintaan ja mihin asti.'), 'homefile'],
+    ['scan', D('Add from a photo', 'Lisää kuvasta'), D('Photograph a bill or contract and the details fill in.', 'Kuvaa lasku tai sopimus, niin tiedot täyttyvät.'), 'homefile-scan'],
+    ['people', D('The family’s details', 'Perheen tiedot'), D('Birthdays, allergies, passports and sizes.', 'Syntymäpäivät, allergiat, passit ja koot.'), 'homefile-people'],
   ]],
   [D('The kitchen', 'Keittiö'), [
     ['kitchen', D('The home’s display', 'Keittiönäyttö'), D('The day on an old iPhone.', 'Päivä vanhan iPhonen ruudulla.'), 'draft-kitchen'],
