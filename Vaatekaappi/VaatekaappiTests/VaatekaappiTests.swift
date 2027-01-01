@@ -138,6 +138,15 @@ struct AITests {
         #expect(advice.purchases.map(\.item) == ["Talvikengät", "Sukat"])
     }
 
+    @Test(arguments: [
+        ("my-mac.local", "http://my-mac.local:8787/v1"), (" 192.168.1.5 ", "http://192.168.1.5:8787/v1"),
+        ("http://my-mac.local:9000/", "http://my-mac.local:9000/v1"), ("http://my-mac.local:8787/v1", "http://my-mac.local:8787/v1"),
+    ]) func bridgeAddress(typed: String, url: String) { #expect(Bridge.url(typed)?.absoluteString == url) }
+
+    @Test func bridgeAddressThatIsNoAddress() {
+        for typed in ["", "  ", "ftp://my-mac.local", "http://"] { #expect(Bridge.url(typed) == nil, "\(typed)") }
+    }
+
     @Test func responseText() throws {
         let done = #"{"status":"completed","output":[{"type":"reasoning"},{"type":"message","content":[{"type":"output_text","text":"{}"}]}]}"#
         #expect(try AIRequest.text(from: Data(done.utf8)) == "{}")

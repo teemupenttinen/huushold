@@ -23,9 +23,9 @@ final class CaptureSession {
     /// Photos still being resized.
     private(set) var preparing = 0
     private let child: UUID
-    private let ai: OpenAI
+    private let ai: AIService
 
-    init(child: UUID, ai: OpenAI) {
+    init(child: UUID, ai: AIService) {
         self.child = child
         self.ai = ai
     }
@@ -39,7 +39,7 @@ final class CaptureSession {
         preparing -= 1
         guard let sizes else { return }
         var shot = Shot(photo: sizes.photo, thumbnail: sizes.thumbnail)
-        if !ai.hasKey {
+        if !ai.isReady {
             shot.state = .ready
             shot.garments = [Garment(childID: child)]
         }
@@ -47,7 +47,7 @@ final class CaptureSession {
         readNext()
     }
 
-    /// Reads three photos at a time, so a big pile doesn't run into OpenAI's rate limit.
+    /// Reads three photos at a time, so a big pile doesn't run into a rate limit or overload the Mac.
     private func readNext() {
         guard shots.count(where: { $0.state == .reading }) < 3, let index = shots.firstIndex(where: { $0.state == .waiting }) else { return }
         shots[index].state = .reading
@@ -125,7 +125,7 @@ enum PhotoSize {
 struct CaptureView: View {
     let child: Child
     let start: CaptureStart
-    @Environment(OpenAI.self) private var ai
+    @Environment(AIService.self) private var ai
     @State private var session: CaptureSession?
 
     var body: some View {
@@ -140,7 +140,7 @@ private struct ReviewView: View {
     let session: CaptureSession
     let start: CaptureStart
     @Environment(WardrobeStore.self) private var store
-    @Environment(OpenAI.self) private var ai
+    @Environment(AIService.self) private var ai
     @Environment(\.dismiss) private var dismiss
     @State private var hasStarted = false
     @State private var showsCamera = false
@@ -152,11 +152,11 @@ private struct ReviewView: View {
 
     var body: some View {
         List {
-            if !ai.hasKey {
+            if !ai.isReady {
                 Section {
-                    Button("Lisää OpenAI-avain", systemImage: "key") { showsSettings = true }
+                    Button("Yhdistä tekoäly", systemImage: "sparkles") { showsSettings = true }
                 } footer: {
-                    Text("Ilman avainta valitset vaatteen ja koon itse.")
+                    Text("Ilman tekoälyä valitset vaatteen ja koon itse.")
                 }
             }
             ForEach(session.shots) { shot in

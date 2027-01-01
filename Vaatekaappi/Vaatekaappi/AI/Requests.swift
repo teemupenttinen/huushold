@@ -2,6 +2,7 @@ import Foundation
 
 enum AIFailure: LocalizedError, Equatable {
     case noKey, unauthorised, noModel, limit, offline, unavailable, invalidReply
+    case noBridge, bridgeOffline, bridgeFailed
 
     var errorDescription: String? {
         switch self {
@@ -12,6 +13,9 @@ enum AIFailure: LocalizedError, Equatable {
         case .offline: "Ei yhteyttä OpenAI:hin. Tarkista verkkoyhteys ja yritä uudelleen."
         case .unavailable: "OpenAI:ssa on juuri nyt häiriö. Yritä hetken päästä uudelleen."
         case .invalidReply: "Tekoälyn vastausta ei voitu lukea. Yritä uudelleen."
+        case .noBridge: "Lisää Macin osoite asetuksissa."
+        case .bridgeOffline: "Maciin ei saada yhteyttä. Tarkista, että silta on käynnissä, Mac on hereillä ja puhelin on samassa Wi-Fissä. Salli myös lähiverkko iPhonen asetuksissa."
+        case .bridgeFailed: "Claude ei pystynyt vastaamaan Macilla. Syy näkyy sillan Terminal-ikkunassa."
         }
     }
 }
@@ -139,6 +143,31 @@ struct Advice: Sendable {
                 "summary": text,
                 "purchases": AIRequest.list(["item": text, "count": ["type": "integer"], "size": text, "urgent": ["type": "boolean"], "reason": text]),
             ])
+    }
+}
+
+/// `Tools/claude-bridge.py` on the person's Mac. It answers the same requests as OpenAI by running Claude.
+enum Bridge {
+    /// The simulator runs on the Mac itself. An iPhone needs the Mac's name.
+    #if targetEnvironment(simulator)
+        static let defaultAddress = "127.0.0.1"
+    #else
+        static let defaultAddress = ""
+    #endif
+
+    /// Takes just the Mac's name, such as "my-mac.local", or a whole address.
+    static func url(_ typed: String) -> URL? {
+        let typed = typed.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !typed.isEmpty, var parts = URLComponents(string: typed.contains("://") ? typed : "http://" + typed),
+            parts.scheme == "http" || parts.scheme == "https", let host = parts.host, !host.isEmpty
+        else { return nil }
+        if parts.port == nil, parts.scheme == "http" { parts.port = 8787 }
+        if parts.path.isEmpty || parts.path == "/" { parts.path = "/v1" }
+        return parts.url
+    }
+
+    static func check(status: Int?) throws {
+        guard status == 200 else { throw AIFailure.bridgeFailed }
     }
 }
 

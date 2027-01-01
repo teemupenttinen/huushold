@@ -3,7 +3,7 @@ import SwiftUI
 @main
 struct VaatekaappiApp: App {
     @State private var store = WardrobeStore(folder: .applicationSupportDirectory.appending(path: "Vaatekaappi"))
-    @State private var ai = OpenAI()
+    @State private var ai = AIService()
     @Environment(\.scenePhase) private var phase
 
     var body: some Scene {

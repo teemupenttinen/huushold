@@ -18,7 +18,7 @@ struct SettingsView: View {
                     }
                     Button("Lisää lapsi", systemImage: "plus") { adding = true }
                 }
-                KeySection()
+                AISection()
             }
             .navigationTitle("Asetukset")
             .navigationBarTitleDisplayMode(.inline)
@@ -29,40 +29,78 @@ struct SettingsView: View {
     }
 }
 
-/// The OpenAI key and the model it uses.
-struct KeySection: View {
-    @Environment(OpenAI.self) private var ai
+/// Which AI recognises the clothes, and how to reach it.
+private struct AISection: View {
+    @Environment(AIService.self) private var ai
     @State private var typed = ""
     @State private var problem: String?
+    @State private var bridgeAnswers = false
 
     var body: some View {
         @Bindable var ai = ai
         Section {
-            if ai.hasKey {
-                LabeledContent("Avain", value: ai.hint)
-                LabeledContent("Malli") {
-                    TextField(AIRequest.suggestedModel, text: $ai.model)
-                        .multilineTextAlignment(.trailing).textInputAutocapitalization(.never).autocorrectionDisabled()
-                }
-                Button("Poista avain", role: .destructive) { ai.removeKey() }
-            } else {
-                SecureField("sk-…", text: $typed).textInputAutocapitalization(.never).autocorrectionDisabled()
-                Button {
-                    Task {
-                        problem = await ai.save(typed)
-                        if problem == nil { typed = "" }
-                    }
-                } label: {
-                    if ai.checking { ProgressView() } else { Text("Tarkista ja tallenna") }
-                }
-                .disabled(typed.isEmpty || ai.checking)
-                if let problem { Text(problem).foregroundStyle(.red) }
-                Link("Hae avain OpenAI:lta", destination: OpenAI.keysURL)
+            Picker("Tekoäly", selection: $ai.source) { ForEach(AIService.Source.allCases) { Text($0.name).tag($0) } }
+            switch ai.source {
+            case .mac: mac(address: $ai.address)
+            case .openAI: openAI(model: $ai.model)
             }
+            if let problem { Text(problem).foregroundStyle(.red) }
         } header: {
-            Text("OpenAI-avain")
+            Text("Tekoäly")
         } footer: {
-            Text("Avaimella tekoäly tunnistaa vaatteet kuvista ja arvioi ostotarpeet. Ottamasi kuvat lähetetään silloin OpenAI:lle, joten kuvaa vain vaatteet, ei lasta. Arvioon lähtevät lapsen ikä ja koot sekä vaateluettelo, ei nimeä. Käyttö laskutetaan OpenAI-tililtäsi. Avain pysyy tämän iPhonen avainnipussa.")
+            Text(ai.source == .mac
+                ? "Käynnistä silta Macilla: python3 Tools/claude-bridge.py --host 0.0.0.0. Puhelimen pitää olla samassa Wi-Fissä. Kuvat kulkevat Macillesi ja sieltä Claudelle sillä tilillä, jolla Macin claude-komento on kirjautunut. Kuvaa vain vaatteet, ei lasta. Arvioon lähtevät lapsen ikä ja koot sekä vaateluettelo, ei nimeä."
+                : "Kuvat lähetetään OpenAI:lle, joten kuvaa vain vaatteet, ei lasta. Arvioon lähtevät lapsen ikä ja koot sekä vaateluettelo, ei nimeä. Käyttö laskutetaan OpenAI-tililtäsi. Avain pysyy tämän iPhonen avainnipussa.")
+        }
+        .onChange(of: ai.source) { problem = nil }
+        .onChange(of: ai.address) {
+            problem = nil
+            bridgeAnswers = false
+        }
+    }
+
+    @ViewBuilder private func mac(address: Binding<String>) -> some View {
+        LabeledContent("Macin osoite") {
+            TextField("oma-mac.local", text: address)
+                .multilineTextAlignment(.trailing).textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(.URL)
+        }
+        Button {
+            Task {
+                problem = await ai.checkBridge()
+                bridgeAnswers = problem == nil
+            }
+        } label: {
+            if ai.checking {
+                ProgressView()
+            } else if bridgeAnswers {
+                Label("Yhteys toimii", systemImage: "checkmark.circle.fill")
+            } else {
+                Text("Kokeile yhteyttä")
+            }
+        }
+        .disabled(ai.address.isEmpty || ai.checking)
+    }
+
+    @ViewBuilder private func openAI(model: Binding<String>) -> some View {
+        if ai.hasKey {
+            LabeledContent("Avain", value: ai.hint)
+            LabeledContent("Malli") {
+                TextField(AIRequest.suggestedModel, text: model)
+                    .multilineTextAlignment(.trailing).textInputAutocapitalization(.never).autocorrectionDisabled()
+            }
+            Button("Poista avain", role: .destructive) { ai.removeKey() }
+        } else {
+            SecureField("sk-…", text: $typed).textInputAutocapitalization(.never).autocorrectionDisabled()
+            Button {
+                Task {
+                    problem = await ai.save(typed)
+                    if problem == nil { typed = "" }
+                }
+            } label: {
+                if ai.checking { ProgressView() } else { Text("Tarkista ja tallenna") }
+            }
+            .disabled(typed.isEmpty || ai.checking)
+            Link("Hae avain OpenAI:lta", destination: AIService.keysURL)
         }
     }
 }

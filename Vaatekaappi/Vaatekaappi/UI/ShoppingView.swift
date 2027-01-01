@@ -3,7 +3,7 @@ import SwiftUI
 struct ShoppingView: View {
     let child: Child
     @Environment(WardrobeStore.self) private var store
-    @Environment(OpenAI.self) private var ai
+    @Environment(AIService.self) private var ai
     @State private var season = Season.current()
     @State private var nextSize = false
     @State private var advice: Advice?
@@ -89,8 +89,8 @@ struct ShoppingView: View {
                 }
             }
             if let problem { Text(problem).foregroundStyle(.red) }
-            if !ai.hasKey {
-                Button("Lisää OpenAI-avain", systemImage: "key") { showsSettings = true }
+            if !ai.isReady {
+                Button("Yhdistä tekoäly", systemImage: "sparkles") { showsSettings = true }
             } else if asking != nil {
                 HStack {
                     ProgressView()
