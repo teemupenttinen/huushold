@@ -31,9 +31,18 @@ jobs:
             -only-testing:${{ matrix.suite }} -resultBundlePath result.xcresult \
             CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO > build.log 2>&1 || failed=1
           grep -E "error:|✘|Test Case .*failed|Executed |Test run with|\*\* " build.log | sort -u | head -80 || true
-          if test -n "$failed"; then echo "--- The end of the log"; tail -60 build.log | cut -c1-600; fi
+          # Xcode leaves the compiler's errors out of the log, but not out of the result
+          xcrun xcresulttool get build-results --path result.xcresult --compact > build.json 2>/dev/null || echo '{}' > build.json
+          python3 - <<'PY' | tee errors.txt
+          import json, re
+          for e in json.load(open("build.json")).get("errors", []):
+              place = e.get("sourceURL", "")
+              line = re.search(r"StartingLineNumber=(\d+)", place)
+              print("error:", place.split("#")[0].split("/huushold/huushold/")[-1] + ":" + (str(int(line[1]) + 1) if line else ""), e.get("message", "").replace("\n", " "))
+          PY
+          if test -n "$failed"; then echo "--- The end of the log"; tail -25 build.log | cut -c1-600; fi
           # The first failures also go to the run's annotations
-          grep -E "error:|✘" build.log | sort -u | sed "s|$PWD/||" | head -9 | while read -r line; do echo "::error::$line"; done
+          cat build.log errors.txt | grep -E "error:|✘" | sort -u | sed "s|$PWD/||" | head -9 | while read -r line; do echo "::error::$line"; done
           echo "::notice::$(grep -E 'Executed |Test run with|\*\* ' build.log | sort -u | tail -4 | tr '\n' ' ')"
           test -z "$failed"
       - uses: actions/upload-artifact@v4
