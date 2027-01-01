@@ -112,6 +112,14 @@ final class NestStore: CloudReplica {
     var reviewing: SharedItem?
     /// Suggestions already made for them, kept while the app runs.
     @ObservationIgnored var suggested: [UUID: (drafts: [SharedDraft], via: String)] = [:]
+    /// The same for what came of emptying the head.
+    @ObservationIgnored var sorted: [UUID: [DumpItem]] = [:]
+    /// A locked recording on its way to `DumpView`.
+    @ObservationIgnored var dictated: Dictated?
+    /// What was said earlier, on its way there from Home.
+    @ObservationIgnored var emptied: SharedItem?
+    /// What was just saved from emptying the head, for Undo.
+    var savedDump: SavedDump?
     @ObservationIgnored let inbox: SharedInbox?
     /// Set when the chat opens a routine or memory; the screen showing it picks it up.
     var focusRoutine: UUID?
@@ -509,15 +517,38 @@ final class NestStore: CloudReplica {
         review(item)
     }
 
+    /// Emptying the head saves as it goes, so nothing said is lost. Left unsorted, it waits on Home.
+    func keep(_ item: SharedItem) {
+        var item = item
+        item.seen = true
+        do {
+            try inbox?.keep(item)
+            shared = inbox?.items() ?? []
+        } catch {
+            message = String(localized: "This couldn’t be saved. \(error.localizedDescription)")
+        }
+    }
+
     private func review(_ item: SharedItem) {
         inbox?.markSeen(item)
-        reviewing = item
+        openWaiting(item)
+    }
+
+    /// Something that waits on Home.
+    func openWaiting(_ item: SharedItem) {
+        guard item.dump == true else {
+            reviewing = item
+            return
+        }
+        emptied = item
+        full = .dump
     }
 
     /// Added or discarded: it leaves this iPhone.
     func finishShared(_ item: SharedItem) {
         inbox?.remove(item.id)
         suggested[item.id] = nil
+        sorted[item.id] = nil
         shared.removeAll { $0.id == item.id }
     }
 

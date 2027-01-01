@@ -32,6 +32,7 @@ const Mock = {
     await wait(this.pause)
     const { store } = route, message = text => ({ output: [{ type: 'message', role: 'assistant', content: [{ type: 'output_text', text }] }] })
     const form = body.text?.format.name
+    if (form === 'emptied_head') return message(JSON.stringify(mockDump(body.input, store)))
     if (form) return message(JSON.stringify(form === 'suggestions' ? this.shared(body.input[0].content[0].text, store) : form === 'looking_ahead' ? this.ahead(body.input) : form === 'message' ? this.letter(body.input[0].content[0].text, store) : form === 'affair' ? this.affair(body.input[0].content[0].text, store) : this.finds()))
 
     const [{ text }, ...images] = body.input[0].content, [notes, question] = text.replace(/^Household notes:\n/, '').split(/\n\nRequest:\n(?=[^]*$)/)

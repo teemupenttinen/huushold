@@ -27,7 +27,7 @@ const IDEAS = () => [
   [D('Rhythm of the day', 'Päivän rytmi'), [
     ['morning', D('Morning briefing', 'Aamun briefaus'), D('The day in a minute, read or heard.', 'Päivä minuutissa, lukien tai kuunnellen.'), 'draft-brief'],
     ['evening', D('Evening briefing', 'Illan briefaus'), D('What got done and what tomorrow needs.', 'Mitä saatiin tehtyä ja mitä huominen vaatii.'), 'draft-brief-evening'],
-    ['dump', D('Emptying your head', 'Ajatusten kaato'), D('Speak hands-free and see what came of it.', 'Puhu kädet vapaina ja näe, mitä siitä syntyi.'), 'draft-dump'],
+    ['dump', D('Emptying your head', 'Ajatusten kaato'), D('Speak hands-free and see what came of it.', 'Puhu kädet vapaina ja näe, mitä siitä syntyi.'), 'dump'],
     ['recap', D('The week as a house', 'Viikkokooste talona'), D('A window for every day something got done.', 'Ikkuna jokaiselle päivälle, jona tehtiin jotain.'), 'draft-recap-house'],
   ]],
   [D('The home’s affairs', 'Kodin asiat'), [

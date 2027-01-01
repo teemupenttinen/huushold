@@ -223,7 +223,7 @@ class App {
           swipe.row.querySelector('.front').style.transform = `translateX(${swipe.x}px)`
         } else if (Math.abs(y) > 10) { swipe = null; cancel() }
       } else if (press && Math.hypot(...move([event.clientX, event.clientY])) > 10) cancel()
-      if (held) { const [x, y] = move(held); this.run(() => holdMove(this, Math.hypot(x, y) > 90)) }
+      if (held) { const [x, y] = move(held); this.run(() => holdMove(this, x, y)) }
     })
     addEventListener('pointerup', () => {
       cancel()

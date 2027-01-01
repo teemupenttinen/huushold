@@ -689,9 +689,9 @@ final class HuusholdUITests: XCTestCase {
     func testHoldingTheMiddleButtonSuggestsFromWhatIsSaid() {
         let app = launch(saying: "We're out of milk and honey. Call the plumber tomorrow")
         let button = app.buttons["capture.open"]
-        button.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-            .press(forDuration: 1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)))
-        XCTAssertFalse(app.staticTexts["You said"].waitForExistence(timeout: 2), "sliding away cancels")
+        let middle = button.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        middle.press(forDuration: 1, thenDragTo: middle.withOffset(CGVector(dx: -150, dy: 0)))
+        XCTAssertFalse(app.staticTexts["You said"].waitForExistence(timeout: 2), "sliding aside cancels")
 
         button.press(forDuration: 2)
         XCTAssertTrue(app.staticTexts["You said"].waitForExistence(timeout: 5))
@@ -710,6 +710,37 @@ final class HuusholdUITests: XCTestCase {
 
         button.tap()
         XCTAssertTrue(app.staticTexts["Quick capture"].waitForExistence(timeout: 4), "a tap opens it as before")
+    }
+
+    func testSlidingUpLocksTheRecordingAndEmptiesTheHead() {
+        let app = launch(saying: "We're out of milk and honey. Call the plumber. And that thing with granny")
+        let middle = app.buttons["capture.open"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        middle.press(forDuration: 1, thenDragTo: middle.withOffset(CGVector(dx: 0, dy: -160)))
+        let stop = app.buttons["dump.stop"]
+        XCTAssertTrue(stop.waitForExistence(timeout: 5), "it goes on without the finger")
+        snapshot("dump-listening")
+
+        // Closed in the middle, it waits on Home.
+        app.buttons["dump.close"].tap()
+        let waiting = app.buttons["shared.waiting"]
+        XCTAssertTrue(waiting.waitForExistence(timeout: 5))
+        waiting.tap()
+        XCTAssertTrue(stop.waitForExistence(timeout: 5))
+        stop.tap()
+
+        let save = app.buttons["dump.save"]
+        XCTAssertTrue(save.waitForExistence(timeout: 5))
+        XCTAssertEqual(save.label, "Save 3")
+        snapshot("dump-sorted")
+        app.buttons["dump.forget"].tap()
+        XCTAssertTrue(app.buttons["Save 2"].waitForExistence(timeout: 3))
+        save.tap()
+        XCTAssertTrue(app.buttons["Complete Call the plumber"].waitForExistence(timeout: 5))
+        let undo = app.buttons["dump.undo"]
+        XCTAssertTrue(undo.exists)
+        undo.tap()
+        XCTAssertTrue(app.buttons["Complete Call the plumber"].waitForNonExistence(timeout: 5))
+        XCTAssertTrue(waiting.waitForExistence(timeout: 5))
     }
 
     /// With an AI connected, what was said goes there first. When it can't be reached, the iPhone still helps.
