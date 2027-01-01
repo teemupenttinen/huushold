@@ -14,9 +14,11 @@ struct TaskAlert: Equatable {
 
     /// The person's own open tasks with a time ahead, soonest first. iOS keeps at most
     /// 64 waiting alerts per app; later ones are added as the earlier ones pass.
-    static func plan(_ tasks: [NestTask], for me: String, now: Date = .now, limit: Int = 60) -> [TaskAlert] {
+    /// Those without a time that a morning summary names (`told`) need no alert of their own.
+    static func plan(_ tasks: [NestTask], for me: String, told: Set<UUID> = [], now: Date = .now, limit: Int = 60) -> [TaskAlert] {
         tasks.compactMap { task -> TaskAlert? in
             guard !task.personal, task.owner == me, task.completed == nil, let due = task.due else { return nil }
+            if told.contains(task.id), due == Calendar.current.startOfDay(for: due) { return nil }
             let at = moment(due)
             return at > now ? TaskAlert(task: task.id, title: task.title, at: at) : nil
         }
@@ -51,6 +53,8 @@ struct MorningSummary: Equatable {
     var at: Date
     /// Nothing today and nothing to prepare. It makes no sound.
     var quiet: Bool
+    /// The tasks due that day that it names. Those behind "and 2 more" aren't among them.
+    var told: Set<UUID>
 
     var id: String { Self.prefix + day }
 
@@ -80,7 +84,8 @@ struct MorningSummary: Equatable {
 
         let tasks = store.board.tasks.filter { !$0.personal && $0.completed == nil && $0.due != nil && $0.concerns(store.me) }
             .sorted { $0.due! < $1.due! }
-        let todo = tasks.filter { $0.due! < next }.map { $0.due! < day ? String(localized: "\($0.title) (late)") : $0.title }
+        let now = tasks.filter { $0.due! < next }
+        let todo = now.map { $0.due! < day ? String(localized: "\($0.title) (late)") : $0.title }
             + store.board.routines.filter { $0.owner == store.me && $0.due(on: day) }.map(\.title)
 
         let planned = events.filter { $0.allDay ? $0.start < next && $0.end > day : $0.start < next && $0.end > at }
@@ -106,6 +111,7 @@ struct MorningSummary: Equatable {
         self.day = Day.text(day)
         self.at = at
         quiet = lines.isEmpty
+        told = Set(now.prefix(Self.shown(todo.count, 3)).filter { $0.due! >= day }.map(\.id))
         title = todo.isEmpty ? String(localized: "Nothing due today") : String(localized: "\(todo.count) to do today")
         body = quiet ? String(localized: "Nothing to prepare for the week ahead either.") : lines.joined(separator: "\n")
     }
@@ -114,10 +120,13 @@ struct MorningSummary: Equatable {
 
     /// The first few, and how many more.
     private static func list(_ items: [String], _ limit: Int) -> String {
-        // A single one more takes as much room as saying so.
-        guard items.count > limit + 1 else { return items.joined(separator: ", ") }
-        return String(localized: "\(items.prefix(limit).joined(separator: ", ")) and \(items.count - limit) more")
+        let shown = shown(items.count, limit)
+        let text = items.prefix(shown).joined(separator: ", ")
+        return shown == items.count ? text : String(localized: "\(text) and \(items.count - shown) more")
     }
+
+    /// A single one more takes as much room as saying so.
+    private static func shown(_ count: Int, _ limit: Int) -> Int { count > limit + 1 ? limit : count }
 }
 
 /// Alerts on this iPhone when the person's own tasks are due, and a summary every morning. Each phone schedules its
@@ -173,7 +182,8 @@ final class Reminders {
         status = await center.notificationSettings().authorizationStatus
         let tasks = store.started ? store.board.tasks : []
         let mornings = morning && store.started ? MorningSummary.plan(store, events: Horizon.events(store)) : []
-        let plan = enabled ? TaskAlert.plan(tasks, for: store.me, limit: Self.limit - mornings.count) : []
+        let plan = enabled ? TaskAlert.plan(
+            tasks, for: store.me, told: mornings.reduce(into: []) { $0.formUnion($1.told) }, limit: Self.limit - mornings.count) : []
         // Ask only once there is something to remind about, and only on screen.
         if !plan.isEmpty || mornings.contains(where: { !$0.quiet }), status == .notDetermined, !asking, UIApplication.shared.applicationState == .active {
             asking = true

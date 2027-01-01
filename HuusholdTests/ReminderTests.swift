@@ -99,6 +99,28 @@ final class ReminderTests: XCTestCase {
         XCTAssertEqual(first.body, "Nothing to prepare for the week ahead either.")
     }
 
+    func testATaskTheSummaryNamesHasNoAlertOfItsOwnUnlessItHasATime() {
+        let store = empty()
+        let day = NestTask(title: "Day", owner: store.me, due: at(0, day: 24))
+        let timed = NestTask(title: "Timed", owner: store.me, due: at(9, day: 24))
+        let far = NestTask(title: "Far", owner: store.me, due: at(0, day: 23).addingTimeInterval(30 * 86_400))
+        store.board.tasks = [day, timed, far]
+        func alerts(_ morning: Bool = true) -> [String] {
+            let told = morning ? MorningSummary.plan(store, events: [], now: at(12)).reduce(into: Set<UUID>()) { $0.formUnion($1.told) } : []
+            return TaskAlert.plan(store.board.tasks, for: store.me, told: told, now: at(12)).map(\.title)
+        }
+        XCTAssertEqual(alerts(), ["Timed", "Far"])
+        XCTAssertEqual(Set(alerts(false)), ["Day", "Timed", "Far"], "with the summary turned off")
+
+        // Three are named and the others are only counted, so they keep theirs.
+        store.board.tasks = (1...5).map { NestTask(title: "\($0)", owner: store.me, due: at(0, day: 24)) }
+        XCTAssertEqual(alerts().count, 2)
+
+        // Waiting for the partner's step, so the summary leaves it out.
+        store.board.tasks = [NestTask(title: "Waiting", owner: store.me, due: at(0, day: 24), steps: [WorkStep(title: "Theirs", owner: store.partner)])]
+        XCTAssertEqual(alerts(), ["Waiting"])
+    }
+
     func testARoutineIsToldOnTheDayItsTurnComes() {
         let store = empty()
         store.board.routines = [
