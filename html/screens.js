@@ -256,7 +256,13 @@ group('Draft: responsibilities', () => {
 group('Draft: the week as a house', () => {
   const week = (name, ...more) => then((app, store) => { sampleHelp(store, name); sampleRecap(store) }, ...more)
   const page = (n, more) => (app, store) => { openRecap(app); Object.assign(app.local.recap, { page: n }, more) }
-  draft('recap-home', 'Home after a good week', week('Mikko'))
+  const few = (count, ...more) => then((app, store) => { sampleHelp(store, 'Mikko'); sampleRecap(store, count) }, ...more)
+  draft('recap-home', 'Home after a week', week('Mikko'))
+  draft('recap-home-one', 'Home after a week with one day', few(1))
+  draft('recap-home-none', 'Home after a week with nothing done', few(0))
+  draft('recap-one', 'A week with one day', few(1, page(0)))
+  draft('recap-one-dust', 'What one cleaning did', few(1, page(1)))
+  draft('recap-three', 'A week with three days', few(3, page(0)))
   draft('recap-house', 'The week’s windows', week('Mikko', page(0)))
   draft('recap-day', 'One day, tapped', week('Mikko', page(0, { day: 0 })))
   draft('recap-free', 'A day off, tapped', week('Mikko', page(0, { day: 4 })))
@@ -267,7 +273,7 @@ group('Draft: the week as a house', () => {
   draft('weeks', 'Earlier weeks', week('Mikko', (app, store) => { store.recap.moment = store.recap.moments[1] }, go('household', { name: 'weeks' })))
 })
 group('Draft: everything in sight, and messages together', () => {
-  const as = (name, ...more) => then((app, store) => { sampleHelp(store, name); sampleRecap(store); store.recap.opened = true }, ...more)
+  const as = (name, ...more) => then((app, store) => { sampleHelp(store, name); sampleRecap(store) }, ...more)
   const message = (n, more) => (app, store) => { store.tab = 'household'; Object.assign(store.letters[n], more); store.path = [{ name: 'messages' }, { name: 'message', id: store.letters[n].id }] }
   draft('now-home', 'Home: what both are doing', as('Mikko'))
   draft('now-all', 'Everything open', as('Mikko', go('home', { name: 'open' })))

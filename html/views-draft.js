@@ -85,7 +85,7 @@ function helpCard({ task, area, text }) {
   return `<div class="v g10" style="padding:10px 0"><button class="h top g14" style="width:100%" ${tap(() => store.open({ kind: 'task', id: task.id }), 'help.open')}><span class="w22 violet" style="padding-top:2px">${icon(area.icon, 17)}</span><span class="v g4 grow"><span class="s17 w4">${esc(task.title)}</span><span class="detail">${esc([text, area.title].filter(Boolean).join(' · '))}</span></span></button>
     <div class="h g8" style="padding-left:36px">${little(part ? D('Take a part', 'Otan osan') : D('I’ll do this', 'Hoidan tämän'), () => offerHelp(store, task), { dark: true, id: 'help.take' })}${little(L('Not now'), () => { store.help.later[task.id] = true }, { id: 'help.later' })}</div></div>`
 }
-const draftStrip = store => `<div class="panel v g8" style="margin-bottom:12px;border-radius:16px"><span class="detail">${X('Draft. Whose phone are you looking at?', 'Vedos. Kenen puhelinta katsot?')}</span>${segments([store.board.household.second, store.board.household.first].map(n => [n, n]), store.me, name => { store.viewer = name; store.help.done = null }, 'help.viewer')}</div>`
+const draftStrip = store => `<div class="panel v g8" style="margin-bottom:12px;border-radius:16px"><span class="detail">${X('Draft. Whose phone are you looking at?', 'Vedos. Kenen puhelinta katsot?')}</span>${segments([store.board.household.second, store.board.household.first].map(n => [n, n]), store.me, name => { store.viewer = name; store.help.done = null }, 'help.viewer')}${when(store.recap, () => `<span class="detail" style="padding-top:6px">${X('How many days did something get done last week?', 'Monenako päivänä viime viikolla tehtiin jotain?')}</span>${segments([0, 1, 3, 6].map(n => [n, String(n)]), store.recap.count, n => sampleRecap(store, n), 'recap.count')}`)}</div>`
 
 /// At the top of Home: where a hand is useful, or what the other one has taken on.
 function helpHome(store) {
@@ -163,14 +163,16 @@ SHEETS.helpweek = { view: (props, sheet) => {
 } }
 
 // MARK: The week as a house (also a draft)
-// Every day something got done lights a window. It's brought up only after a good week, and it never compares the two.
+// Every day something got done lights a window. Any number of days will do, even one: it shows what there was, without a goal. After a week with
+// nothing done it stays quiet. It never compares the two.
 
 /// `who` is null for something done together. `off` is what nobody has to remember any more, `min` is cleaning.
-function sampleRecap(store) {
+function sampleRecap(store, count = 6) {
+  const some = { 0: [], 1: [5], 3: [0, 2, 5] }[count]
   const did = (day, title, icon, who, more = {}) => ({ day, title, icon, who, min: 0, off: false, thanked: false, ...more })
   const monday = addDays(startOf(now()), -((now().getDay() + 6) % 7) - 7)
   store.recap = {
-    monday, fresh: [41, 86], moment: '', moments: [D('Ella’s first winter concert song', 'Ellan ensimmäinen konserttilaulu'), D('Mopping the floors together', 'Lattianpesu yhdessä'), D('A Friday with no plans', 'Perjantai ilman suunnitelmia')], saved: false, opened: false,
+    monday, count, fresh: [41, { 0: 41, 1: 52, 3: 68 }[count] ?? 86], moment: '', moments: [D('Ella’s first winter concert song', 'Ellan ensimmäinen konserttilaulu'), D('Mopping the floors together', 'Lattianpesu yhdessä'), D('A Friday with no plans', 'Perjantai ilman suunnitelmia')], saved: false, opened: false,
     done: [
       did(0, D('Cleaned the toilet', 'Vessa siivottu'), 'shower', 'Mikko', { min: 15 }), did(0, D('Called about the leaking tap', 'Vuotavasta hanasta soitettu'), 'house', 'Mikko', { off: true }),
       did(1, D('Vacuumed', 'Imuroitu'), 'wind', 'Mikko', { min: 15 }), did(1, D('Signed up for swimming', 'Uimakouluun ilmoitettu'), 'bag', 'Anna', { off: true }),
@@ -178,13 +180,12 @@ function sampleRecap(store) {
       did(3, D('Dusted and tidied', 'Pölyt ja tavarat'), 'sparkles', 'Mikko', { min: 10 }), did(3, D('Winter boots ordered', 'Talvikengät tilattu'), 'tshirt', 'Mikko', { off: true }),
       did(5, D('Mopped the floors together', 'Lattiat pesty yhdessä'), 'sofa', null, { min: 30 }),
       did(6, D('Changed the sheets', 'Lakanat vaihdettu'), 'bed.double', 'Anna', { min: 10 }), did(6, D('Party invitations sent', 'Synttärikutsut lähetetty'), 'gift', 'Anna', { off: true }),
-    ],
+    ].filter(d => !some || some.includes(d.day)),
     earlier: [[0, 1, 3, 5, 6], [2, 5], [0, 1, 2, 4, 5]],
   }
 }
 const litDays = recap => [...new Set(recap.done.map(d => d.day))].sort()
-/// A good week is one with something done on at least four days. After any other week nothing is said.
-const goodWeek = days => days.length >= 4
+const litText = n => n === 1 ? D('A light was on for one day', 'Valo syttyi yhtenä päivänä') : D(`Lights were on for ${n} days`, `Valo syttyi ${n} päivänä`)
 function weekNumber(date) { const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate())); d.setUTCDate(d.getUTCDate() + 3 - (d.getUTCDay() + 6) % 7); return 1 + Math.round(((d - Date.UTC(d.getUTCFullYear(), 0, 4)) / DAY - 3 + (new Date(Date.UTC(d.getUTCFullYear(), 0, 4)).getUTCDay() + 6) % 7) / 7) }
 
 /// The house, with Monday to Saturday on two floors and Sunday in the attic. `pick` makes the windows answer to a tap.
@@ -209,16 +210,16 @@ SPECIAL.recap = () => {
   const fresh = s.shown !== s.page && !A.frame, close = () => { app.special = null }
   s.shown = s.page
   const icons = Object.fromEntries(days.map(d => [d, done.find(x => x.day === d).icon])), cleaned = done.filter(d => d.min), minutes = cleaned.reduce((sum, d) => sum + d.min, 0), started = new Set(cleaned.filter(d => d.who !== store.partner).map(d => d.day)).size
-  const people = who => who ? avatar(who) : memberPair(24), title = text => `<h1 class="d30">${esc(text)}</h1>`, say = text => `<p class="s17 w4 muted">${esc(text)}</p>`
+  const left = recap.fresh[1] >= 80, people = who => who ? avatar(who) : memberPair(24), title = text => `<h1 class="d30">${esc(text)}</h1>`, say = text => `<p class="s17 w4 muted">${esc(text)}</p>`
   const pages = [
-    () => `${weekHouse(days, { icons, picked: s.day, fresh, pick: day => { s.day = s.day === day ? null : day } })}<div class="v g10">${s.day === null ? title(D(`Lights were on for ${days.length} days`, `Valo syttyi ${days.length} päivänä`)) + say(D('Each window is a day when you got something done. Tap one.', 'Jokainen ikkuna on päivä, jona saitte jotain tehtyä. Napauta ikkunaa.'))
-      : `${title(dayName(s.day))}${each(done.filter(d => d.day === s.day), d => `<div class="h g12 m36"><span class="w22 violet">${icon(d.icon, 17)}</span><span class="grow s17 w4">${esc(d.title)}</span>${people(d.who)}</div>`)}${when(!days.includes(s.day), () => say(D('A day off. Those belong in a good week too.', 'Vapaapäivä. Sellainenkin kuuluu hyvään viikkoon.')))}`}</div>`,
-    () => `<div class="bunny-path ${fresh ? 'fresh' : ''}">${dustBunny}</div><div class="v g10">${title(D('The dust bunny packed its bags', 'Pölypupu pakkasi laukkunsa'))}${say(started ? D(`You got started ${started} times. That’s the hardest part.`, `Aloitit ${started} kertaa. Se on vaikein osa.`) : D('The home was looked after this week.', 'Kodista pidettiin tällä viikolla huolta.'))}</div>
-      <div class="v g8 ${fresh ? 'fresh' : ''}"><div class="h between s15"><span class="muted w4">${X('Fresh home', 'Kodin raikkaus')}</span><span class="num">${recap.fresh[0]} → ${recap.fresh[1]} %</span></div><div class="fresh-bar" style="--from:${recap.fresh[0]}%;--to:${recap.fresh[1]}%"><i></i></div><p class="detail">${X(`${minutes} minutes of cleaning in all, a little at a time.`, `Siivousta yhteensä ${minutes} minuuttia, vähän kerrallaan.`)}</p></div>`,
-    () => `<div class="v g10">${title(D('You can forget these now', 'Nämä saa jo unohtaa'))}${say(D('Taken care of, so nobody has to keep them in mind.', 'Hoidettu, joten kenenkään ei tarvitse pitää niitä mielessä.'))}</div><div class="v">${each(done.filter(d => d.off), d => `<div class="h g14 off-row">${tickMark(true)}<span class="grow s17 w4">${esc(d.title)}</span>${avatar(d.who)}${d.who === store.partner ? `<button class="tick ${d.thanked ? 'violet' : 'muted'}" style="width:32px" aria-label="${T('Thank %@', store.partner)}" aria-pressed="${d.thanked}" ${tap(() => { d.thanked = !d.thanked }, 'recap.thank')}>${icon(d.thanked ? 'heart.fill' : 'heart', 19)}</button>` : '<span style="width:32px"></span>'}</div>`)}</div>${when(done.some(d => d.thanked), () => say(D(`${store.partner} will see your thanks.`, `${store.partner} näkee kiitoksesi.`)))}`,
+    () => `${weekHouse(days, { icons, picked: s.day, fresh, pick: day => { s.day = s.day === day ? null : day } })}<div class="v g10">${s.day === null ? title(litText(days.length)) + say(days.length === 1 ? D('Even one window shows in the dark. Tap it.', 'Yksikin ikkuna näkyy pimeässä. Napauta sitä.') : D('Each window is a day when you got something done. Tap one.', 'Jokainen ikkuna on päivä, jona saitte jotain tehtyä. Napauta ikkunaa.'))
+      : `${title(dayName(s.day))}${each(done.filter(d => d.day === s.day), d => `<div class="h g12 m36"><span class="w22 violet">${icon(d.icon, 17)}</span><span class="grow s17 w4">${esc(d.title)}</span>${people(d.who)}</div>`)}${when(!days.includes(s.day), () => say(D('A day off. Those are part of the week too.', 'Vapaapäivä. Nekin kuuluvat viikkoon.')))}`}</div>`,
+    cleaned.length && (() => `<div class="bunny-path ${fresh ? 'fresh' : ''} ${left ? '' : 'stays'}">${dustBunny}</div><div class="v g10">${title(left ? D('The dust bunny packed its bags', 'Pölypupu pakkasi laukkunsa') : D('The dust bunny made some room', 'Pölypupu teki vähän tilaa'))}${say(started === 1 ? D('You got started once. That’s the hardest part.', 'Aloitit kerran. Se on vaikein osa.') : started ? D(`You got started ${started} times. That’s the hardest part.`, `Aloitit ${started} kertaa. Se on vaikein osa.`) : D('The home was looked after this week.', 'Kodista pidettiin tällä viikolla huolta.'))}</div>
+      <div class="v g8 ${fresh ? 'fresh' : ''}"><div class="h between s15"><span class="muted w4">${X('Fresh home', 'Kodin raikkaus')}</span><span class="num">${recap.fresh[0]} → ${recap.fresh[1]} %</span></div><div class="fresh-bar" style="--from:${recap.fresh[0]}%;--to:${recap.fresh[1]}%"><i></i></div><p class="detail">${X(`${minutes} minutes of cleaning in all, a little at a time.`, `Siivousta yhteensä ${minutes} minuuttia, vähän kerrallaan.`)}</p></div>`),
+    done.some(d => d.off) && (() => `<div class="v g10">${title(D('You can forget these now', 'Nämä saa jo unohtaa'))}${say(D('Taken care of, so nobody has to keep them in mind.', 'Hoidettu, joten kenenkään ei tarvitse pitää niitä mielessä.'))}</div><div class="v">${each(done.filter(d => d.off), d => `<div class="h g14 off-row">${tickMark(true)}<span class="grow s17 w4">${esc(d.title)}</span>${avatar(d.who)}${d.who === store.partner ? `<button class="tick ${d.thanked ? 'violet' : 'muted'}" style="width:32px" aria-label="${T('Thank %@', store.partner)}" aria-pressed="${d.thanked}" ${tap(() => { d.thanked = !d.thanked }, 'recap.thank')}>${icon(d.thanked ? 'heart.fill' : 'heart', 19)}</button>` : '<span style="width:32px"></span>'}</div>`)}</div>${when(done.some(d => d.thanked), () => say(D(`${store.partner} will see your thanks.`, `${store.partner} näkee kiitoksesi.`)))}`),
     () => `<div class="v g10">${title(D('What stayed with you?', 'Mikä jäi mieleen?'))}${say(D('Pick one moment for the week’s card.', 'Valitse yksi hetki viikon korttiin.'))}</div><div class="v g10">${each(recap.moments, m => `<button class="moment ${recap.moment === m ? 'on' : ''}" aria-pressed="${recap.moment === m}" ${tap(() => { recap.moment = recap.moment === m ? '' : m }, 'recap.moment')}>${esc(m)}</button>`)}${field({ k: 'recap.own', id: 'recap.own', multi: true, rows: 2, cls: 'list-field', value: recap.moments.includes(recap.moment) ? '' : recap.moment, hint: D('Or write your own', 'Tai kirjoita oma'), on: v => { recap.moment = v } })}</div>`,
-    () => `<div class="week-card">${weekHouse(days, { icons })}<div class="v g6"><span class="detail">${X('Week', 'Viikko')} ${weekNumber(recap.monday)}</span><p class="d26">${esc(recap.moment.trim() || D('A good week', 'Hyvä viikko'))}</p><span class="h g8 s14 w4 muted">${memberPair(24)}${esc(L('%@ & %@', store.board.household.first, store.board.household.second))}</span></div></div>${say(D('Next week just needs one small thing at a time.', 'Ensi viikollakin riittää yksi pieni asia kerrallaan.'))}`,
-  ]
+    () => `<div class="week-card">${weekHouse(days, { icons })}<div class="v g6"><span class="detail">${X('Week', 'Viikko')} ${weekNumber(recap.monday)}</span><p class="d26">${esc(recap.moment.trim() || litText(days.length))}</p><span class="h g8 s14 w4 muted">${memberPair(24)}${esc(L('%@ & %@', store.board.household.first, store.board.household.second))}</span></div></div>${say(D('Next week just needs one small thing at a time.', 'Ensi viikollakin riittää yksi pieni asia kerrallaan.'))}`,
+  ].filter(Boolean)
   const last = s.page === pages.length - 1
   const keep = () => { if (!recap.saved) { recap.saved = true; if (recap.moment.trim()) store.board.memories.push(newMemory(recap.moment.trim(), D(`Week ${weekNumber(recap.monday)}`, `Viikko ${weekNumber(recap.monday)}`), { added: now() })) } close(); store.tab = 'household'; store.path = [{ name: 'weeks' }] }
   return `<div class="recap"><div class="recap-bar">${each(pages, (_, i) => `<i class="${i <= s.page ? 'on' : ''}"></i>`)}</div><div class="h between" style="padding:10px 24px 0"><span class="s15 w4 muted">${X('Your week', 'Teidän viikkonne')}</span>${closeButton(close)}</div>
@@ -226,17 +227,17 @@ SPECIAL.recap = () => {
     <div class="h g10" style="padding:8px 24px 40px">${when(s.page, () => `<button class="recap-back" aria-label="${X('Back', 'Takaisin')}" ${tap(() => { s.page-- }, 'recap.back')}>${icon('chevron.left', 17, '', 2)}</button>`)}<div class="grow">${primary(last ? D('Keep this week', 'Tallenna viikko') : D('Continue', 'Jatka'), () => { last ? keep() : s.page++ }, { id: 'recap.next', ic: last ? 'bookmark' : undefined })}</div></div></div>${statusBar()}<div class="home-bar"></div>`
 }
 
-/// On Home after a good week, until it's been opened.
+/// On Home after a week with anything done, until it's been opened.
 function recapHome(store) {
   const { recap } = store, app = A
-  if (!recap || recap.opened || !goodWeek(litDays(recap))) return ''
-  return `<button class="recap-card" ${tap(() => openRecap(app), 'recap.open')}><span class="v g4 grow"><span class="d24">${X('That was a good week', 'Olipa hyvä viikko')}</span><span class="s15 w4 muted">${X('See what you two got done', 'Katso, mitä kaikkea saitte aikaan')}</span></span><span class="mini">${weekHouse(litDays(recap))}</span></button>`
+  if (!recap || recap.opened || !litDays(recap).length) return ''
+  return `<button class="recap-card" ${tap(() => openRecap(app), 'recap.open')}><span class="v g4 grow"><span class="d24">${X('Your week', 'Teidän viikkonne')}</span><span class="s15 w4 muted">${esc(litText(litDays(recap).length))}</span></span><span class="mini">${weekHouse(litDays(recap))}</span></button>`
 }
 const recapLink = store => when(store.recap, () => linkRow(D('Our weeks', 'Viikkomme'), 'house', () => store.path.push({ name: 'weeks' }), 'weeks.open'))
 
 PAGES.weeks = (route, { back, key }) => {
   const { store } = A, app = A, { recap } = store, { monday } = recap
-  const week = (days, n, on) => `<${on ? 'button' : 'div'} class="week-tile" ${on ? tap(on, 'weeks.week') : ''}>${weekHouse(days)}<span class="s15">${X('Week', 'Viikko')} ${weekNumber(addDays(monday, -7 * n))}</span><span class="detail">${esc(!goodWeek(days) ? D('A light week', 'Kevyt viikko') : n ? '' : recap.moment.trim())}</span></${on ? 'button' : 'div'}>`
+  const week = (days, n, on) => `<${on ? 'button' : 'div'} class="week-tile" ${on ? tap(on, 'weeks.week') : ''}>${weekHouse(days)}<span class="s15">${X('Week', 'Viikko')} ${weekNumber(addDays(monday, -7 * n))}</span><span class="detail">${esc([days.length === 1 ? D('1 day', '1 päivä') : D(`${days.length} days`, `${days.length} päivää`), !n && recap.moment.trim()].filter(Boolean).join(' · '))}</span></${on ? 'button' : 'div'}>`
   return navBar({ back }) + scroll(key, `<div class="page edge v g24"><div class="v g4"><h1 class="t-page">${X('Our weeks', 'Viikkomme')}</h1><p class="s15 w4 muted">${X('A new house for every week.', 'Jokaisesta viikosta oma talonsa.')}</p></div><div class="week-grid">${week(litDays(recap), 0, () => openRecap(app))}${recap.earlier.map((days, i) => week(days, i + 1)).join('')}</div></div>`)
 }
 
