@@ -753,6 +753,7 @@ private struct ReviewCard: View {
         case .memory: String(localized: "Remember")
         case .steps: card.lines.count == 1 ? String(localized: "Add step") : String(localized: "Add \(card.lines.count) steps")
         case .due: String(localized: "Set a due date")
+        case .routine: String(localized: "Add routine")
         }
     }
     var body: some View {

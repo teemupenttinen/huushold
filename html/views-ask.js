@@ -90,6 +90,12 @@ function replyCard(link, title, showsDay) {
   if (link.kind === 'list') return libraryRow(item.title, listSubtitle(item), LIST_KINDS[item.kind].icon, open, 'reply.card')
   if (link.kind === 'routine') return row('arrow.trianglehead.2.clockwise', item.title, `${item.room} · ${L('%lld min', item.minutes)}${isDue(item) ? L(' · due') : ''}`, item.owner)
   if (link.kind === 'memory') return row('brain.head.profile', item.text, item.topic ?? '')
+  if (link.kind === 'duty') return row(item.icon, item.title, item.about, item.owner)
+  if (link.kind === 'letter') return row('bubble.left', nameOfLetter(item), item.to)
+  if (link.kind === 'affair') return row('doc.plaintext', item.title, item.company, item.owner)
+  if (link.kind === 'person') return row('person.text.rectangle', item.name, L('The home’s details'))
+  if (link.kind === 'week') return row('heart', item.words, L('This week'), item.by)
+  if (link.kind === 'laundry') return row('tshirt', L('Laundry'), '', item.owner)
   return row(KINDS[item.kind].icon, item.title, fmt(occurrence(item) ?? dayDate(item.day), 'shortYear'))
 }
 
@@ -100,7 +106,7 @@ function actionsCard(line) {
   return `<div class="v g8" style="background:var(--mist);border-radius:16px;padding:14px"><div class="h between s14 violet"><span class="h g7 w7">${icon(log.undone ? 'arrow.uturn.backward.circle' : 'checkmark.circle.fill', 16)}${log.undone ? T('Undone') : log.lines.length === 1 ? T('1 change') : T('%lld changes', log.lines.length)}</span>${when(!log.undone, () => `<button class="w6" ${tap(() => AgentRun.undo(store, line), 'actions.undo')}>${T('Undo')}</button>`)}</div>
     ${each(shown, (text, i) => { const link = !log.undone && log.links[i]; return link && store.find(link.kind, link.id) ? `<button class="h base g6 s14" ${tap(() => store.open(link), 'actions.open')}><span class="grow">${esc(text)}</span><span class="faint">${icon('chevron.right', 12, '', 2.2)}</span></button>` : `<span class="s14 ${log.undone ? 'muted' : ''}" ${log.undone ? 'style="text-decoration:line-through"' : ''}>${esc(text)}</span>` })}${when(log.lines.length > 6 && !s.all, () => `<button class="s13 w6 violet" ${tap(() => { s.all = true })}>${T('Show all %lld', log.lines.length)}</button>`)}</div>`
 }
-const reviewLabel = card => ({ tasks: L('Add to Tasks'), add: L('Add to note'), list: L('Create note'), link: L('Link to day'), memory: L('Remember'), due: L('Set a due date') })[card.kind] ?? (card.lines.length === 1 ? L('Add step') : L('Add %lld steps', card.lines.length))
+const reviewLabel = card => ({ tasks: L('Add to Tasks'), add: L('Add to note'), list: L('Create note'), link: L('Link to day'), memory: L('Remember'), due: L('Set a due date'), routine: L('Add routine') })[card.kind] ?? (card.lines.length === 1 ? L('Add step') : L('Add %lld steps', card.lines.length))
 function reviewCard(line) {
   const { store } = A, card = line.suggestion
   if (card.applied) return `<div class="panel v g12"><div class="h between s15 w7"><span class="h g7">${icon('checkmark.circle.fill', 16)}${card.kind === 'link' ? T('Linked to schedule') : T('Saved')}</span><button class="s14 w6 violet" ${tap(() => store.review(line, true), 'review.undo')}>${T('Undo')}</button></div><span class="s14 muted">${esc(card.title)}</span></div>`

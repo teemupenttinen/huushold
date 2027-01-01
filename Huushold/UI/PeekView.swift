@@ -46,6 +46,7 @@ private enum Peek: Identifiable {
     case routine(Routine)
     case memory(Memory)
     case date(KeyDate)
+    case week
 
     var id: String {
         switch self {
@@ -53,6 +54,7 @@ private enum Peek: Identifiable {
         case .routine(let routine): "routine-\(routine.id)"
         case .memory(let memory): "memory-\(memory.id)"
         case .date(let item): "date-\(item.id)"
+        case .week: "week"
         }
     }
 
@@ -70,7 +72,9 @@ private enum Peek: Identifiable {
             case .date: self = .date(store.board.dates[id: record.id]!)
             case .duty: self = .page(.duty(record.id))
             case .letter: self = .page(.letter(record.id))
-            case .affair: self = .page(.homeDetails)
+            case .affair, .person: self = .page(.homeDetails)
+            case .laundry: self = .page(.laundry)
+            case .weekNote: self = .week
             }
         }
     }
@@ -94,6 +98,7 @@ private struct LinksOnTop: ViewModifier {
                     case .page(let route): PeekPage(route: route)
                     case .routine(let routine): RoutineEditor(routine: routine)
                     case .date(let item): DateEditor(item: item, existing: true)
+                    case .week: WeekHelpView()
                     case .memory(let memory):
                         MemoryEditor(memory: memory, existing: true) { store.board.memories[id: $0.id] = $0 }
                     }

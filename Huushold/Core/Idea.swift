@@ -219,11 +219,12 @@ enum Signs {
                 let age = Day.between(task.created, now)
                 if age > 30 { facts.append("open for \(age) days without a date") }
             }
+            if let waiting = task.waiting, Day.between(waiting, now) > 7 { facts.append("waiting \(Day.between(waiting, now)) days for a reply") }
             if !facts.isEmpty, let ref = run.ref(for: AgentLog.Link(kind: .task, id: task.id)) {
                 lines.append("\(ref) has been \(facts.joined(separator: " and "))")
             }
         }
-        for routine in board.routines where !routine.paused && routine.elapsed >= routine.interval * 2 {
+        for routine in board.routines where !routine.paused && routine.weekdays == nil && routine.elapsed >= routine.interval * 2 {
             if let last = routine.lastDone, let ref = run.ref(for: AgentLog.Link(kind: .routine, id: routine.id)) {
                 lines.append("\(ref) comes round every \(routine.interval) days but was last done \(Day.between(last, .now)) days ago")
             }

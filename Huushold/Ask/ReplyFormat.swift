@@ -293,6 +293,12 @@ private struct ReplyCard: View {
                 if let letter = store.board.letters[id: record.id] { row("bubble.left", letter.name, letter.to, nil) } else { gone }
             case .affair:
                 if let affair = store.board.affairs[id: record.id] { row("doc.plaintext", affair.title, affair.company, affair.owner) } else { gone }
+            case .person:
+                if let person = store.board.people[id: record.id] { row("person.text.rectangle", person.name, String(localized: "The home’s details"), nil) } else { gone }
+            case .weekNote:
+                if let note = store.board.weekNotes[id: record.id] { row("heart", note.words, String(localized: "This week"), note.by) } else { gone }
+            case .laundry:
+                if let laundry = store.board.laundry { row("tshirt", String(localized: "Laundry"), "", laundry.owner) } else { gone }
             }
         }
     }

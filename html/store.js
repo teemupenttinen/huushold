@@ -313,7 +313,7 @@ class Store {
   get events() { return this.demo ? [...sampleEvents(), ...this.addedEvents] : this.addedEvents }
   get calendarReady() { return this.demo || this.prefs.calendars.length > 0 }
   eventsOn(date) { const start = startOf(date), end = addDays(start, 1); return this.events.filter(e => e.start < end && e.end > start).sort((a, b) => b.allDay - a.allDay || a.start - b.start) }
-  find(kind, id) { return ({ task: this.board.tasks, list: this.board.lists, routine: this.board.routines, memory: this.board.memories, date: this.board.dates, event: this.events })[kind]?.find(x => x.id === id) }
+  find(kind, id) { return ({ task: this.board.tasks, list: this.board.lists, routine: this.board.routines, memory: this.board.memories, date: this.board.dates, event: this.events, duty: this.board.duties, letter: this.board.letters, affair: this.board.affairs, person: this.board.people, week: this.board.weekNotes })[kind]?.find(x => x.id === id) ?? (kind === 'laundry' ? this.board.laundry ?? undefined : undefined) }
   comments(event) { return this.board.eventComments.filter(c => c.event === event.id).map(c => c.comment) }
 
   /// For a few seconds, as Undo shows in the app.
@@ -426,6 +426,11 @@ class Store {
     else if (link.kind === 'routine') app.present('routine', { id: link.id })
     else if (link.kind === 'memory') app.present('memory', { id: link.id })
     else if (link.kind === 'date') app.present('date', { id: link.id })
+    else if (link.kind === 'week') app.present('helpweek')
+    else {
+      const name = { duty: ['duty', 'area'], letter: ['letter', 'message'], laundry: ['laundry'] }[link.kind]?.find(n => PAGES[n]) ?? ['homeDetails', 'homefile'].find(n => PAGES[n])
+      over ? app.present('peek', { route: { name, id: link.id } }) : this.path.push({ name, id: link.id })
+    }
   }
 
   // Chats
@@ -463,6 +468,7 @@ class Store {
         board.tasks = board.tasks.filter(t => t.id !== id); board.lists = board.lists.filter(l => l.id !== id); board.memories = board.memories.filter(m => m.id !== id)
         for (const l of board.lists) l.items = l.items.filter(i => i.id !== id)
         for (const t of board.tasks) t.steps = t.steps.filter(s => s.id !== id)
+        board.routines = board.routines.filter(r => r.id !== id)
       }
       if (card.kind === 'due') this.find('task', card.target).due = card.was
       card.applied = null
@@ -475,6 +481,7 @@ class Store {
     if (card.kind === 'list') { made = [newList(card.title, /pack|pakka/i.test(card.title) ? 'packing' : 'checklist', { items: lines.map(t => newItem(t)) })]; board.lists.unshift(...made) }
     if (card.kind === 'memory') { made = [newMemory(lines.join(' '), L('Ask Huushold · %@', this.me), { added: now() })]; board.memories.push(...made) }
     if (card.kind === 'steps') { made = lines.map(t => step(t, this.me)); this.find('task', card.target).steps.push(...made) }
+    if (card.kind === 'routine') { made = [newRoutine(lines[0], L('Whole home'), this.me, { started: now(), days: card.days, remind: card.remind })]; board.routines.push(...made) }
     if (card.kind === 'due') { const task = this.find('task', card.target); card.was = task.due; task.due = card.due; made = [{ id: 'due' }] }
     if (card.kind === 'add') { const list = this.find('list', card.target); made = lines.map(t => newItem(t, allHeadings(list).at(-1) ?? '')); list.items.push(...made) }
     if (card.kind === 'link') {
@@ -543,11 +550,36 @@ class Store {
   }
 }
 /// Dates come back from JSON as text.
-const revive = value => JSON.parse(JSON.stringify(value), (key, v) => ['due', 'completed', 'created', 'lastDone', 'started', 'pausedAt', 'archived', 'added'].includes(key) && v ? new Date(v) : v)
+const revive = value => JSON.parse(JSON.stringify(value), (key, v) => ['due', 'completed', 'created', 'lastDone', 'started', 'pausedAt', 'archived', 'added', 'waiting', 'heavy', 'at', 'editedAt', 'sent', 'ready', 'hung'].includes(key) && /^\d{4}-\d\d-\d\dT/.test(v) ? new Date(v) : v)
 
 // MARK: Answers on this iPhone
 
 const FINNISH = [['siivo', 'clean'], ['tänään', 'today'], ['jäljellä', 'left'], ['tekemättä', 'left'], ['pakkaamatta', 'left'], ['tehtäv', 'task'], ['viikko', 'week'], ['viikon', 'week'], ['viikolla', 'week'], ['aikataulu', 'schedule'], ['kakku', 'cake'], ['pakkauslista', 'packing list'], ['tee ', 'make'], ['luo ', 'make'], ['uusi', 'new'], ['vaihe', 'step'], ['sähköposti', 'email'], ['luonnos', 'draft']]
+/// "Imurointi lauantaisin kello kymmenen" or "vacuum every Saturday at 10" (SpokenReminder.routine). Null for anything else.
+function spokenRoutine(spoken) {
+  let text = spoken.trim().replace(/^(?:please\s+)?(?:add|lisää)\s+/i, '')
+  if (text.includes('?') || /^(?:what|when|who|which|how|do|does|is|are|mitä|mikä|mitkä|milloin|koska|kuka|ketkä|montako|onko)(?!\p{L})/iu.test(text)) return null
+  const finnish = ['maanantai', 'tiistai', 'keskiviikko', 'torstai', 'perjantai', 'lauantai', 'sunnuntai'], english = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday']
+  const fi = finnish.join('|'), en = english.join('|'), name = `(?:(?:${fi})(?:sin|isin)|(?:${en})s)`, every = `(?:(?:joka|every)\\s+(?:${fi}|${en})(?:\\s+(?:ja|and)\\s+(?:${fi}|${en}))*)`
+  const when = new RegExp(`(?<!\\p{L})(?:on\\s+)?(${name}(?:(?:\\s*,\\s*|\\s+(?:ja|and)\\s+)${name})*|${every})(?!\\p{L})`, 'iu').exec(text)
+  if (!when) return null
+  const said = when[1].toLowerCase(), days = [0, 1, 2, 3, 4, 5, 6].filter(d => said.includes(finnish[d]) || said.includes(english[d]))
+  const hours = ['yksi', 'kaksi', 'kolme', 'neljä', 'viisi', 'kuusi', 'seitsemän', 'kahdeksan', 'yhdeksän', 'kymmenen', 'yksitoista', 'kaksitoista', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve']
+  let remind = null
+  text = text.replace(when[0], ' ')
+  const clock = new RegExp(`(?<!\\p{L})(?:kello|klo|at)\\s+(\\d{1,2}|${[...hours].sort((a, b) => b.length - a.length).join('|')})(?:[.:](\\d{2}))?(?:\\s*([ap])\\.?m(?!\\p{L})\\.?)?`, 'iu').exec(text)
+  if (clock) {
+    const word = hours.indexOf(clock[1].toLowerCase()), half = clock[3]?.toLowerCase(), minute = +(clock[2] ?? 0)
+    let hour = word < 0 ? +clock[1] : word % 12 + 1
+    if (hour > 23 || minute > 59) return null
+    if (half === 'p' && hour < 12) hour += 12; else if (half === 'a' && hour === 12) hour = 0
+    if (word >= 0 && !half && hour < 7) hour += 12
+    remind = hour * 60 + minute
+    text = text.replace(clock[0], ' ')
+  }
+  const title = upper(text.replace(/\s+/g, ' ').replace(/^[ ,.!]+|[ ,.!]+$/g, ''))
+  return title ? { title, days, remind } : null
+}
 function localAnswer(prompt, thread, store) {
   const { board } = store, question = prompt.trim()
   let q = question.toLowerCase()
@@ -578,6 +610,12 @@ function localAnswer(prompt, thread, store) {
       return date && date > now() ? reply(L('Set this due date?'), { kind: 'due', title: task.title, lines: [], due: date, target: task.id }) : reply(L('Choose a future date and time.'))
     }
     if (q.includes('email') || q.includes('draft')) return reply(L('Hi,\n\nI’m getting in touch about %@. %@\n\nCould you let me know what works best?\n\nThanks,\n%@', task.title.toLowerCase(), task.notes, task.owner))
+  }
+  const chore = !task && !own && spokenRoutine(question)
+  if (chore) {
+    const known = board.routines.find(r => listKey(r.title) === listKey(chore.title))
+    if (known) return reply(L('“%@” is already a routine. You can change its days in Household.', known.title))
+    return reply(L('Add this routine?'), { kind: 'routine', title: [L('New routine'), spokenDays(chore.days), chore.remind != null && spokenTime(chore.remind)].filter(Boolean).join(' · '), lines: [chore.title], days: chore.days, remind: chore.remind })
   }
   if (/schedule|pickup|cake/.test(q)) {
     const source = current?.kind === 'schedule' ? board.lists.find(l => l.id === current.linkedID) : current

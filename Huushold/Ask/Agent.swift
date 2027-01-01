@@ -5,7 +5,10 @@ import Foundation
 struct AgentLog: Codable, Hashable {
     struct Change: Codable, Hashable {
         /// `area` is only in replies from earlier versions. Without it their chats couldn't be read.
-        enum Kind: String, Codable { case task, list, memory, routine, area, date, duty, letter, affair }
+        enum Kind: String, Codable {
+            case task, list, memory, routine, area, date, duty, letter, affair, person, laundry
+            case weekNote = "week"
+        }
         var kind: Kind
         var id: UUID
         var index: Int
@@ -29,6 +32,9 @@ struct AgentLog: Codable, Hashable {
         return links[index]
     }
 
+    /// A home has one laundry, which has no id of its own.
+    static let laundryID = UUID(uuid: (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1))
+
     /// Put one record back unless someone changed it again since.
     static func revert(_ change: Change, in board: inout Board) -> Bool {
         switch change.kind {
@@ -41,7 +47,21 @@ struct AgentLog: Codable, Hashable {
         case .duty: revert(change, in: &board.duties)
         case .letter: revert(change, in: &board.letters)
         case .affair: revert(change, in: &board.affairs)
+        case .person: revert(change, in: &board.people)
+        case .weekNote: revert(change, in: &board.weekNotes)
+        case .laundry: revertLaundry(change, in: &board)
         }
+    }
+
+    private static func revertLaundry(_ change: Change, in board: inout Board) -> Bool {
+        guard encode(board.laundry) == change.after else { return false }
+        guard let data = change.before else {
+            board.laundry = nil
+            return true
+        }
+        guard let old = try? JSONDecoder().decode(Laundry.self, from: data) else { return false }
+        board.laundry = old
+        return true
     }
 
     private static func revert<T: Codable & Identifiable>(_ change: Change, in array: inout [T]) -> Bool
@@ -69,7 +89,7 @@ struct AgentLog: Codable, Hashable {
 }
 
 /// One AI turn that works on the board through tools. Records get short
-/// references (t1, l2, l2.3, m1) instead of UUIDs. Only what this chat may see
+/// references (t1, l2, l2.3, m1, o4) instead of UUIDs. Only what this chat may see
 /// is listed or changeable: a household chat never sees private items.
 @MainActor
 final class AgentRun {
@@ -141,6 +161,12 @@ final class AgentRun {
             out.append("The user opened this chat from note \(ref).")
         }
 
+        out += weekLines(now)
+        if !board.duties.isEmpty {
+            out.append("\nResponsibilities, each kept in mind by one of the two:")
+            for duty in board.duties.prefix(60) { out.append(describe(duty)) }
+        }
+
         out.append("\nOpen tasks:")
         let open = board.tasks.filter { !$0.personal && $0.completed == nil }
         if open.isEmpty { out.append("(none)") }
@@ -187,12 +213,24 @@ final class AgentRun {
         if board.routines.isEmpty { out.append("(none)") }
         for routine in board.routines {
             var line =
-                "\(ref(routine: routine.id)) “\(routine.title)” room \(routine.room) · every \(routine.interval) days · \(routine.minutes) min · next turn \(routine.owner)"
+                "\(ref(routine: routine.id)) “\(routine.title)” room \(routine.room) · \(Self.rhythm(of: routine)) · \(routine.minutes) min · next turn \(routine.owner)"
             if routine.alternating { line += " · alternates" }
             line += routine.lastDone.map { " · last done \(Self.stamp($0))" } ?? " · never done"
+            if let helping = routine.helping { line += " · taken this once from \(helping)" }
+            if routine.refill == true { line += " · runs out and is refilled" }
+            if routine.isHeavy(at: now) { line += " · heavy this week" }
+            if routine.guide != nil { line += " · has a guide" }
             if routine.paused { line += " · paused" } else if routine.due { line += " · due now" }
             out.append(line)
         }
+
+        if let laundry = board.laundry { out.append("\nLaundry: " + describe(laundry)) }
+        let letters = board.letters.filter { $0.sent == nil || $0.waiting }
+        if !letters.isEmpty {
+            out.append("\nMessages to people outside the home, written together:")
+            for letter in letters.prefix(20) { out.append(describe(letter)) }
+        }
+        out += detailLines()
 
         if let calendar = CalendarFeed.shared.notes(members: [me, partner], sample: store.demo, ref: ref(event:)) {
             out.append("\n" + calendar)
@@ -202,7 +240,8 @@ final class AgentRun {
             out.append("Calendars create_event can add to, the usual one first: \(calendars.joined(separator: ", ")).")
         }
 
-        let kept = board.dates.filter { !$0.personal }
+        // The end day of insurance or a contract is listed with it.
+        let kept = board.dates.filter { item in !item.personal && board.affairs[id: item.id] == nil }
         if !kept.isEmpty {
             out.append("\nDates to remember (Huushold brings each up in time):")
             for item in kept.prefix(150) {
@@ -321,6 +360,14 @@ final class AgentRun {
         case .days(let days): line += " · repeats every \(days) days"
         case .months(let months): line += " · repeats every \(months) months"
         }
+        if let duty = board.duty(of: task) { line += " · responsibility \(self.ref(duty: duty.id))" }
+        if task.completed == nil {
+            if let helping = task.helping { line += " · taken from \(helping)" }
+            if let help = task.help, help != .show { line += " · help \(help.rawValue)" }
+            if let waiting = task.waiting { line += " · waiting for a reply since \(Day.text(waiting))" }
+            if task.doing == true { line += " · in progress" }
+            if let why = task.why, !why.isEmpty { line += " · why: \(why.prefix(200))" }
+        }
         if !task.notes.isEmpty { line += " · notes: \(task.notes.prefix(300))" }
         for (key, step) in register(steps: task) {
             line += "\n  \(key) [\(step.done ? "x" : " ")] \(step.title) (\(step.owner))"
@@ -330,6 +377,103 @@ final class AgentRun {
             for comment in task.thread.suffix(5) { line += "\n  " + describe(comment) }
         }
         return line
+    }
+
+    /// Whether the home lets the AI read prices, companies and people's facts.
+    private var detailsAllowed: Bool { board.setup?.detailsToAI == true }
+
+    private func describe(_ duty: Duty) -> String {
+        var line = "\(ref(duty: duty.id)) “\(duty.title)” owner \(duty.owner)"
+        if duty.heavy { line += " · heavy now" }
+        if duty.own { line += " · needs no help" }
+        if !duty.about.isEmpty { line += " · includes: \(duty.about.prefix(200))" }
+        if !duty.pieces.isEmpty { line += " · would help: \(duty.pieces.joined(separator: "; ").prefix(300))" }
+        // Contacts, sizes and habits are details too.
+        if detailsAllowed, !duty.know.isEmpty { line += " · good to know: \(duty.know.prefix(300))" }
+        return line
+    }
+
+    private func describe(_ letter: Letter) -> String {
+        var line = "\(ref(letter: letter.id)) “\(letter.name)”"
+        if !letter.to.isEmpty { line += " to \(letter.to)" }
+        if let duty = letter.duty, board.duties[id: duty] != nil { line += " · responsibility \(ref(duty: duty))" }
+        if let sent = letter.sent {
+            return line + " · sent \(Day.text(sent))" + (letter.sentBy.map { " by \($0)" } ?? "") + ", waiting for a reply"
+        }
+        line += " · not sent"
+        if let look = letter.look { line += " · \(look) is asked to read it" }
+        if let ok = letter.ok { line += " · \(ok) says it’s fine" }
+        if !letter.ideas.isEmpty { line += " · ideas: " + String(letter.ideas.map { "\($0.who): \($0.text)" }.joined(separator: "; ").prefix(600)) }
+        if !letter.text.isEmpty { line += "\n  text: \(letter.text.prefix(1500))" }
+        return line
+    }
+
+    private func describe(_ laundry: Laundry) -> String {
+        var line = "looked after by \(laundry.owner)"
+        if !laundry.days.isEmpty { line += " · days \(Self.names(ofDays: laundry.days))" }
+        switch laundry.stage {
+        case .none: line += " · nothing in the machine"
+        case .washing: line += " · machine on" + (laundry.ready.map { ", done \(Self.stamp($0))" } ?? "")
+        case .drying: line += " · drying" + (laundry.hung.map { " since \(Self.stamp($0))" } ?? "")
+        }
+        let steps = laundry.steps.map { (step: Laundry.Step) -> String in
+            let who = step.by.map { "by \($0)" } ?? (step.welcome ? "help welcome" : "\(laundry.owner) does it")
+            return "\(step.id.rawValue) \(who)"
+        }
+        return line + " · " + steps.joined(separator: ", ")
+    }
+
+    /// What the two have said about this week.
+    private func weekLines(_ now: Date) -> [String] {
+        let monday = Self.monday(of: now)
+        let said = [me, partner].compactMap { board.weekNote(by: $0) }.filter { $0.at >= monday && !$0.words.trimmed.isEmpty }
+        return said.isEmpty ? [] : ["\nThis week in their own words:"] + said.map { "\($0.by): \($0.words.prefix(400))" }
+    }
+
+    /// Only names and end days, unless the home has allowed the rest.
+    private func detailLines() -> [String] {
+        var out: [String] = []
+        if !board.affairs.isEmpty {
+            out.append("\nInsurance, bills and contracts" + (detailsAllowed ? ":" : ". Companies, prices and notes aren’t shared with you:"))
+            for affair in board.affairs.prefix(100) {
+                var line = "\(ref(affair: affair.id)) “\(affair.title)”"
+                if let due = affair.due { line += " · ends or renews \(due)" }
+                if detailsAllowed {
+                    line += " · \(affair.group.rawValue) · looked after by \(affair.owner)"
+                    if !affair.company.isEmpty { line += " · \(affair.company)" }
+                    if let price = affair.price { line += " · \(price.formatted(.number.locale(Locale(identifier: "en_US")).grouping(.never))) € a \(affair.yearly ? "year" : "month")" }
+                    if affair.auto { line += " · paid automatically" }
+                    if !affair.notes.isEmpty { line += " · notes: \(affair.notes.prefix(300))" }
+                }
+                out.append(line)
+            }
+        }
+        if detailsAllowed {
+            let known = board.people.filter { person in person.facts.contains { !$0.value.isEmpty } }
+            out.append("\nFacts about people:")
+            if known.isEmpty { out.append("(none)") }
+            for person in known.prefix(20) {
+                let facts = person.facts.filter { !$0.value.isEmpty }.map { "\($0.name) \($0.value)" }.joined(separator: "; ")
+                out.append("\(person.name): \(facts.prefix(600))")
+            }
+        }
+        return out
+    }
+
+    private static let weekdayKeys = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
+    private static func names(ofDays days: [Int]) -> String {
+        Set(days).sorted().compactMap { weekdayKeys.indices.contains($0) ? weekdayKeys[$0] : nil }.joined(separator: ", ")
+    }
+
+    /// "every 7 days" or "on mon, thu, reminder 18:00", for the model.
+    private static func rhythm(of routine: Routine) -> String {
+        let rhythm = routine.weekdays.map { "on \(names(ofDays: $0))" } ?? "every \(routine.interval) days"
+        return rhythm + (routine.remind.map { String(format: ", reminder %02d:%02d", $0 / 60, $0 % 60) } ?? "")
+    }
+
+    private static func monday(of date: Date) -> Date {
+        let today = Day.calendar.startOfDay(for: date)
+        return Day.calendar.date(byAdding: .day, value: -Routine.weekday(of: date), to: today) ?? today
     }
 
     private func describe(_ link: WebLink) -> String {
@@ -441,6 +585,7 @@ final class AgentRun {
         case .duty: return ref(duty: link.id)
         case .letter: return ref(letter: link.id)
         case .affair: return ref(affair: link.id)
+        case .person, .laundry, .weekNote: return nil
         }
     }
 
@@ -491,6 +636,9 @@ final class AgentRun {
         case .duty: board.duties[id: link.id]?.title
         case .letter: board.letters[id: link.id]?.name
         case .affair: board.affairs[id: link.id]?.title
+        case .person: board.people[id: link.id]?.name
+        case .laundry: board.laundry == nil ? nil : String(localized: "Laundry")
+        case .weekNote: board.weekNotes[id: link.id]?.words
         }
     }
 
@@ -520,6 +668,16 @@ final class AgentRun {
     private func touch(duty id: UUID) { touch(.duty, id, board.duties) }
     private func touch(letter id: UUID) { touch(.letter, id, board.letters) }
     private func touch(affair id: UUID) { touch(.affair, id, board.affairs) }
+    private func touch(person id: UUID) { touch(.person, id, board.people) }
+    private func touch(week id: UUID) { touch(.weekNote, id, board.weekNotes) }
+    private func touchLaundry() {
+        let (kind, id) = (AgentLog.Change.Kind.laundry, AgentLog.laundryID)
+        if subject == nil { subject = AgentLog.Link(kind: kind, id: id) }
+        let key = "\(kind.rawValue):\(id)"
+        guard touched[key] == nil else { return }
+        touched[key] = AgentLog.Change(kind: kind, id: id, index: 0, before: AgentLog.encode(board.laundry))
+        order.append(key)
+    }
 
     private func touch<T: Codable & Identifiable>(_ kind: AgentLog.Change.Kind, _ id: UUID, _ array: [T])
     where T.ID == UUID {
@@ -546,6 +704,9 @@ final class AgentRun {
             case .duty: change.after = AgentLog.encode(board.duties[id: change.id])
             case .letter: change.after = AgentLog.encode(board.letters[id: change.id])
             case .affair: change.after = AgentLog.encode(board.affairs[id: change.id])
+            case .person: change.after = AgentLog.encode(board.people[id: change.id])
+            case .weekNote: change.after = AgentLog.encode(board.weekNotes[id: change.id])
+            case .laundry: change.after = AgentLog.encode(board.laundry)
             }
             if change.after != change.before { changes.append(change) }
         }
@@ -573,7 +734,9 @@ final class AgentRun {
             "due": ["type": "string", "description": "Local YYYY-MM-DD or YYYY-MM-DD HH:MM. Empty for steps."],
         ], ["task"])
 
-    static let tools: [[String: Any]] = {
+    static let tools = recordTools + homeTools
+
+    private static let recordTools: [[String: Any]] = {
         let text: [String: Any] = ["type": "string"]
         let texts: [String: Any] = ["type": "array", "items": text]
         let flag: [String: Any] = ["type": "boolean"]
@@ -584,6 +747,43 @@ final class AgentRun {
         let owner: [String: Any] = ["type": "string", "description": "One of the two household members, by name."]
         let months: [String: Any] = [
             "type": "integer", "description": "Instead of repeat_days, for the same day of the month, such as a bill. 12 is yearly.",
+        ]
+        let duty: [String: Any] = [
+            "type": "string", "description": "Ref of the responsibility it belongs to, like o2. Empty string for none.",
+        ]
+        let help: [String: Any] = [
+            "type": "string", "enum": ["show", "ask", "own"],
+            "description": "How much the other one is asked in. ask: help is wanted. own: the owner does it alone. show: neither, the usual.",
+        ]
+        let waiting: [String: Any] = ["type": "boolean", "description": "It waits for somebody’s reply."]
+        let doing: [String: Any] = ["type": "boolean", "description": "Its owner is on it right now."]
+        let why: [String: Any] = ["type": "string", "description": "Why it matters now, in the user’s own words. Only when they said so."]
+        let weekdays: [String: Any] = [
+            "type": "array", "items": ["type": "string", "enum": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]] as [String: Any],
+            "description": "The weekdays it’s done on, in place of interval_days.",
+        ]
+        let remind: [String: Any] = [
+            "type": "string", "description": "HH:MM. Whoever’s turn it is gets a reminder then on the days it’s due. Empty string for none.",
+        ]
+        let refill: [String: Any] = [
+            "type": "boolean", "description": "Something that runs out and is refilled or changed, such as dishwasher salt or a filter.",
+        ]
+        let step: [String: Any] = [
+            "type": "object",
+            "properties": [
+                "title": text, "how": ["type": "string", "description": "How it’s done, in a sentence."],
+                "quick": ["type": "boolean", "description": "Also done when there are only five minutes."],
+            ] as [String: Any],
+            "required": ["title"], "additionalProperties": false,
+        ]
+        let guide: [String: Any] = [
+            "type": "object", "description": "With what and how it’s done. Only the parts given change.",
+            "properties": [
+                "take": ["type": "array", "items": text, "description": "What to take out first."] as [String: Any],
+                "steps": ["type": "array", "items": step, "description": "All the steps, in order."] as [String: Any],
+                "kid": ["type": "string", "description": "What a small child can do. Never anything with cleaning agents."],
+            ] as [String: Any],
+            "additionalProperties": false,
         ]
         let table: [String: Any] = [
             "type": "array", "items": texts,
@@ -604,12 +804,14 @@ final class AgentRun {
                 [
                     "title": text, "owner": owner, "due": date, "notes": text, "steps": texts,
                     "repeat_days": ["type": "integer", "description": "0 for no repeat."], "repeat_months": months,
+                    "responsibility": duty, "help": help, "waiting": waiting, "doing": doing, "why": why,
                 ], ["title"]),
             tool(
                 "update_task", "Change fields of a task. Only the fields given change.",
                 [
                     "task": text, "title": text, "owner": owner, "due": date, "notes": text,
                     "repeat_days": ["type": "integer", "description": "0 for no repeat."], "repeat_months": months,
+                    "responsibility": duty, "help": help, "waiting": waiting, "doing": doing, "why": why,
                 ], ["task"]),
             tool(
                 "complete_task", "Mark a task done, or reopen it with done false.",
@@ -662,18 +864,20 @@ final class AgentRun {
                 ["to": ["type": "string", "description": "A task or note ref."], "pages": texts], ["to", "pages"]),
             tool("remove_links", "Remove saved pages from a task.", ["task": text, "pages": texts], ["task", "pages"]),
             tool(
-                "create_routine", "Create a recurring cleaning routine. It’s first due one interval from today.",
+                "create_routine", "Create a recurring chore. It’s first due one interval from today, or on the next of its weekdays.",
                 [
                     "title": text, "room": text, "owner": owner,
                     "interval_days": ["type": "integer", "description": "1 to 365."],
                     "minutes": ["type": "integer", "description": "5 to 240."], "alternating": flag,
+                    "weekdays": weekdays, "remind": remind, "refill": refill, "guide": guide,
                 ], ["title", "room"]),
             tool(
                 "update_routine", "Change a routine. Owner is whose turn is next. Only the fields given change.",
                 [
                     "routine": text, "title": text, "room": text, "owner": owner,
                     "interval_days": ["type": "integer"], "minutes": ["type": "integer"], "alternating": flag,
-                    "paused": flag,
+                    "paused": flag, "weekdays": weekdays, "remind": remind, "refill": refill, "guide": guide,
+                    "heavy": ["type": "boolean", "description": "Its owner says it weighs on them this week."],
                 ], ["routine"]),
             tool("finish_routine", "Mark a routine done today. Alternating routines pass the turn on.", ["routine": text], ["routine"]),
             tool("delete_routine", "Delete a routine.", ["routine": text], ["routine"]),
@@ -686,7 +890,7 @@ final class AgentRun {
             tool("forget", "Remove a memory.", ["memory": text], ["memory"]),
             tool(
                 "save_date",
-                "Save a day that needs something done before it, such as a birthday, car inspection, insurance renewal, passport expiry or school holiday, or change one by giving its ref. Huushold brings it up in time.",
+                "Save a day that needs something done before it, such as a birthday, car inspection, passport expiry or school holiday, or change one by giving its ref. Huushold brings it up in time.",
                 [
                     "date": ["type": "string", "description": "The ref of a saved date to change, like d3. Leave out for a new one."],
                     "title": text, "kind": ["type": "string", "enum": KeyDate.Kind.allCases.map(\.rawValue)],
@@ -713,6 +917,86 @@ final class AgentRun {
                     "alert_minutes": ["type": "integer", "description": "Minutes before the start. Only when asked for."],
                     "calendar": ["type": "string", "description": "A calendar name from the household notes. Leave out for the usual one."],
                 ], ["title", "start"]),
+        ]
+    }()
+
+    /// What the home keeps besides its tasks, notes and routines.
+    private static let homeTools: [[String: Any]] = {
+        let text: [String: Any] = ["type": "string"]
+        let owner: [String: Any] = ["type": "string", "description": "One of the two household members, by name."]
+        let duty: [String: Any] = ["type": "string", "description": "Ref of a responsibility, like o2. Empty string for none."]
+        let icon: [String: Any] = ["type": "string", "enum": ["person", "house", "tshirt", "backpack", "bag", "gift", "heart", "car"]]
+        let parts: [String: Any] = ["type": "string", "enum": ["wash", "hang", "fold", "away"]]
+        let weekdays: [String: Any] = [
+            "type": "array", "items": ["type": "string", "enum": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]] as [String: Any],
+            "description": "All the laundry days.",
+        ]
+        return [
+            tool(
+                "save_responsibility",
+                "Add something one of the two keeps in mind as a whole, such as the child’s clothes, or change one by giving its ref. Only the fields given change.",
+                [
+                    "responsibility": ["type": "string", "description": "The ref of one to change, like o2. Leave out for a new one."],
+                    "title": text, "owner": owner, "icon": icon,
+                    "about": ["type": "string", "description": "What it includes."],
+                    "pieces": ["type": "array", "items": text, "description": "All the small things the other one could take."] as [String: Any],
+                    "know": ["type": "string", "description": "Contacts, sizes and habits worth knowing."],
+                    "heavy": ["type": "boolean", "description": "It weighs on its owner now."],
+                    "own": ["type": "boolean", "description": "Its owner needs no help with it."],
+                ], []),
+            tool(
+                "save_message",
+                "Start a message to somebody outside the home that the two write together, or change one by giving its ref. It’s never sent from here: one of them copies and sends it.",
+                [
+                    "message": ["type": "string", "description": "The ref of one to change, like q2. Leave out for a new one."],
+                    "to": ["type": "string", "description": "Who it’s for, such as the daycare."],
+                    "about": ["type": "string", "description": "Its subject in a few words."],
+                    "responsibility": duty,
+                    "ideas": ["type": "array", "items": text, "description": "New things it should say, added to those already there."] as [String: Any],
+                    "text": ["type": "string", "description": "The whole message, ready to send, replacing the earlier text."],
+                ], []),
+            tool(
+                "update_laundry",
+                "Change the home’s laundry: who looks after it, its days, how far this load is, and who takes a part of it. Only the fields given change.",
+                [
+                    "owner": owner, "days": weekdays,
+                    "stage": ["type": "string", "enum": ["none", "washing", "drying"], "description": "none: all put away."] as [String: Any],
+                    "ready": ["type": "string", "description": "When the machine is done, HH:MM."],
+                    "parts": ["type": "array", "items": parts, "description": "The parts that by or help is about."] as [String: Any],
+                    "by": ["type": "string", "description": "Who takes those parts this time, by name. Empty string for nobody yet."],
+                    "help": ["type": "boolean", "description": "Whether help is welcome with those parts."],
+                ], []),
+            tool(
+                "say_week",
+                "Save how this week feels to the person you act for, and what weighs on them. Only the fields given change.",
+                [
+                    "words": ["type": "string", "description": "In their own words, short. Replaces what they said before. Empty string removes it."],
+                    "heavy": ["type": "array", "items": text, "description": "Refs of responsibilities and routines that weigh now."] as [String: Any],
+                    "lighter": ["type": "array", "items": text, "description": "Refs of those that don’t weigh any more."] as [String: Any],
+                ], []),
+            tool(
+                "save_affair",
+                "Save insurance, a bill or a contract, or change one by giving its ref. Only the fields given change. With an end day, Huushold brings it up a month before.",
+                [
+                    "affair": ["type": "string", "description": "The ref of one to change, like a2. Leave out for a new one."],
+                    "group": ["type": "string", "enum": ["insurance", "bill", "contract"]] as [String: Any],
+                    "title": text, "company": text, "owner": owner,
+                    "price": ["type": "number", "description": "In euros."],
+                    "yearly": ["type": "boolean", "description": "The price is for a year, not for a month."],
+                    "due": ["type": "string", "description": "YYYY-MM-DD when it ends or renews. Empty string for none."],
+                    "auto": ["type": "boolean", "description": "Paid automatically."],
+                    "notes": ["type": "string", "description": "No passwords or card numbers."],
+                ], []),
+            tool(
+                "save_person_fact", "Save a fact about one person in the home, such as a size or an allergy, in place of the earlier one.",
+                [
+                    "person": ["type": "string", "description": "Their name, also a child’s."],
+                    "name": ["type": "string", "description": "What it is, such as Shoe size. Use the name already there."],
+                    "value": ["type": "string", "description": "Empty string removes it."],
+                ], ["person", "name", "value"]),
+            tool(
+                "delete_record", "Delete a responsibility, a message, or insurance, a bill or a contract. Tasks of a responsibility stay.",
+                ["ref": ["type": "string", "description": "Like o2, q3 or a4."]], ["ref"]),
         ]
     }()
 
@@ -787,6 +1071,9 @@ final class AgentRun {
         func text(_ key: String) -> String? { (values[key] as? String)?.trimmed }
         func texts(_ key: String) -> [String] { (values[key] as? [Any] ?? []).compactMap { ($0 as? String)?.trimmed } }
         func flag(_ key: String) -> Bool? { values[key] as? Bool }
+        func has(_ key: String) -> Bool { values[key] != nil && !(values[key] is NSNull) }
+        func number(_ key: String) -> Double? { (values[key] as? NSNumber)?.doubleValue }
+        func object(_ key: String) -> Args? { (values[key] as? [String: Any]).map(Args.init) }
         func int(_ key: String) -> Int? { (values[key] as? NSNumber)?.intValue }
         func objects(_ key: String) -> [Args] { (values[key] as? [Any] ?? []).compactMap { ($0 as? [String: Any]).map(Args.init) } }
         func rows(_ key: String) -> [[String]]? {
@@ -854,6 +1141,94 @@ final class AgentRun {
             }
         }
         throw AgentError(text: "Use YYYY-MM-DD for dates.")
+    }
+
+    /// Monday 0 to Sunday 6. Nil when they weren't given.
+    private func weekdays(_ args: Args, _ key: String) throws -> [Int]? {
+        guard args.has(key) else { return nil }
+        let days = try args.texts(key).map { name -> Int in
+            guard let day = Self.weekdayKeys.firstIndex(of: String(name.lowercased().prefix(3))) else {
+                throw AgentError(text: "Unknown weekday \(name).")
+            }
+            return day
+        }
+        return Set(days).sorted()
+    }
+
+    /// Minutes from midnight. An empty text removes the time.
+    private func clock(_ text: String?) throws -> Int?? {
+        guard let text else { return nil }
+        if text.isEmpty { return .some(nil) }
+        let parts = text.split(whereSeparator: { $0 == ":" || $0 == "." }).map { Int($0) }
+        guard parts.count == 2, let hour = parts[0], let minute = parts[1], (0..<24).contains(hour), (0..<60).contains(minute) else {
+            throw AgentError(text: "Use HH:MM for a time of day.")
+        }
+        return .some(hour * 60 + minute)
+    }
+
+    /// The ref of a responsibility. An empty text is for none.
+    private func dutyID(_ text: String?) throws -> UUID?? {
+        guard let text else { return nil }
+        if text.isEmpty { return .some(nil) }
+        guard let id = duties[text], board.duties[id: id] != nil else {
+            throw AgentError(text: "No responsibility \(text). It may have been deleted.")
+        }
+        return .some(id)
+    }
+
+    private func helpWish(_ args: Args) throws -> HelpWish? {
+        guard let text = args.text("help"), !text.isEmpty else { return nil }
+        guard let help = HelpWish(rawValue: text) else { throw AgentError(text: "Unknown help \(text).") }
+        return help
+    }
+
+    private static func guide(_ args: Args, from old: Guide?) -> Guide? {
+        guard let given = args.object("guide") else { return old }
+        var guide = old ?? Guide()
+        if given.has("take") { guide.take = given.texts("take").filter { !$0.isEmpty } }
+        if given.has("steps") {
+            guide.steps = given.objects("steps").compactMap { step -> GuideStep? in
+                guard let title = step.text("title"), !title.isEmpty else { return nil }
+                var next = old?.steps.first { $0.title.lowercased() == title.lowercased() } ?? GuideStep(title: title)
+                next.title = title
+                if let how = step.text("how") { next.how = how }
+                if let quick = step.flag("quick") { next.quick = quick }
+                return next
+            }
+        }
+        if let kid = given.text("kid") { guide.kid = kid }
+        return guide.take.isEmpty && guide.steps.isEmpty && guide.kid.isEmpty && guide.own.isEmpty ? nil : guide
+    }
+
+    /// "lauantai ja sunnuntai", for a line in the chat.
+    private static func spoken(days: [Int]) -> String {
+        let names = Calendar.current.standaloneWeekdaySymbols
+        return days.map { names[($0 + 1) % 7] }.formatted(.list(type: .and))
+    }
+    private static func spoken(time minutes: Int) -> String {
+        Notice.moment(minutes, on: .now)?.formatted(.dateTime.hour().minute()) ?? ""
+    }
+    private static func partName(_ part: Laundry.Step.Part) -> String {
+        switch part {
+        case .wash: String(localized: "washing")
+        case .hang: String(localized: "hanging up")
+        case .fold: String(localized: "folding")
+        case .away: String(localized: "putting away")
+        }
+    }
+
+    /// The day an affair ends is a date to remember with the same id, so it comes up on Home a month before.
+    /// Core/HomeDetails.swift keeps the same rule. Keep only one of them when they meet.
+    private func keepAffairDate(_ affair: Affair) {
+        touch(date: affair.id)
+        guard let due = affair.due else {
+            board.dates[id: affair.id] = nil
+            return
+        }
+        let kind: KeyDate.Kind = affair.group == .insurance ? .insurance : .other
+        var item = board.dates[id: affair.id] ?? KeyDate(id: affair.id, title: affair.title, kind: kind, day: due, years: 1, lead: 30)
+        (item.title, item.kind, item.day) = (affair.title, kind, due)
+        board.dates[id: affair.id] = item
     }
 
     private func event(_ args: Args) throws -> EventDraft {
@@ -930,6 +1305,11 @@ final class AgentRun {
             if let due = try date(args.text("due")) { task.due = due }
             task.notes = args.text("notes") ?? ""
             task.repeats = Self.rhythm(args) ?? .never
+            if let duty = try dutyID(args.text("responsibility")) { task.duty = duty }
+            task.help = try helpWish(args)
+            if args.flag("waiting") == true { task.waiting = .now }
+            if args.flag("doing") == true { task.doing = true }
+            if let why = args.text("why"), !why.isEmpty { task.why = why }
             task.steps = args.texts("steps").filter { !$0.isEmpty }.map { WorkStep(title: $0, owner: task.owner) }
             touch(task: task.id)
             board.tasks.insert(task, at: 0)
@@ -948,6 +1328,8 @@ final class AgentRun {
             }
             if let owner = try person(args.text("owner")), owner != task.owner {
                 task.owner = owner
+                // Given for good, so it isn't help any more, and the new owner hasn't started.
+                (task.helping, task.doing) = (nil, nil)
                 changed.append(String(localized: "gave it to \(owner)"))
             }
             if let due = try date(args.text("due")), due != task.due {
@@ -966,6 +1348,31 @@ final class AgentRun {
                 case .months(1): changed.append(String(localized: "repeats every month"))
                 case .months(let months): changed.append(String(localized: "repeats every \(months) months"))
                 }
+            }
+            if let duty = try dutyID(args.text("responsibility")), duty != task.duty {
+                task.duty = duty
+                let title = duty.flatMap { board.duties[id: $0]?.title }
+                changed.append(title.map { String(localized: "responsibility \($0)") } ?? String(localized: "no responsibility"))
+            }
+            if let help = try helpWish(args), help != task.help ?? .show {
+                task.help = help
+                switch help {
+                case .show: changed.append(String(localized: "no help needed"))
+                case .ask: changed.append(String(localized: "help is welcome"))
+                case .own: changed.append(String(localized: "\(task.owner) does it alone"))
+                }
+            }
+            if let waiting = args.flag("waiting"), waiting != (task.waiting != nil) {
+                task.waiting = waiting ? .now : nil
+                changed.append(waiting ? String(localized: "waiting for a reply") : String(localized: "not waiting any more"))
+            }
+            if let doing = args.flag("doing"), doing != (task.doing == true) {
+                task.doing = doing ? true : nil
+                changed.append(doing ? String(localized: "in progress") : String(localized: "not in progress"))
+            }
+            if let why = args.text("why"), why != task.why ?? "" {
+                task.why = why.isEmpty ? nil : why
+                changed.append(String(localized: "why it matters"))
             }
             guard !changed.isEmpty else { return "Nothing to change." }
             touch(task: task.id)
@@ -1134,8 +1541,16 @@ final class AgentRun {
             routine.minutes = Self.clamp(args.int("minutes"), 5...240) ?? 10
             routine.alternating = args.flag("alternating") ?? false
             routine.started = .now
+            if let days = try weekdays(args, "weekdays"), !days.isEmpty { routine.days = days }
+            if let remind = try clock(args.text("remind")) { routine.remind = remind }
+            if args.flag("refill") == true { routine.refill = true }
+            routine.guide = Self.guide(args, from: nil)
             touch(routine: routine.id)
             board.routines.append(routine)
+            if let days = routine.weekdays {
+                say(String(localized: "Added routine “\(title)”: \(Self.spoken(days: days))") + (routine.remind.map { String(localized: " at \(Self.spoken(time: $0))") } ?? ""))
+                return "Created \(ref(routine: routine.id))."
+            }
             say(routine.interval == 1 ? String(localized: "Added routine “\(title)” every day") : String(localized: "Added routine “\(title)” every \(routine.interval) days"))
             return "Created \(ref(routine: routine.id))."
 
@@ -1144,8 +1559,15 @@ final class AgentRun {
             let before = routine
             if let title = args.text("title"), !title.isEmpty { routine.title = title }
             if let room = args.text("room"), !room.isEmpty { routine.room = room }
-            if let owner = try person(args.text("owner")) { routine.owner = owner }
-            if let days = Self.clamp(args.int("interval_days"), 1...365) { routine.interval = days }
+            if let owner = try person(args.text("owner")), owner != routine.owner { (routine.owner, routine.helping) = (owner, nil) }
+            if let days = Self.clamp(args.int("interval_days"), 1...365), args.texts("weekdays").isEmpty { (routine.interval, routine.days) = (days, nil) }
+            if let days = try weekdays(args, "weekdays"), !days.isEmpty || !args.has("interval_days"), days != before.weekdays ?? [] {
+                routine.days = days.isEmpty ? nil : days
+            }
+            if let remind = try clock(args.text("remind")) { routine.remind = remind }
+            if let refill = args.flag("refill"), refill != (routine.refill == true) { routine.refill = refill ? true : nil }
+            if let heavy = args.flag("heavy"), heavy != routine.isHeavy() { routine.heavy = heavy ? .now : nil }
+            routine.guide = Self.guide(args, from: routine.guide)
             if let minutes = Self.clamp(args.int("minutes"), 5...240) { routine.minutes = minutes }
             if let alternating = args.flag("alternating") { routine.alternating = alternating }
             if let paused = args.flag("paused") { routine.pause(paused) }
@@ -1154,7 +1576,17 @@ final class AgentRun {
             if routine.title != before.title { changed.append(String(localized: "renamed")) }
             if routine.room != before.room { changed.append(String(localized: "room \(routine.room)")) }
             if routine.owner != before.owner { changed.append(String(localized: "\(routine.owner)’s turn next")) }
-            if routine.interval != before.interval { changed.append(String(localized: "every \(routine.interval) days")) }
+            if let days = routine.weekdays {
+                if days != before.weekdays { changed.append(Self.spoken(days: days)) }
+            } else if routine.interval != before.interval || before.weekdays != nil {
+                changed.append(String(localized: "every \(routine.interval) days"))
+            }
+            if routine.remind != before.remind {
+                changed.append(routine.remind.map { String(localized: "reminder at \(Self.spoken(time: $0))") } ?? String(localized: "no reminder"))
+            }
+            if routine.refill != before.refill { changed.append(routine.refill == true ? String(localized: "something that runs out") : String(localized: "an ordinary routine")) }
+            if routine.heavy != before.heavy { changed.append(routine.heavy != nil ? String(localized: "heavy this week") : String(localized: "not heavy any more")) }
+            if routine.guide != before.guide { changed.append(String(localized: "how it’s done")) }
             if routine.minutes != before.minutes { changed.append(String(localized: "\(routine.minutes) min")) }
             if routine.alternating != before.alternating { changed.append(routine.alternating ? String(localized: "alternates") : String(localized: "no alternating")) }
             if routine.paused != before.paused { changed.append(routine.paused ? String(localized: "paused") : String(localized: "resumed")) }
@@ -1284,8 +1716,272 @@ final class AgentRun {
             return "Added \(ref(event: added)) to the calendar “\(saved.calendar)”: \(draft.summary)."
 
         default:
-            throw AgentError(text: "Unknown tool \(name).")
+            return try runHome(name, args)
         }
+    }
+
+    /// The tools for what the home keeps besides its tasks, notes and routines.
+    private func runHome(_ name: String, _ args: Args) throws -> String {
+        switch name {
+        case "save_responsibility": return try saveDuty(args)
+        case "save_message": return try saveLetter(args)
+        case "update_laundry": return try updateLaundry(args)
+        case "say_week": return try sayWeek(args)
+        case "save_affair": return try saveAffair(args)
+        case "save_person_fact": return try saveFact(args)
+        case "delete_record": return try deleteRecord(args)
+        default: throw AgentError(text: "Unknown tool \(name).")
+        }
+    }
+
+    private func saveDuty(_ args: Args) throws -> String {
+        let given: UUID?? = try dutyID(args.text("responsibility"))
+        let known = given.flatMap { $0 }.flatMap { board.duties[id: $0] }
+        if known == nil { _ = try args.required("title") }
+        var next = known ?? Duty(title: "", owner: me)
+        if let title = args.text("title"), !title.isEmpty { next.title = title }
+        if let owner = try person(args.text("owner")) { next.owner = owner }
+        if let icon = args.text("icon"), Self.dutyIcons.contains(icon) { next.icon = icon }
+        if let about = args.text("about") { next.about = about }
+        if args.has("pieces") { next.pieces = args.texts("pieces").filter { !$0.isEmpty } }
+        if let know = args.text("know") { next.know = know }
+        if let heavy = args.flag("heavy") { next.heavy = heavy }
+        if let own = args.flag("own") { next.own = own }
+        guard next != known else { return "Nothing to change." }
+        touch(duty: next.id)
+        board.duties[id: next.id] = next
+        if known != nil {
+            say(String(localized: "Changed the responsibility “\(next.title)”"))
+        } else {
+            say(next.owner == me ? String(localized: "Added the responsibility “\(next.title)”") : String(localized: "Added the responsibility “\(next.title)” for \(next.owner)"))
+        }
+        return "Saved as \(ref(duty: next.id))."
+    }
+    private static let dutyIcons: Set<String> = ["person", "house", "tshirt", "backpack", "bag", "gift", "heart", "car"]
+
+    private func saveLetter(_ args: Args) throws -> String {
+        let key = args.text("message") ?? ""
+        let known = letters[key].flatMap { board.letters[id: $0] }
+        if !key.isEmpty, known == nil { throw AgentError(text: "No message \(key). It may have been deleted.") }
+        if known?.sent != nil { throw AgentError(text: "That message has been sent. Start a new one.") }
+        var letter = known ?? Letter(by: me)
+        if let to = args.text("to") { letter.to = to }
+        if let about = args.text("about") { letter.about = about }
+        if let duty = try dutyID(args.text("responsibility")) { letter.duty = duty }
+        let said = Set(letter.ideas.map { $0.text.lowercased() })
+        letter.ideas += args.texts("ideas").filter { !$0.isEmpty && !said.contains($0.lowercased()) }.map { Letter.Idea(who: me, text: $0) }
+        if let text = args.text("text"), text != letter.text {
+            if !letter.text.isEmpty {
+                letter.old.append(Letter.Version(text: letter.text, who: letter.editedBy ?? letter.by, at: letter.editedAt ?? letter.created))
+            }
+            // A new text hasn't been read by the other one yet.
+            (letter.text, letter.editedBy, letter.editedAt, letter.ok) = (text, me, Date(), nil)
+        }
+        if known == nil, letter.to.isEmpty, letter.about.isEmpty, letter.text.isEmpty, letter.ideas.isEmpty {
+            throw AgentError(text: "Tell who it’s for or what it says.")
+        }
+        guard letter != known else { return "Nothing to change." }
+        touch(letter: letter.id)
+        if known == nil { board.letters.insert(letter, at: 0) } else { board.letters[id: letter.id] = letter }
+        say(known == nil ? String(localized: "Started the message “\(letter.name)”") : String(localized: "Edited the message “\(letter.name)”"))
+        return "Saved as \(ref(letter: letter.id)). It hasn’t been sent."
+    }
+
+    private func updateLaundry(_ args: Args) throws -> String {
+        let owner = try person(args.text("owner"))
+        let known = board.laundry
+        guard var laundry = known ?? owner.map({ Laundry(owner: $0) }) else {
+            throw AgentError(text: "The home’s laundry isn’t set up. Use a task for one turn, or give the owner who looks after the laundry from now on.")
+        }
+        var changed: [String] = []
+        if let owner, known == nil || owner != laundry.owner {
+            laundry.owner = owner
+            changed.append(String(localized: "\(owner) looks after it"))
+        }
+        if let days = try weekdays(args, "days"), days != laundry.days {
+            laundry.days = days
+            changed.append(days.isEmpty ? String(localized: "no set days") : Self.spoken(days: days))
+        }
+        var stage: Laundry.Stage?
+        if let text = args.text("stage"), !text.isEmpty {
+            guard let found = Laundry.Stage(rawValue: text) else { throw AgentError(text: "Unknown stage \(text).") }
+            stage = found
+        }
+        let ready = try clock(args.text("ready")).flatMap { $0 }
+        if ready != nil, stage == nil { stage = .washing }
+        if let stage, stage != laundry.stage || ready != nil {
+            laundry.stage = stage
+            switch stage {
+            case .washing:
+                laundry.ready = ready.flatMap { Self.next(time: $0) } ?? Date().addingTimeInterval(Double(laundry.minutes) * 60)
+                laundry.hung = nil
+                changed.append(String(localized: "machine done at \((laundry.ready ?? .now).formatted(.dateTime.hour().minute()))"))
+            case .drying:
+                (laundry.ready, laundry.hung) = (nil, Date())
+                changed.append(String(localized: "drying"))
+            case .none:
+                (laundry.ready, laundry.hung) = (nil, nil)
+                for index in laundry.steps.indices { laundry.steps[index].by = nil }
+                changed.append(String(localized: "all put away"))
+            }
+        }
+        let parts = try args.texts("parts").map { text -> Laundry.Step.Part in
+            guard let part = Laundry.Step.Part(rawValue: text) else { throw AgentError(text: "Unknown part \(text).") }
+            return part
+        }
+        let by = try person(args.text("by"))
+        if parts.isEmpty, args.has("by") || args.has("help") { throw AgentError(text: "Give the parts it’s about.") }
+        for part in parts {
+            guard let index = laundry.steps.firstIndex(where: { $0.id == part }) else { continue }
+            if args.has("by"), laundry.steps[index].by != by {
+                laundry.steps[index].by = by
+                changed.append("\(Self.partName(part)): \(by ?? String(localized: "nobody yet"))")
+            }
+            if let help = args.flag("help"), laundry.steps[index].welcome != help {
+                laundry.steps[index].welcome = help
+                changed.append(help ? String(localized: "help welcome: \(Self.partName(part))") : String(localized: "without help: \(Self.partName(part))"))
+            }
+        }
+        guard !changed.isEmpty else { return "Nothing to change." }
+        touchLaundry()
+        board.laundry = laundry
+        say(String(localized: "Laundry: \(changed.joined(separator: ", "))"))
+        return "Updated. Laundry: " + describe(laundry)
+    }
+
+    /// The next time the clock shows this.
+    private static func next(time minutes: Int) -> Date? {
+        guard let today = Notice.moment(minutes, on: .now) else { return nil }
+        return today > .now ? today : Notice.moment(minutes, on: .now, after: 1)
+    }
+
+    private func sayWeek(_ args: Args) throws -> String {
+        // Every ref is checked first, so a wrong one changes nothing.
+        func found(_ key: String) throws -> [AgentLog.Link] {
+            var links: [AgentLog.Link] = []
+            for ref in args.texts(key) {
+                guard let record = link(for: ref), record.kind == .duty || record.kind == .routine, title(of: record) != nil else {
+                    throw AgentError(text: "\(ref) isn’t a responsibility or a routine.")
+                }
+                links.append(record)
+            }
+            return links
+        }
+        let heavy = try found("heavy")
+        let lighter = try found("lighter")
+        var changed = false
+        if let words = args.text("words") {
+            let old = board.weekNote(by: me)
+            var note = old ?? WeekNote(by: me)
+            if words.isEmpty {
+                if let old {
+                    touch(week: old.id)
+                    board.weekNotes[id: old.id] = nil
+                    say(String(localized: "Removed what you said about this week"))
+                    changed = true
+                }
+            } else if words != old?.words || note.at < Self.monday(of: .now) {
+                touch(week: note.id)
+                (note.words, note.at) = (words, .now)
+                board.weekNotes[id: note.id] = note
+                say(String(localized: "This week for \(me): \(words)"))
+                changed = true
+            }
+        }
+        for (link, on) in heavy.map({ ($0, true) }) + lighter.map({ ($0, false) }) {
+            subject = nil
+            if link.kind == .duty {
+                guard let duty = board.duties[id: link.id], duty.heavy != on else { continue }
+                touch(duty: link.id)
+                board.duties[id: link.id]?.heavy = on
+            } else {
+                guard let routine = board.routines[id: link.id], routine.isHeavy() != on else { continue }
+                touch(routine: link.id)
+                board.routines[id: link.id]?.heavy = on ? .now : nil
+            }
+            let name = title(of: link) ?? ""
+            say(on ? String(localized: "“\(name)” is heavy this week") : String(localized: "“\(name)” isn’t heavy any more"))
+            changed = true
+        }
+        return changed ? "Saved." : "Nothing to change."
+    }
+
+    private func saveAffair(_ args: Args) throws -> String {
+        let key = args.text("affair") ?? ""
+        let known = affairs[key].flatMap { board.affairs[id: $0] }
+        if !key.isEmpty, known == nil { throw AgentError(text: "No insurance, bill or contract \(key). It may have been deleted.") }
+        let group = args.text("group").flatMap(Affair.Group.init(rawValue:))
+        guard var affair = known ?? group.map({ Affair(group: $0, title: "", owner: me) }) else {
+            throw AgentError(text: "Give the group: insurance, bill or contract.")
+        }
+        if let group { affair.group = group }
+        if let title = args.text("title"), !title.isEmpty { affair.title = title }
+        guard !affair.title.isEmpty else { throw AgentError(text: "title is required.") }
+        if let owner = try person(args.text("owner")) { affair.owner = owner }
+        if let company = args.text("company") { affair.company = company }
+        if let price = args.number("price") { affair.price = price > 0 ? price : nil }
+        if let yearly = args.flag("yearly") { affair.yearly = yearly }
+        if let due = args.text("due") {
+            guard due.isEmpty || Day.date(due) != nil else { throw AgentError(text: "Use YYYY-MM-DD for the day.") }
+            affair.due = due.isEmpty ? nil : due
+        }
+        if let auto = args.flag("auto") { affair.auto = auto }
+        if let notes = args.text("notes") { affair.notes = notes }
+        guard affair != known else { return "Nothing to change." }
+        touch(affair: affair.id)
+        board.affairs[id: affair.id] = affair
+        keepAffairDate(affair)
+        say(known == nil ? String(localized: "Saved the details of “\(affair.title)”") : String(localized: "Changed the details of “\(affair.title)”"))
+        return "Saved as \(ref(affair: affair.id))."
+    }
+
+    private func saveFact(_ args: Args) throws -> String {
+        guard detailsAllowed else {
+            let place = "Household › \(String(localized: "The home’s details"))", choice = String(localized: "The AI may use these")
+            throw AgentError(text: "The home hasn’t allowed the AI to use people’s facts. Save it with remember instead, and tell the user it can be allowed in \(place) with “\(choice)”.")
+        }
+        let name = try args.required("person")
+        let fact = try args.required("name")
+        guard let value = args.text("value") else { throw AgentError(text: "value is required.") }
+        let known = board.people.first { $0.name.lowercased() == name.lowercased() }
+        var person = known ?? Person(name: name)
+        let index = person.facts.firstIndex { $0.name.lowercased() == fact.lowercased() }
+        if value.isEmpty {
+            guard let index else { return "Nothing to change." }
+            person.facts.remove(at: index)
+        } else if let index {
+            guard person.facts[index].value != value else { return "Nothing to change." }
+            person.facts[index].value = value
+        } else {
+            person.facts.append(Person.Fact(name: fact, value: value))
+        }
+        touch(person: person.id)
+        board.people[id: person.id] = person
+        let shown = index.map { known?.facts[$0].name ?? fact } ?? fact
+        say(value.isEmpty ? String(localized: "Removed from \(person.name)’s details: \(shown)") : String(localized: "Saved for \(person.name): \(shown) \(value)"))
+        return "Saved."
+    }
+
+    private func deleteRecord(_ args: Args) throws -> String {
+        let key = try args.required("ref")
+        if let id = duties[key], let duty = board.duties[id: id] {
+            touch(duty: id)
+            board.duties[id: id] = nil
+            say(String(localized: "Deleted the responsibility “\(duty.title)”"))
+        } else if let id = letters[key], let letter = board.letters[id: id] {
+            touch(letter: id)
+            board.letters[id: id] = nil
+            say(String(localized: "Deleted the message “\(letter.name)”"))
+        } else if let id = affairs[key], let affair = board.affairs[id: id] {
+            touch(affair: id)
+            touch(date: id)
+            board.affairs[id: id] = nil
+            board.dates[id: id] = nil
+            say(String(localized: "Deleted the details of “\(affair.title)”"))
+        } else {
+            throw AgentError(text: "No \(key) that can be deleted with this.")
+        }
+        return "Deleted."
     }
 
     // MARK: Formatting
