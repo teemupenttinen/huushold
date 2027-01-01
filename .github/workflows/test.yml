@@ -29,7 +29,7 @@ jobs:
           xcodebuild -version
           xcodebuild test -project Huushold.xcodeproj -scheme Huushold -destination "id=$id" \
             -only-testing:${{ matrix.suite }} -resultBundlePath result.xcresult \
-            CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO > build.log 2>&1 || failed=1
+            CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO 'OTHER_SWIFT_FLAGS=$(inherited) -continue-building-after-errors' > build.log 2>&1 || failed=1
           grep -E "error:|✘|Test Case .*failed|Executed |Test run with|\*\* " build.log | sort -u | head -80 || true
           # Xcode leaves the compiler's errors out of the log, but not out of the result
           xcrun xcresulttool get build-results --path result.xcresult --compact > build.json 2>/dev/null || echo '{}' > build.json

@@ -474,7 +474,7 @@ extension NestStore {
         case .routine: AgentLog.encode(board.routines[id: id])
         case .date: AgentLog.encode(board.dates[id: id])
         case .letter: AgentLog.encode(board.letters[id: id])
-        case .area, .duty, .affair: nil
+        case .area, .duty, .affair, .person, .laundry, .weekNote: nil
         }
     }
 
