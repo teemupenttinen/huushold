@@ -112,8 +112,8 @@ struct BriefingLines {
     }
 
     private var waitingLine: BriefLine? {
-        let waiting = undone.filter { $0.waiting != nil && $0.owner == me }.min { ($0.waiting ?? now) < ($1.waiting ?? now) }
-        guard let waiting, let since = waiting.waiting else { return nil }
+        let first = undone.filter { $0.waiting != nil && $0.owner == me }.min { ($0.waiting ?? now) < ($1.waiting ?? now) }
+        guard let waiting = first, let since = waiting.waiting else { return nil }
         let days = Day.between(since, now)
         let text: String =
             days < 1
