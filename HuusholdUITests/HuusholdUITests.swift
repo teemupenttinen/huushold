@@ -1510,10 +1510,10 @@ final class HuusholdUITests: XCTestCase {
         app.buttons["Complete Book the daycare meeting"].firstMatch.tap()
         let fold = app.buttons["4 done today"]
         XCTAssertTrue(fold.waitForExistence(timeout: 4))
+        // Clear of the bar that offers Undo for a while.
+        app.swipeUp(velocity: .slow)
         fold.tap()
-        let finished = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Book the daycare meeting'")).firstMatch
-        scroll(to: finished, in: app)
-        finished.tap()
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Book the daycare meeting'")).firstMatch.tap()
         let by = app.buttons["done.by"]
         XCTAssertTrue(by.waitForExistence(timeout: 5))
         XCTAssertTrue(by.label.contains("Anna"), by.label)
