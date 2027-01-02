@@ -48,7 +48,7 @@ jobs:
             echo "--- $name"; awk -v n="$name" 'index($0, "Test Case") && index($0, n) { on = index($0, "started") > 0 } on' build.log | grep -E " t = |error:" | grep -vE "Checking|Wait for .* to idle|Synthesize" | tail -45 | cut -c1-300
           done
           # The first failures also go to the run's annotations
-          cat build.log errors.txt | grep -E "error:|✘" | sort -u | sed "s|$PWD/||" | head -9 | while read -r line; do echo "::error::$line"; done
+          { cat build.log errors.txt | grep -E "error:|✘" || true; } | sort -u | sed "s|$PWD/||" | head -9 | while read -r line; do echo "::error::$line"; done
           echo "::notice::$(grep -E 'Executed |Test run with|\*\* ' build.log | sort -u | tail -4 | tr '\n' ' ')"
           test -z "$failed"
       - uses: actions/upload-artifact@v4
