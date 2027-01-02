@@ -1,0 +1,19 @@
+# Temporary: repeats two tests that failed now and then
+name: Probe
+on: { push: { paths: [.github/workflows/probe.yml] } }
+permissions: { contents: read }
+jobs:
+  probe:
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          id=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; d=json.load(sys.stdin)["devices"]; print([x["udid"] for k in sorted(d) if "iOS" in k for x in d[k] if x["name"].startswith("iPhone") and "Pro" in x["name"]][-1])')
+          failed=
+          xcodebuild test -project Huushold.xcodeproj -scheme Huushold -destination "id=$id" -test-iterations 10 \
+            -only-testing:HuusholdUITests/HuusholdUITests/testTheNewTaskLineLeavesWhenItIsNotUsed \
+            -only-testing:HuusholdUITests/HuusholdUITests/testCreditAndThanksGoToWhoDidIt \
+            CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO > build.log 2>&1 || failed=1
+          grep -E "error:|Test Case.*(passed|failed)|Executed " build.log | cut -c1-300 || true
+          test -z "$failed"
