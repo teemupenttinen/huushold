@@ -1353,9 +1353,9 @@ final class HuusholdUITests: XCTestCase {
             app.buttons["capture"].tap()
             XCTAssertTrue(field.waitForExistence(timeout: 4))
             XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 4))
-            // The page scrolls to the line first. On a busy Mac that can take longer than a second.
-            top = settled()
+            _ = settled()
         }
+        // Measured right before the line closes: on a busy Mac the page can scroll to the line late.
         func settled() -> CGFloat {
             var (last, still) = (app.buttons["tasks.open"].frame.minY, 0)
             for _ in 0..<20 where still < 3 {
@@ -1377,22 +1377,25 @@ final class HuusholdUITests: XCTestCase {
         field.typeText("ab")
         field.typeText(XCUIKeyboardKey.delete.rawValue + XCUIKeyboardKey.delete.rawValue)
         XCTAssertTrue(field.exists, "clearing the text keeps the line")
-        sleep(1)
+        top = settled()
         field.typeText(XCUIKeyboardKey.delete.rawValue)
         gone("delete")
 
         start()
+        top = settled()
         app.buttons["tasks.open"].coordinate(withNormalizedOffset: CGVector(dx: 2.5, dy: 0.5)).tap()
         gone("a tap elsewhere")
         XCTAssertFalse(app.buttons["Complete New task"].exists)
 
         start()
         field.typeText("Water the plants")
+        top = settled()
         app.buttons["tasks.open"].coordinate(withNormalizedOffset: CGVector(dx: 2.5, dy: 0.5)).tap()
         gone("a tap elsewhere")
         XCTAssertTrue(app.buttons["Complete Water the plants"].exists, "what was typed is kept")
 
         start()
+        top = settled()
         field.typeText("\n")
         gone("return in an empty line")
 
