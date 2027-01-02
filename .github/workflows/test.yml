@@ -44,7 +44,7 @@ jobs:
           grep -nE "^[0-9]+\.\s|Stack dump|[Aa]ssert|submit a bug|signal|crash|fatal" build.log | cut -c1-700 | head -40 || true
           if test -n "$failed"; then echo "--- The end of the log"; tail -25 build.log | cut -c1-600; fi
           # What each failed test did
-          grep -oE "^Test Case .* failed" build.log | sed -E "s/^Test Case '(.*)' failed/\1/" | sort -u | head -6 | while read -r name; do
+          { grep -oE "^Test Case .* failed" build.log || true; } | sed -E "s/^Test Case '(.*)' failed/\1/" | sort -u | head -6 | while read -r name; do
             echo "--- $name"; awk -v n="$name" 'index($0, "Test Case") && index($0, n) { on = index($0, "started") > 0 } on' build.log | grep -E " t = |error:" | grep -vE "Checking|Wait for .* to idle|Synthesize" | tail -45 | cut -c1-300
           done
           # The first failures also go to the run's annotations
