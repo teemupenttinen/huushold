@@ -463,6 +463,19 @@ final class NestStore: CloudReplica {
         review(item)
     }
 
+    /// Said on the watch, but the AI couldn't deal with it. It waits like anything shared.
+    func keepSpoken(_ item: SharedItem) {
+        try? inbox?.add(item)
+        shared = inbox?.items() ?? []
+    }
+
+    /// Taken back from Home, to try it again from the watch.
+    func forgetShared(_ id: UUID) {
+        if reviewing?.id == id { reviewing = nil }
+        inbox?.remove(id)
+        shared.removeAll { $0.id == id }
+    }
+
     private func review(_ item: SharedItem) {
         inbox?.markSeen(item)
         reviewing = item

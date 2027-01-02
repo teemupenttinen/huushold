@@ -6,6 +6,10 @@ const SCREENS = []
 let currentGroup = ''
 const group = (name, screens) => { currentGroup = name; screens() }
 const screen = (id, title, swift, set = () => {}) => SCREENS.push({ id, group: currentGroup, title, swift: swift.split(' '), set })
+const onWatch = set => (app, store) => { app.special = SPECIAL.watch; watchState(app); set(app, store) }
+const watchScreen = (id, title, swift, set) => SCREENS.push({ id, group: currentGroup, title, swift: swift.split(' '), watch: true, set: onWatch(set) })
+/// Something on Apple Watch without SwiftUI views: drawn by watchOS itself, or a design that isn't built yet.
+const planned = (id, title, set = () => {}, by = 'Not in the app yet') => SCREENS.push({ id, group: currentGroup, title, swift: [], by, watch: true, set: onWatch(set) })
 
 // Ways to get somewhere
 const go = (tab, ...path) => (app, store) => { store.tab = tab; store.path = path }
@@ -228,6 +232,52 @@ group('Outside the app', () => {
   screen('lock', 'Lock Screen widgets', 'LockList', special('lock'))
 })
 
+group('Apple Watch', () => {
+  const siri = phase => app => Object.assign(watchState(app), { page: 'say', phase, said: watchExample() })
+  const entry = (state, more = {}) => ({ id: uid(), text: watchExample(), state, ...more })
+  const shown = (...given) => app => { const e = entry(...given); Object.assign(watchState(app), { page: 'entry', entries: [e], shown: e.id }) }
+  /// What the AI does with the example, made with its own tools.
+  const sorted = (app, store) => {
+    const run = new AgentRun(store), tomorrow = addDays(startOf(now()), 1)
+    run.context('')
+    run.perform('create_task', JSON.stringify({ title: fi('Varaa hammaslääkäri', 'Book the dentist'), due: stamp(at(tomorrow, 9)) }))
+    run.perform('add_items', JSON.stringify({ list: run.ref('list', noteOf(store, 0)), items: [{ title: fi('Maito', 'Milk') }] }))
+    return newLine('Huushold', fi('Lisäsin nämä.', 'I added these.'), { assistant: true, actions: run.log() })
+  }
+  const line = 'SaidView SaidCard SaidMark WatchButtonStyle', drawn = 'Drawn by watchOS (WatchShortcuts, AddToHuusholdIntent)'
+  const question = () => ({ text: fi('Siirrä tapaaminen', 'Move the meeting'), reply: fi('Mille päivälle siirrän vasukeskustelun?', 'Which day should I move the daycare meeting to?') })
+  planned('watch-siri', '1. Hold the crown and say “Add to Huushold”', siri('call'), drawn)
+  planned('watch-ask', '2. Siri asks what to add', siri('ask'), drawn)
+  planned('watch-heard', '3. You say anything', siri('heard'), drawn)
+  watchScreen('watch-sending', '4. The iPhone asks the AI', 'SaidView', shown('sending'))
+  watchScreen('watch-done', '5. Added, with Undo', 'SaidView ChangesCard WatchButtonStyle', (app, store) => shown('done', { line: sorted(app, store) })(app))
+  watchScreen('watch-undone', 'Undone', 'SaidView ChangesCard', (app, store) => { const line = sorted(app, store); AgentRun.undo(store, line); shown('done', { line })(app) })
+  watchScreen('watch-answer', 'It needs to know more', 'SaidView SayButton', app => shown('answer', question())(app))
+  watchScreen('watch-later', 'The AI takes long', line, shown('working'))
+  watchScreen('watch-away', 'The iPhone isn’t nearby', line, shown('away'))
+  watchScreen('watch-review', 'No AI is connected', line, shown('review'))
+  watchScreen('watch-consent', 'The AI isn’t allowed yet', line, shown('consent'))
+  watchScreen('watch-locked', 'The iPhone hasn’t been unlocked', line, shown('locked'))
+  watchScreen('watch-failed', 'The AI didn’t answer', line, shown('failed'))
+  watchScreen('watch-setup', 'The iPhone has no household', line, shown('setup'))
+  watchScreen('watch-home', 'The app, before anything is said', 'WatchHome SayButton WatchButtonStyle', app => { watchState(app).page = 'home' })
+  watchScreen('watch-said', 'The app, with what was said', 'WatchHome SaidRow SaidMark', (app, store) => Object.assign(watchState(app), { page: 'home', entries: [entry('away', { text: fi('Osta lamppuja', 'Buy light bulbs') }), entry('done', { line: sorted(app, store) }), entry('answer', question()), entry('failed', { text: fi('Vie matot pesuun', 'Take the rugs to be washed') })] }))
+})
+
+group('Apple Watch, later (design only)', () => {
+  const page = (name, more = {}) => app => Object.assign(watchState(app), { page: name, ...more })
+  planned('watch', 'The watch face')
+  planned('watch-today', 'Today, yours first', page('today'))
+  planned('watch-today-later', 'Today, with Later open', (app, store) => { store.board.tasks.push(newTask(fi('Uusi passi', 'Renew the passport'), 'Anna', { due: addDays(startOf(now()), 9) }), newTask(fi('Vie kirjat takaisin', 'Return the books'), 'Mikko')); page('today', { more: true })(app); toEnd(app) })
+  planned('watch-ticked', 'Ticked, and can be taken back', app => { page('today')(app); app.draw(); app.tap('watch.tick', 0) })
+  planned('watch-waiting', 'Something said is waiting', page('today', { entries: [{ id: 'said', text: watchExample(), state: 'away' }] }))
+  planned('watch-empty', 'Nothing left to do', then(emptyHousehold, page('today')))
+  planned('watch-notes', 'Notes', page('notes'))
+  planned('watch-groceries', 'Groceries', (app, store) => page('note', { note: noteOf(store, 0) })(app))
+  planned('watch-stack', 'In the Smart Stack', page('stack'))
+  planned('watch-alert', 'A reminder, with Mark as done', page('alert'))
+})
+
 /// Brings what is at the end of a page into view.
 function toEnd(app) { app.draw(); app.drawnEnd = true }
 function scrolled(app) { toEnd(app) }
@@ -240,8 +290,9 @@ const PARTS = {
 const NOT_SCREENS = ['HuusholdWidgets', 'TodoWidget', 'NoteWidget', 'NoteWidgetIntent']
 
 /// Puts an app into a screen.
-function show(app, { set }) {
+function show(app, { set, watch }) {
   app.reset()
+  app.el.classList.toggle('watch', !!watch)
   app.drawnEnd = false
   app.run(() => { app.draw(); set(app, app.store) })
   if (app.drawnEnd) { app.scrollEnd = false; for (const s of app.el.querySelectorAll('.scroll')) s.scrollTop = s.scrollHeight }

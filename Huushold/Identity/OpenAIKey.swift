@@ -7,6 +7,7 @@ import Security
 /// never built into the app. Requests are billed to the key owner's API account.
 @MainActor @Observable
 final class OpenAIKey {
+    static let shared = OpenAIKey()
     static let suggestedModel = "gpt-6.1-terra"
     static let keysURL = URL(string: "https://platform.openai.com/api-keys")!
     static let usageURL = URL(string: "https://platform.openai.com/usage")!
@@ -37,6 +38,9 @@ final class OpenAIKey {
         guard secret == nil else { return }
         secret = try? KeyItem.read()
     }
+
+    /// See `SecretAccess`.
+    func protect() { SecretAccess.protect(KeyItem.query) }
 
     func token() throws -> String {
         guard let secret else { throw ChatFailure.unauthorised }
@@ -160,7 +164,7 @@ extension String {
 }
 
 private enum KeyItem {
-    private static var query: [CFString: Any] {
+    static var query: [CFString: Any] {
         [
             kSecClass: kSecClassGenericPassword,
             kSecAttrService: (Bundle.main.bundleIdentifier ?? "Huushold") + ".openai",
@@ -182,7 +186,7 @@ private enum KeyItem {
     static func write(_ key: String) throws {
         let changes: [CFString: Any] = [
             kSecValueData: Data(key.utf8),
-            kSecAttrAccessible: kSecAttrAccessibleWhenUnlockedThisDeviceOnly,
+            kSecAttrAccessible: SecretAccess.level,
         ]
         let result = SecItemUpdate(query as CFDictionary, changes as CFDictionary)
         if result == errSecItemNotFound {

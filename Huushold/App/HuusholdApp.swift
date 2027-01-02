@@ -14,8 +14,8 @@ struct HuusholdApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
     @Environment(\.scenePhase) private var phase
     @State private var store = NestStore.shared
-    @State private var account = ChatGPTAccount()
-    @State private var apiKey = OpenAIKey()
+    @State private var account = ChatGPTAccount.shared
+    @State private var apiKey = OpenAIKey.shared
 
     init() {
         // Also when iOS starts the app in the background for a tick in a widget.
@@ -43,6 +43,8 @@ struct HuusholdApp: App {
                     if value == .active {
                         account.load()
                         apiKey.load()
+                        apiKey.protect()
+                        account.protect()
                         WidgetFeed.receive(store)
                         store.checkShared()
                         Reminders.shared.update(store)
@@ -59,6 +61,8 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         _ application: UIApplication, didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]? = nil
     ) -> Bool {
         UNUserNotificationCenter.current().delegate = self
+        // Also when iOS starts the app in the background for something said on the watch.
+        PhoneLink.shared.start()
         return true
     }
 

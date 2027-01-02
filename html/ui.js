@@ -192,7 +192,7 @@ function micButton(k, value, set) {
   }, 'dictate')}>${icon(on ? 'stop.fill' : 'mic', 17)}</button>`
 }
 /// Holding the middle button: speak, then let go.
-function holdStart(app) { app.held = { words: '' }; app.held.speech = dictate(words => { if (app.held) app.held.words = words }) }
+function holdStart(app) { if (app.special === SPECIAL.watch) return watchHold(app); app.held = { words: '' }; app.held.speech = dictate(words => { if (app.held) app.held.words = words }) }
 function holdMove(app, away) { if (app.held) app.held.away = away }
 function holdEnd(app) {
   const held = app.held

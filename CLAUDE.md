@@ -1,6 +1,6 @@
 # Huushold
 
-A native iOS app (SwiftUI) for two people running a home, with a widget and a share extension. `README.md` covers setup, features and tests.
+A native iOS app (SwiftUI) for two people running a home, with a widget, a share extension and an Apple Watch app. `README.md` covers setup, features and tests.
 
 ## The HTML version always follows the app
 
@@ -15,6 +15,7 @@ A native iOS app (SwiftUI) for two people running a home, with a widget and a sh
    | `Lists/` | `views-notes.js` |
    | Household, settings, history, `Identity/`, `Dev/`, sharing, welcome, widgets, share extension | `views-household.js` |
    | Ask, replies, cards, chats | `views-ask.js` |
+   | `HuusholdWatch/`, `Huushold/Watch/` | `views-watch.js`. What the watch app doesn't have yet is marked `planned` in `screens.js` |
    | `Ask/Agent.swift` (what each tool does), `AgentClient`, `AheadWriter`, web search | `ai.js` |
    | New AI tools, reply cards or errors worth trying without an AI | `mock.js`, the made-up AI and its example questions |
    | `Core/` (what things do, dates, suggestions, local replies) | `store.js`, `core.js` |

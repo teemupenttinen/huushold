@@ -7,6 +7,8 @@ import SwiftUI
 /// The linked account belongs to this device. No account data is part of a CloudKit sync row.
 @MainActor @Observable
 final class ChatGPTAccount {
+    /// One for the whole app: refreshing the plan's token replaces it, so two copies would sign each other out.
+    static let shared = ChatGPTAccount()
     static let usageURL = URL(string: "https://chatgpt.com/settings/usage")!
     private let configuration = ChatGPTConfiguration()
     private var connection: Connection?
@@ -40,6 +42,9 @@ final class ChatGPTAccount {
             return  // Try again when the app is active.
         } catch { message = IdentityFailure.storage.localizedDescription }
     }
+
+    /// See `SecretAccess`.
+    func protect() { SecretAccess.protect(Connection.query) }
 
     func signIn(using browser: WebAuthenticationSession, requestPlan: Bool) async {
         guard !busy, let configuration else { return }
@@ -204,7 +209,7 @@ private struct Connection: Codable {
         expires = Date().addingTimeInterval(duration)
     }
 
-    private static var query: [CFString: Any] {
+    static var query: [CFString: Any] {
         [
             kSecClass: kSecClassGenericPassword,
             kSecAttrService: (Bundle.main.bundleIdentifier ?? "Huushold") + ".chatgpt",
@@ -227,7 +232,7 @@ private struct Connection: Codable {
     func write() throws {
         let changes: [CFString: Any] = [
             kSecValueData: try JSONEncoder().encode(self),
-            kSecAttrAccessible: kSecAttrAccessibleWhenUnlockedThisDeviceOnly,
+            kSecAttrAccessible: SecretAccess.level,
         ]
         let result = SecItemUpdate(Self.query as CFDictionary, changes as CFDictionary)
         if result == errSecItemNotFound {

@@ -1111,6 +1111,16 @@
         }
       }
     },
+    "Add ${text} to Huushold" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lisää ${text} Huusholdiin"
+          }
+        }
+      }
+    },
     "Add %lld" : {
       "localizations" : {
         "fi" : {
@@ -1497,6 +1507,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Lisää kalenteriin"
+          }
+        }
+      }
+    },
+    "Add to Huushold" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lisää Huusholdiin"
           }
         }
       }
@@ -2080,6 +2100,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Kysy avaa uuden yhteisen keskustelun. Luonnokseen lisätään vain tapahtuman nimi ja ajankohta."
+          }
+        }
+      }
+    },
+    "Ask something in Huushold on your iPhone once and allow the AI. After that this works from the watch." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kysy kerran jotain iPhonen Huusholdissa ja salli tekoäly. Sen jälkeen tämä toimii kellosta."
           }
         }
       }
@@ -3161,6 +3191,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tätä muutosta ei voitu tallentaa. %@"
+          }
+        }
+      }
+    },
+    "Couldn’t sort this out" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Järjestely ei onnistunut"
           }
         }
       }
@@ -4604,6 +4644,16 @@
         }
       }
     },
+    "Got it" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Selvä"
+          }
+        }
+      }
+    },
     "Groceries" : {
       "localizations" : {
         "fi" : {
@@ -5203,6 +5253,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Se on molemmissa: %@."
+          }
+        }
+      }
+    },
+    "It’s sorted out once your iPhone is nearby." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tämä järjestellään, kun iPhone on lähellä."
           }
         }
       }
@@ -6321,6 +6381,16 @@
         }
       }
     },
+    "No AI is connected, so check the suggestions on Home first." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tekoäly ei ole käytössä, joten tarkista ehdotukset ensin Kodissa."
+          }
+        }
+      }
+    },
     "No connection to ChatGPT. Check your connection and try again." : {
       "localizations" : {
         "fi" : {
@@ -6847,6 +6917,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Avaa Huushold"
+          }
+        }
+      }
+    },
+    "Open Huushold on your iPhone" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avaa Huushold iPhonessa"
           }
         }
       }
@@ -7964,6 +8044,16 @@
         }
       }
     },
+    "Said lately" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Äsken sanotut"
+          }
+        }
+      }
+    },
     "Sample data stays on this iPhone. Create your own household to use iCloud." : {
       "localizations" : {
         "fi" : {
@@ -8154,6 +8244,16 @@
         }
       }
     },
+    "Saved on your watch" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tallessa kellossa"
+          }
+        }
+      }
+    },
     "Saved the date “%@”" : {
       "localizations" : {
         "fi" : {
@@ -8180,6 +8280,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tallennettu: %@, %@."
+          }
+        }
+      }
+    },
+    "Say anything. Huushold on your iPhone sorts it into tasks, notes and dates." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sano mitä vain. iPhonen Huushold järjestää sen tehtäviksi, muistioihin ja päiviksi."
+          }
+        }
+      }
+    },
+    "Say it all at once, in your own words." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sano kaikki kerralla, omin sanoin."
+          }
+        }
+      }
+    },
+    "Say more" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jatka"
           }
         }
       }
@@ -8400,6 +8530,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Asetetaanko tämä määräpäivä?"
+          }
+        }
+      }
+    },
+    "Set up your household there first, then say this again." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Luo talous ensin siellä ja sano tämä sitten uudelleen."
           }
         }
       }
@@ -9320,6 +9460,16 @@
         }
       }
     },
+    "This was already taken care of on your iPhone." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tämä on jo hoidettu iPhonessa."
+          }
+        }
+      }
+    },
     "This was too long to take in whole. Only the first part is here." : {
       "localizations" : {
         "fi" : {
@@ -9594,6 +9744,16 @@
         }
       }
     },
+    "Unlock your iPhone and open Huushold to sort this out." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avaa iPhonen lukitus ja Huushold, niin tämä järjestellään."
+          }
+        }
+      }
+    },
     "Unpin" : {
       "localizations" : {
         "fi" : {
@@ -9807,6 +9967,16 @@
         }
       }
     },
+    "Waiting on your iPhone" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odottaa iPhonessa"
+          }
+        }
+      }
+    },
     "Water bottles" : {
       "localizations" : {
         "fi" : {
@@ -9957,12 +10127,32 @@
         }
       }
     },
+    "What to add" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mitä lisätään"
+          }
+        }
+      }
+    },
     "What would you like to remember?" : {
       "localizations" : {
         "fi" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mitä haluat muistaa?"
+          }
+        }
+      }
+    },
+    "What you said is kept on your iPhone’s Home." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sanomasi on tallessa iPhonen Kodissa."
           }
         }
       }
@@ -10409,6 +10599,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "iCloud-tallennustilasi on täynnä. Muutokset pysyvät tässä iPhonessa, kunnes tilaa vapautuu."
+          }
+        }
+      }
+    },
+    "Your iPhone is still sorting this out. You can lower your wrist." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPhone järjestelee tätä vielä. Voit laskea ranteen."
           }
         }
       }

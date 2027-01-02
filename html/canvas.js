@@ -41,7 +41,7 @@ function list() {
 }
 
 function about() {
-  $('#about').innerHTML = `<h2>${esc(current.title)}</h2><p>SwiftUI: <code>${esc(current.swift.join(', '))}</code></p><div class="actions"><button data-do="reset">${view === 'app' ? 'Start this view again' : 'Open in the app'}</button><button data-do="name">Copy its name</button></div>`
+  $('#about').innerHTML = `<h2>${esc(current.title)}</h2>${current.swift.length ? `<p>SwiftUI: <code>${esc(current.swift.join(', '))}</code></p>` : `<p><b>${esc(current.by)}.</b></p>`}${current.watch ? '<p>Press and hold the Digital Crown, the ridged button on the right, to start with Siri. A tap goes between the app and the watch face. The orange Action button on the left (Apple Watch Ultra) is only a design. Speak, or wait for an example.</p><p>What you say goes to the AI chosen below.</p>' : ''}<div class="actions"><button data-do="reset">${view === 'app' ? 'Start this view again' : 'Open in the app'}</button><button data-do="name">Copy its name</button></div>`
 }
 
 // MARK: The canvas
@@ -76,7 +76,7 @@ function reveal({ id }) {
 /// Every view in SCREENS, always. A new one shows up here by itself.
 function build() {
   if (stills.size) return
-  $('#stage').innerHTML = [...new Set(SCREENS.map(s => s.group))].map(g => `<section class="row-of"><h2>${esc(g)}</h2><div>${SCREENS.filter(s => s.group === g).map(s => `<article class="still" tabindex="0" data-id="${s.id}"><p><span>${esc(s.title)}</span><small>${esc(s.swift.join(', '))}</small></p><div class="phone" inert></div></article>`).join('')}</div></section>`).join('')
+  $('#stage').innerHTML = [...new Set(SCREENS.map(s => s.group))].map(g => `<section class="row-of"><h2>${esc(g)}</h2><div>${SCREENS.filter(s => s.group === g).map(s => `<article class="still" tabindex="0" data-id="${s.id}"><p><span>${esc(s.title)}</span><small>${esc(s.by ?? s.swift.join(', '))}</small></p><div class="phone" inert></div></article>`).join('')}</div></section>`).join('')
   for (const el of document.querySelectorAll('.still')) stills.set(el.dataset.id, { el })
   list()
   if (!placed) { fitAll(); zoom(1) } else move()
@@ -187,7 +187,7 @@ const DO = {
   full: button => { const on = $('#stage').classList.toggle('full'); button.setAttribute('aria-pressed', on) },
   design: button => { const on = document.body.classList.toggle('designing'); button.setAttribute('aria-pressed', on); saved.set('designing', on || null); if (on) design() },
   reset: () => { read.shown = false; open(current.id, 'app') },
-  name: () => copy(`“${current.title}” (html/screens.js: ${current.id}, SwiftUI: ${current.swift.join(', ')})`, 'Copied. Paste it to Claude.'),
+  name: () => copy(`“${current.title}” (html/screens.js: ${current.id}, ${current.by ?? 'SwiftUI: ' + current.swift.join(', ')})`, 'Copied. Paste it to Claude.'),
   'copy-design': () => { const names = Object.keys(changed); if (!names.length) { toast('Nothing changed yet'); return } copy(`Change these design values in the app and in html/app.css:\n${names.map(n => `- ${n}: ${original[n]} → ${changed[n]}`).join('\n')}`, 'Copied. Paste it to Claude.') },
   'undo-design': () => { for (const name of Object.keys(changed)) setValue(name, original[name]); design() },
   ai: button => button.setAttribute('aria-pressed', document.body.classList.toggle('trying')), mock: () => answers(AI.remote(live.store) === 'mock' ? 'local' : 'mock'),
@@ -208,7 +208,11 @@ document.addEventListener('click', event => {
 $('#search').addEventListener('input', list)
 $('#search').addEventListener('keydown', event => { const [first] = found(); if (event.key === 'Enter' && first) open(first.id) })
 function language() { for (const b of document.querySelectorAll('[data-lang]')) b.classList.toggle('on', b.dataset.lang === LANG) }
-function fitPhone() { const box = $('#app'), small = innerWidth <= 760; $('.device').style.setProperty('--fit', small ? Math.min(1, box.clientWidth / 430) : Math.min(1, Math.max(0.5, (box.clientHeight - 44) / 932))); $('.device').style.setProperty('--tall', small ? Math.max(560, box.clientHeight / Math.min(1, box.clientWidth / 430)) + 'px' : '932px') }
+function fitPhone() {
+  const box = $('#app'), small = innerWidth <= 760, { style } = $('.device'), tall = current.watch ? 500 : 932
+  style.setProperty('--fit', small ? Math.min(1, box.clientWidth / 430) : Math.min(1, Math.max(0.5, (box.clientHeight - 44) / tall)))
+  style.setProperty('--tall', small && !current.watch ? Math.max(560, box.clientHeight / Math.min(1, box.clientWidth / 430)) + 'px' : tall + 'px')
+}
 
 // MARK: Reload when a file changes
 

@@ -26,7 +26,7 @@ final class FinnishTests: XCTestCase {
     }
 
     func testEveryTextIsInFinnish() throws {
-        for name in ["Localizable", "InfoPlist", "AppShortcuts"] {
+        for name in ["Localizable", "InfoPlist", "AppShortcuts", "../HuusholdWatch/AppShortcuts"] {
             for (key, entry) in try catalog(name) where entry["shouldTranslate"] as? Bool != false {
                 XCTAssertFalse(finnish(entry)?.isEmpty ?? true, "\(name): \(key)")
             }
@@ -47,7 +47,8 @@ final class FinnishTests: XCTestCase {
         let plugins = try XCTUnwrap(Bundle.main.builtInPlugInsURL)
         let widget = try XCTUnwrap(Bundle(url: plugins.appending(path: "HuusholdWidget.appex")))
         let share = try XCTUnwrap(Bundle(url: plugins.appending(path: "HuusholdShare.appex")))
-        for bundle in [Bundle.main, widget, share] {
+        let watch = try XCTUnwrap(Bundle(url: Bundle.main.bundleURL.appending(path: "Watch/HuusholdWatch.app")))
+        for bundle in [Bundle.main, widget, share, watch] {
             let fi = try XCTUnwrap(bundle.path(forResource: "fi", ofType: "lproj").flatMap(Bundle.init(path:)))
             XCTAssertEqual(fi.localizedString(forKey: "Tasks", value: nil, table: nil), "Tehtävät")
         }

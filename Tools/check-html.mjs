@@ -29,7 +29,7 @@ for (const [, name, hex] of read('Huushold/UI/Palette.swift').matchAll(/static l
 
 // Views written in Swift.
 const swift = new Map()
-for (const file of ['Huushold', 'HuusholdWidget', 'HuusholdShare'].flatMap(files).filter(f => f.endsWith('.swift')))
+for (const file of ['Huushold', 'HuusholdWidget', 'HuusholdShare', 'HuusholdWatch'].flatMap(files).filter(f => f.endsWith('.swift')))
   for (const [, name] of read(file).matchAll(/^\s*(?:(?:private|fileprivate|public|internal) )*struct (\w+)(?:<[^>]*>)?\s*:[^{]*\b(?:View|ViewModifier|ButtonStyle|Widget|WidgetBundle)\b/gm)) swift.set(name, file)
 
 /// Enough of a page to draw the phone as text.

@@ -1,0 +1,33 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "Add to ${applicationName}" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringSet" : {
+            "state" : "new",
+            "values" : [
+              "Add to ${applicationName}",
+              "Add something to ${applicationName}",
+              "Tell ${applicationName}",
+              "New in ${applicationName}"
+            ]
+          }
+        },
+        "fi" : {
+          "stringSet" : {
+            "state" : "needs_review",
+            "values" : [
+              "Lisää ${applicationName}",
+              "Lisää sovellukseen ${applicationName}",
+              "Kerro ${applicationName}",
+              "Uusi ${applicationName}"
+            ]
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}
