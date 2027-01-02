@@ -5,6 +5,7 @@ import WidgetKit
 @main
 struct HuusholdWidgets: WidgetBundle {
     var body: some Widget {
+        PlannerWidget()
         TodoWidget()
         NoteWidget()
     }
@@ -50,6 +51,18 @@ struct TodoProvider: TimelineProvider {
     }
     func getTimeline(in context: Context, completion: @escaping (Timeline<BoardEntry>) -> Void) {
         completion(BoardEntry.timeline())
+    }
+}
+
+// MARK: Tasks and calendar
+
+/// As wide as the Home Screen: the calendar beside the tasks, or above them in the large one.
+struct PlannerWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "planner", provider: TodoProvider()) { PlannerView(entry: $0) }
+            .configurationDisplayName(String(localized: "Tasks and calendar", bundle: AppLanguage.texts))
+            .description(String(localized: "Your household’s tasks and the next events in your calendars.", bundle: AppLanguage.texts))
+            .supportedFamilies([.systemMedium, .systemLarge])
     }
 }
 

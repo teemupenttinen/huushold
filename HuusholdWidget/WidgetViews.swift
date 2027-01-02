@@ -42,6 +42,35 @@ struct TodoView: View {
     }
 }
 
+struct PlannerView: View {
+    @Environment(\.widgetFamily) private var family
+    let entry: BoardEntry
+
+    var body: some View {
+        Group {
+            if let board = entry.board {
+                let large = family == .systemLarge
+                let layout = large ? AnyLayout(VStackLayout(spacing: 14)) : AnyLayout(HStackLayout(alignment: .top, spacing: 16))
+                let rows = board.todo(at: entry.date)
+                layout {
+                    EventsPanel(events: board.events(at: entry.date), wide: large, first: board.first, now: entry.date)
+                        // In the large one the tasks get the room the events leave.
+                        .fixedSize(horizontal: false, vertical: large)
+                    Panel(
+                        title: String(localized: "Tasks", bundle: AppLanguage.texts), count: rows.filter { $0.doneAt == nil }.count,
+                        link: WidgetBoard.todayURL, rows: rows, empty: "Nothing left to do", first: board.first, now: entry.date,
+                        narrow: !large)
+                }
+            } else {
+                Setup()
+            }
+        }
+        .widgetURL(WidgetBoard.todayURL)
+        .containerBackground(Color.snow, for: .widget)
+        .environment(\.locale, AppLanguage.locale)
+    }
+}
+
 struct NoteView: View {
     @Environment(\.widgetFamily) private var family
     let entry: BoardEntry
@@ -81,6 +110,8 @@ private struct Panel: View {
     let empty: LocalizedStringKey
     let first: String
     let now: Date
+    /// In half the width, rows have only their title, as in the small widget.
+    var narrow = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -102,7 +133,7 @@ private struct Panel: View {
                 ViewThatFits(in: .vertical) {
                     ForEach((1...min(rows.count, family == .systemLarge ? 10 : 4)).reversed(), id: \.self) { count in
                         VStack(alignment: .leading, spacing: 0) {
-                            ForEach(rows.prefix(count)) { PanelRow(row: $0, small: family == .systemSmall, first: first, now: now) }
+                            ForEach(rows.prefix(count)) { PanelRow(row: $0, small: narrow || family == .systemSmall, first: first, now: now) }
                         }
                     }
                 }
@@ -110,6 +141,97 @@ private struct Panel: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+}
+
+/// The next events, as many as fit.
+private struct EventsPanel: View {
+    /// Nil when no calendar is chosen.
+    let events: [WidgetBoard.Event]?
+    /// One line for each event, with who goes. Otherwise the time is under the title.
+    let wide: Bool
+    let first: String
+    let now: Date
+
+    var body: some View {
+        // Calendars are chosen on Home.
+        Link(destination: events == nil ? WidgetBoard.todayURL : WidgetBoard.calendarURL) {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Calendar").font(.display(20)).foregroundStyle(Color.ink).lineLimit(1)
+                if let events, !events.isEmpty {
+                    ViewThatFits(in: .vertical) {
+                        ForEach((1...min(events.count, wide ? 4 : 3)).reversed(), id: \.self) { count in
+                            VStack(alignment: .leading, spacing: wide ? 0 : 3) {
+                                ForEach(events.prefix(count)) { EventLine(event: $0, wide: wide, first: first, now: now) }
+                            }
+                        }
+                    }
+                } else {
+                    Text(events == nil ? "Choose calendars to see their events here" : "Nothing in the calendar.")
+                        .font(.nest(14, .regular)).foregroundStyle(Color.muted)
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).contentShape(Rectangle())
+        }
+    }
+}
+
+private struct EventLine: View {
+    let event: WidgetBoard.Event
+    let wide: Bool
+    let first: String
+    let now: Date
+
+    /// The time today, and the day too for what comes later.
+    private var when: String {
+        let time = event.start.formatted(Date.FormatStyle(date: .omitted, time: .shortened, locale: AppLanguage.locale))
+        if let day = laterDay(event.start, from: now) { return event.allDay ? day : "\(day) \(time)" }
+        if event.allDay { return String(localized: "All day", bundle: AppLanguage.texts) }
+        // Going on since an earlier day.
+        return event.start < Calendar.current.startOfDay(for: now) ? String(localized: "Today", bundle: AppLanguage.texts) : time
+    }
+
+    var body: some View {
+        HStack(spacing: 8) {
+            RoundedRectangle(cornerRadius: 1).fill(Color(rgb: event.rgb)).frame(width: 2, height: wide ? 18 : 30).widgetAccentable()
+            if wide {
+                title(15)
+                Spacer(minLength: 0)
+                time
+                HStack(spacing: -5) {
+                    ForEach(event.members, id: \.self) { InitialDisc(name: $0, first: $0 == first, size: 20) }
+                }
+            } else {
+                VStack(alignment: .leading, spacing: 0) {
+                    title(14)
+                    time
+                }
+            }
+        }
+        .frame(minHeight: wide ? 30 : nil)
+        .accessibilityElement(children: .combine)
+    }
+
+    private func title(_ size: CGFloat) -> some View {
+        Text(event.title).font(.nest(size, .regular)).foregroundStyle(Color.ink).lineLimit(1).privacySensitive()
+    }
+    private var time: some View {
+        Text(when).font(.nest(12, .regular)).foregroundStyle(Color.muted).lineLimit(1)
+    }
+}
+
+private func days(from now: Date, to date: Date) -> Int {
+    let calendar = Calendar.current
+    return calendar.dateComponents([.day], from: calendar.startOfDay(for: now), to: calendar.startOfDay(for: date)).day ?? 0
+}
+
+/// Tomorrow, a weekday or a date. Nil for today and before.
+private func laterDay(_ date: Date, from now: Date) -> String? {
+    switch days(from: now, to: date) {
+    case ...0: nil
+    case 1: String(localized: "Tomorrow", bundle: AppLanguage.texts)
+    case 2...6: date.formatted(.dateTime.weekday(.abbreviated).locale(AppLanguage.locale))
+    default: date.formatted(.dateTime.day().month(.abbreviated).locale(AppLanguage.locale))
     }
 }
 
@@ -125,15 +247,11 @@ private struct PanelRow: View {
     /// The day for a task, the room for a routine, the amount for an entry.
     private var detail: String {
         guard row.kind == .task, let due = row.due else { return row.detail }
-        let calendar = Calendar.current
-        let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: now), to: calendar.startOfDay(for: due)).day ?? 0
-        switch days {
-        case ..<0: return String(localized: "Overdue", bundle: AppLanguage.texts)
-        case 0: return due == calendar.startOfDay(for: due) ? String(localized: "Today", bundle: AppLanguage.texts) : due.formatted(Date.FormatStyle(date: .omitted, time: .shortened, locale: AppLanguage.locale))
-        case 1: return String(localized: "Tomorrow", bundle: AppLanguage.texts)
-        case 2...6: return due.formatted(.dateTime.weekday(.abbreviated).locale(AppLanguage.locale))
-        default: return due.formatted(.dateTime.day().month(.abbreviated).locale(AppLanguage.locale))
-        }
+        if let day = laterDay(due, from: now) { return day }
+        if days(from: now, to: due) < 0 { return String(localized: "Overdue", bundle: AppLanguage.texts) }
+        return due == Calendar.current.startOfDay(for: due)
+            ? String(localized: "Today", bundle: AppLanguage.texts)
+            : due.formatted(Date.FormatStyle(date: .omitted, time: .shortened, locale: AppLanguage.locale))
     }
 
     var body: some View {

@@ -1,4 +1,4 @@
-import Foundation
+import SwiftUI
 import WidgetKit
 
 /// Keeps the widgets' copy of the board up to date, and saves what was ticked in them.
@@ -75,6 +75,42 @@ enum WidgetFeed {
                 more: open.dropFirst(WidgetBoard.limit).filter { !$0.checked }.count)
         }
         return WidgetBoard(
-            first: store.board.household.first, todo: Array(tasks.prefix(WidgetBoard.limit)) + routines, notes: notes)
+            first: store.board.household.first, todo: Array(tasks.prefix(WidgetBoard.limit)) + routines, notes: notes,
+            events: events(store, now: now))
+    }
+
+    private struct Source: Equatable {
+        var revision: Int, selected: Set<String>, readable: Bool, sample: Bool, members: [String], day: Date
+    }
+    /// The board is copied on every change to it, also while typing, so the calendars are read again only when they
+    /// or the day have changed.
+    private static var read: (source: Source, events: [WidgetBoard.Event]?)?
+
+    /// The coming month, for an iPhone where the app isn't opened for a while.
+    private static func events(_ store: NestStore, now: Date) -> [WidgetBoard.Event]? {
+        let feed = CalendarFeed.shared
+        let day = Calendar.current.startOfDay(for: now)
+        let source = Source(
+            revision: feed.revision, selected: feed.selected, readable: feed.canRead, sample: store.demo,
+            members: [store.me, store.partner], day: day)
+        if let read, read.source == source { return read.events }
+        var events: [WidgetBoard.Event]?
+        if feed.isSetUp(sample: store.demo) {
+            let end = Calendar.current.date(byAdding: .day, value: 30, to: day)!
+            events = feed.events(from: day, to: end, members: source.members, sample: store.demo)
+                .sorted { $0.start < $1.start }.prefix(WidgetBoard.limit)
+                .map { event in
+                    WidgetBoard.Event(
+                        id: event.id, title: event.title, start: event.start, end: event.end, allDay: event.allDay,
+                        members: event.members, rgb: rgb(event.color))
+                }
+        }
+        read = (source, events)
+        return events
+    }
+
+    private static func rgb(_ color: Color) -> Int {
+        let color = color.resolve(in: EnvironmentValues())
+        return [color.red, color.green, color.blue].reduce(0) { $0 << 8 | Int((min(max($1, 0), 1) * 255).rounded()) }
     }
 }

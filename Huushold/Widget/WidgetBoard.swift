@@ -1,7 +1,8 @@
 import Foundation
 
 /// What the widgets show: a small copy of the household part of the board, which the app writes and the
-/// widgets read. Private items are never in it, since anyone can see a Home or Lock Screen.
+/// widgets read. Private items are never in it, since anyone can see a Home or Lock Screen. Events come from
+/// the calendars chosen on this iPhone, without their places and notes.
 struct WidgetBoard: Codable, Equatable {
     enum Kind: String, Codable { case task, routine, item }
 
@@ -35,14 +36,40 @@ struct WidgetBoard: Codable, Equatable {
         var url: URL { URL(string: "huushold://list/\(id.uuidString)")! }
     }
 
+    /// An event from a calendar chosen on this iPhone.
+    struct Event: Codable, Equatable, Identifiable {
+        var id: String
+        var title: String
+        var start: Date
+        var end: Date
+        var allDay = false
+        /// The household members invited.
+        var members: [String] = []
+        /// The calendar's color.
+        var rgb = 0xFFA17D
+    }
+
     static let limit = 40
     static let lingers: TimeInterval = 10
     static let todayURL = URL(string: "huushold://today")!
+    static let calendarURL = URL(string: "huushold://calendar")!
 
     /// The household's first member, whose initial has the warm color.
     var first: String
     var todo: [Row]
     var notes: [Note]
+    /// What's coming up. Nil when no calendar is chosen on this iPhone.
+    var events: [Event]? = nil
+
+    /// What isn't over yet, day by day, with all-day events first. One that's already going on counts as today's.
+    func events(at now: Date) -> [Event]? {
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: now)
+        func day(_ event: Event) -> Date { max(today, calendar.startOfDay(for: event.start)) }
+        return events?.filter { $0.end > now }.sorted {
+            (day($0), $0.allDay ? 0 : 1, $0.start) < (day($1), $1.allDay ? 0 : 1, $1.start)
+        }
+    }
 
     /// What to do at a moment: overdue and today's tasks, routines whose turn it is, the coming week,
     /// tasks without a date, and then what's further ahead.
@@ -71,12 +98,13 @@ struct WidgetBoard: Codable, Equatable {
         return todo.filter { $0.doneAt == nil && ($0.due ?? .distantFuture) < tomorrow }.count
     }
 
-    /// When what's shown changes by itself: a ticked row leaves, or a new day starts.
+    /// When what's shown changes by itself: a ticked row leaves, an event ends, or a new day starts.
     func moments(after now: Date) -> [Date] {
         let ticked = (todo + notes.flatMap(\.rows)).compactMap(\.doneAt).map { $0.addingTimeInterval(Self.lingers) }
         let today = Calendar.current.startOfDay(for: now)
         let days = (1...3).compactMap { Calendar.current.date(byAdding: .day, value: $0, to: today) }
-        return [now] + Set(ticked + days).filter { $0 > now }.sorted()
+        let ends = (events ?? []).map(\.end).filter { $0 < days.last ?? now }
+        return [now] + Set(ticked + days + ends).filter { $0 > now }.sorted()
     }
 
     /// Show a tick right away, before the app has saved it.
@@ -105,7 +133,22 @@ struct WidgetBoard: Codable, Equatable {
                     (String(localized: "Coffee beans", bundle: AppLanguage.texts), "500 g"), (String(localized: "Rye bread", bundle: AppLanguage.texts), ""),
                 ]
                     .map { Row(kind: .item, id: UUID(), title: $0.0, detail: $0.1) })
+        ],
+        events: [
+            Event(
+                id: "concert", title: String(localized: "Ella’s winter concert", bundle: AppLanguage.texts),
+                start: .now.addingTimeInterval(3600), end: .now.addingTimeInterval(7200), members: ["Anna", "Mikko"]),
+            Event(
+                id: "dinner", title: String(localized: "Dinner at Liisa’s", bundle: AppLanguage.texts),
+                start: sampleDay(2).addingTimeInterval(18.5 * 3600), end: sampleDay(2).addingTimeInterval(21 * 3600), members: ["Anna", "Mikko"]),
+            Event(
+                id: "cottage", title: String(localized: "Cottage weekend", bundle: AppLanguage.texts),
+                start: sampleDay(4), end: sampleDay(6), allDay: true, members: ["Anna", "Mikko"]),
         ])
+
+    private static func sampleDay(_ days: Int) -> Date {
+        Calendar.current.date(byAdding: .day, value: days, to: Calendar.current.startOfDay(for: .now))!
+    }
 }
 
 /// Something ticked, or unticked, in a widget.

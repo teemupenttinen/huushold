@@ -254,6 +254,8 @@ group('Starting', () => {
 group('Outside the app', () => {
   const special = name => app => { app.special = SPECIAL[name] }
   screen('widgets', 'Home Screen widgets', 'TodoView NoteView Panel PanelRow', special('widgets'))
+  screen('widgets-planner', 'Tasks and calendar widget', 'PlannerView EventsPanel EventLine', special('widgetsPlanner'))
+  screen('widgets-planner-empty', 'Tasks and calendar, no calendar or nothing to show', 'PlannerView EventsPanel', special('widgetsPlannerEmpty'))
   screen('widgets-large', 'Large, and nothing to show', 'TodoView Setup', special('widgetsLarge'))
   screen('lock', 'Lock Screen widgets', 'LockList', special('lock'))
   const notice = kind => (app, store) => { sampleGuides(store); samplePlan(store); app.local.notice = { kind, did: '' }; app.special = SPECIAL.notice }
@@ -503,7 +505,7 @@ const PARTS = {
   InitialDisc: 'avatar', Tick: 'tickMark', CapsuleActionStyle: 'primary', LittleButton: 'little', SectionLinkLabel: 'heading', LinkHeading: 'linkHeading', RowText: 'rowText',
 }
 /// Swift types that show nothing of their own.
-const NOT_SCREENS = ['HuusholdWidgets', 'TodoWidget', 'NoteWidget', 'NoteWidgetIntent']
+const NOT_SCREENS = ['HuusholdWidgets', 'TodoWidget', 'PlannerWidget', 'NoteWidget', 'NoteWidgetIntent']
 
 /// Puts an app into a screen.
 function show(app, { set }) {
