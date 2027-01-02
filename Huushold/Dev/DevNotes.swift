@@ -151,7 +151,7 @@ extension DevNotes {
             switch defaults.string(forKey: "ask.source") ?? "local" {
             case "key": "my OpenAI key (\(defaults.string(forKey: "openai.model") ?? "default model"))"
             case "plan": "ChatGPT plan"
-            default: "on this iPhone"
+            default: HomeClaude.shared.answers ? "Claude at home" : "on this iPhone"
             }
         return "App \(version) (\(build)) · iOS \(UIDevice.current.systemVersion) · \(model) · Data: \(data) · Ask: \(ask)"
     }
@@ -171,12 +171,25 @@ extension NestStore {
             case .tasks: parts.append("Tasks")
             case .dates: parts.append("Dates")
             case .archive: parts.append("Archive")
+            case .duties: parts.append("Responsibilities")
+            case .duty(let id): parts.append("Responsibility “\(board.duties[id: id]?.title ?? "deleted")”")
+            case .letters: parts.append("Messages")
+            case .letter(let id): parts.append("Message “\(board.letters[id: id]?.name ?? "deleted")”")
+            case .plan: parts.append("Cleaning plan")
+            case .laundry: parts.append("Laundry")
+            case .weeks: parts.append("Weeks")
+            case .homeDetails: parts.append("Home details")
+            case .members: parts.append("Members")
+            case .display: parts.append("Display")
+            case .homeAI: parts.append("Home AI")
             }
         }
         if showSettings { parts.append("Settings") }
         if showConnection { parts.append("ChatGPT connection") }
         if showCapture { parts.append("Quick capture") }
         if showWeekly { parts.append("Weekly check-in") }
+        if showWeekHelp { parts.append("This week") }
+        if let full { parts.append("\(full)") }
         if let chat {
             var name = "Ask Huushold"
             if let id = chat.list, let list = board.lists[id: id] { name += " about note “\(list.title)”" }

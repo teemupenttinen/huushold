@@ -90,12 +90,59 @@ extension Board {
             ] + packed.map { ListItem(title: $0, section: String(localized: "Essentials"), checked: true) })
         b.lists = [groceries, lapland, christmas, schedule, past]
         b.memories = [Memory(text: String(localized: "Pack the car charger for road trips."), source: String(localized: "Summer cabin · Mikko"))]
+        b.duties = [
+            Duty(
+                title: String(localized: "Daycare and school"), icon: "backpack", owner: "Anna",
+                about: String(localized: "Messages, absences, meetings and forms."),
+                pieces: [String(localized: "Read this week’s messages"), String(localized: "Tell them about absences")]),
+            Duty(
+                title: String(localized: "Ella’s clothes"), icon: "tshirt", owner: "Anna",
+                about: String(localized: "Sizes, what’s missing, buying, and passing on what’s too small."),
+                pieces: [String(localized: "Measure Ella’s height and feet"), String(localized: "Take the small ones to the flea market")],
+                know: String(localized: "Size 128, shoes 32.")),
+            Duty(
+                title: String(localized: "Cleaning"), icon: "sparkles", owner: "Mikko",
+                about: String(localized: "The routines under Household.")),
+        ]
         let calendar = Day.calendar
         func ahead(_ days: Int) -> String { Day.text(calendar.date(byAdding: .day, value: days, to: .now)!) }
         b.dates = [
             KeyDate(title: String(localized: "Ella’s birthday"), day: Day.text(calendar.date(byAdding: .year, value: -8, to: Day.date(ahead(20))!)!), notes: String(localized: "Likes skating and horses. Wears size 128.")),
             KeyDate(title: String(localized: "Car inspection"), kind: .inspection, day: ahead(27), lead: 30),
             KeyDate(title: String(localized: "Mikko’s passport"), kind: .passport, day: ahead(84), years: 5, lead: 90),
+        ]
+        // Without end days, as those would also be among the dates to remember.
+        b.affairs = [
+            Affair(
+                group: .insurance, title: String(localized: "Home insurance"), company: String(localized: "Insurance company"), price: 264, yearly: true,
+                owner: "Mikko"),
+            Affair(group: .bill, title: String(localized: "Electricity"), company: String(localized: "Electricity company"), price: 74, owner: "Mikko", auto: true),
+            Affair(group: .contract, title: String(localized: "Home internet"), company: String(localized: "Operator"), price: 30, owner: "Anna", auto: true),
+        ]
+        b.people = [
+            Person(
+                name: "Ella",
+                facts: [
+                    .init(name: String(localized: "School or daycare"), value: String(localized: "First grade")),
+                    .init(name: String(localized: "Allergies"), value: String(localized: "Nuts")),
+                    .init(name: String(localized: "Size"), value: "128"),
+                ])
+        ]
+        b.letters = [
+            Letter(
+                to: String(localized: "Daycare"), about: String(localized: "Ella’s meeting"), by: "Anna",
+                ideas: [
+                    Letter.Idea(who: "Anna", text: String(localized: "Tuesday afternoon works for both of us")),
+                    Letter.Idea(who: "Mikko", text: String(localized: "Thursday doesn’t work")),
+                ])
+        ]
+        b.laundry = Laundry(owner: "Anna", days: [1, 3, 5])
+        // Two and three weeks ago.
+        let monday = WeekDone.start(of: .now)
+        func week(_ back: Int) -> String { Day.text(calendar.date(byAdding: .day, value: -7 * back, to: monday)!) }
+        b.weeks = [
+            WeekRecord(id: week(2), lit: [0, 1, 3, 6], moment: String(localized: "Skating together after daycare")),
+            WeekRecord(id: week(3), lit: [2, 5]),
         ]
         return b
     }

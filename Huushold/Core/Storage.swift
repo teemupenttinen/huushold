@@ -98,6 +98,9 @@ enum BoardCodec {
         case history(HistoryEntry)
         case eventComment(EventComment)
         case date(KeyDate)
+        // Not named `area`, which rows from earlier versions still are.
+        case duty(Duty), letter(Letter), affair(Affair), person(Person), weekNote(WeekNote), week(WeekRecord)
+        case laundry(Laundry), setup(HomeSetup)
 
         var identity: (String, Bool) {
             switch self {
@@ -111,6 +114,14 @@ enum BoardCodec {
             case .history(let h): ("history-\(h.id)", h.personal)
             case .eventComment(let c): ("event-comment-\(c.id)", false)
             case .date(let d): ("date-\(d.id)", d.personal)
+            case .duty(let d): ("duty-\(d.id)", false)
+            case .letter(let l): ("letter-\(l.id)", false)
+            case .affair(let a): ("affair-\(a.id)", false)
+            case .person(let p): ("person-\(p.id)", false)
+            case .weekNote(let w): ("weeknote-\(w.id)", false)
+            case .week(let w): ("week-\(w.id)", false)
+            case .laundry: ("laundry", false)
+            case .setup: ("setup", false)
             }
         }
 
@@ -127,6 +138,14 @@ enum BoardCodec {
         pieces += board.history.map(Piece.history)
         pieces += board.eventComments.map(Piece.eventComment)
         pieces += board.dates.map(Piece.date)
+        pieces += board.duties.map(Piece.duty)
+        pieces += board.letters.map(Piece.letter)
+        pieces += board.affairs.map(Piece.affair)
+        pieces += board.people.map(Piece.person)
+        pieces += board.weekNotes.map(Piece.weekNote)
+        pieces += board.weeks.map(Piece.week)
+        if let laundry = board.laundry { pieces.append(.laundry(laundry)) }
+        if let setup = board.setup { pieces.append(.setup(setup)) }
         // Decode the previous lists and positions once.
         var knownLists = Set<UUID>()
         var positions = [String: Double]()
@@ -218,6 +237,14 @@ enum BoardCodec {
             case .history(let h): board.history.append(h)
             case .eventComment(let c): board.eventComments.append(c)
             case .date(let d): board.dates.append(d)
+            case .duty(let d): board.duties.append(d)
+            case .letter(let l): board.letters.append(l)
+            case .affair(let a): board.affairs.append(a)
+            case .person(let p): board.people.append(p)
+            case .weekNote(let w): board.weekNotes.append(w)
+            case .week(let w): board.weeks.append(w)
+            case .laundry(let l): board.laundry = l
+            case .setup(let s): board.setup = s
             }
         }
         guard hasHousehold else { throw CloudIssue.invalidRow }
@@ -233,6 +260,12 @@ enum BoardCodec {
         board.history.sort { $0.at > $1.at }
         board.eventComments.sort { $0.comment.created < $1.comment.created }
         board.dates.sort { $0.added < $1.added }
+        board.duties.sort { $0.created < $1.created }
+        board.letters.sort { $0.created > $1.created }
+        board.affairs.sort { $0.added < $1.added }
+        board.people.sort { $0.added < $1.added }
+        board.weekNotes.sort { $0.at < $1.at }
+        board.weeks.sort { $0.id > $1.id }
         board.tasks.sort { $0.created < $1.created }
         board.routines.sort { $0.title < $1.title }
         return board

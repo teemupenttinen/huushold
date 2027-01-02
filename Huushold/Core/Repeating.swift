@@ -71,6 +71,11 @@ extension NestTask {
         next.autoDone = nil
         next.thankedBy = nil
         next.comments = nil
+        // Help and waiting were about this round.
+        next.waiting = nil
+        next.doing = nil
+        next.why = nil
+        if let helping { (next.owner, next.helping) = (helping, nil) }
         for index in next.steps.indices { next.steps[index].tick(false, by: "") }
         return next
     }

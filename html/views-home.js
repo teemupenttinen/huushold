@@ -13,7 +13,8 @@ PAGES.home = () => {
   const today = now(), events = store.eventsOn(today)
   return scroll('home', `<div class="page edge"><div class="v gap">
     ${pageHeader(upper(fmt(today, 'weekday')), fmt(today, 'dayMonth'))}
-    ${when(store.shared.length, () => `<button class="h g14 m44" style="width:100%" ${tap(() => A.present('review', { item: store.shared[0] }), 'shared.waiting')}><span class="w22 violet">${icon('tray.and.arrow.down', 17)}</span><span class="v g2 grow"><span class="s16 w4">${store.shared.length === 1 ? T('1 thing to review') : T('%lld things to review', store.shared.length)}</span><span class="detail one">${esc(headline(store.shared[0]))}</span></span><span class="faint">${icon('chevron.right', 12, '', 2.2)}</span></button>`)}
+    ${dayHome(store)}${laundryHome(store)}${letterAsks(store)}${recapHome(store)}${helpHome(store)}
+    ${when(store.shared.length, () => `<button class="h g14 m44" style="width:100%" ${tap(() => store.shared[0].dump ? openDump(A, { item: store.shared[0] }) : A.present('review', { item: store.shared[0] }), 'shared.waiting')}><span class="w22 violet">${icon('tray.and.arrow.down', 17)}</span><span class="v g2 grow"><span class="s16 w4">${store.shared.length === 1 ? T('1 thing to review') : T('%lld things to review', store.shared.length)}</span><span class="detail one">${esc(headline(store.shared[0]))}</span></span><span class="faint">${icon('chevron.right', 12, '', 2.2)}</span></button>`)}
     <div class="v">${linkHeading(L('Calendar'), () => store.path.push({ name: 'calendar' }), 'calendar.open', L('Add event'), () => A.present('event', {}), 'event.add')}
       ${!store.calendarReady ? chooseCalendars() : events.length ? each(events, eventRow) : `<div class="m36 h s15 w4 muted">${T('No events today')}</div>`}</div>
     <div class="v">
@@ -28,7 +29,7 @@ PAGES.home = () => {
 }
 
 function homeRoutine(routine, done) {
-  return `<div class="h g14">${tickButton(done, routine.title, () => A.store.finishRoutine(routine), { off: done, id: 'routine.tick' })}<button class="h g14 grow" style="min-height:46px" ${tap(() => A.present('routine', { id: routine.id }), 'routine.open')}><span class="title grow ${done ? 'muted' : ''}">${esc(routine.title)}</span><span class="s14 w4 muted num fix">${T('%lld min', routine.minutes)}</span>${done ? '' : avatar(routine.owner)}</button></div>`
+  return `<div class="h g14">${tickButton(done, routine.title, () => A.store.finishRoutine(routine), { off: done, id: 'routine.tick' })}<button class="h g14 grow" style="min-height:46px" ${tap(() => A.present(routineSheet(A.store), { id: routine.id }), 'routine.open')}><span class="title grow ${done ? 'muted' : ''}">${esc(routine.title)}</span><span class="s14 w4 muted num fix">${T('%lld min', routine.minutes)}</span>${done ? '' : avatar(routine.owner)}</button></div>`
 }
 
 function taskDetailToday(task) {
@@ -42,30 +43,30 @@ function taskRow(task, onHome = false) {
   const heart = !recent ? '' : canThank(task, store.partner) ? `<button class="tick muted" style="width:32px" aria-label="${T('Thank %@', store.partner)}" ${tap(() => store.thank(task.id), 'task.thank')}>${icon('heart', 17)}</button>` : task.thankedBy && task.completedBy ? `<span class="tick violet" style="width:32px">${icon('heart.fill', 17)}</span>` : ''
   return swipeRow('task' + task.id, [{ t: L('Delete'), icon: 'trash', on: () => store.deleteTask(task.id), id: 'task.delete' }], `<div class="row">${tickButton(done, task.title, () => done ? store.reopen(task.id) : store.complete(task), { id: 'task.tick' })}<button class="grow" ${tap(() => store.path.push({ name: 'task', id: task.id }), 'task.open')}>${rowText({ title: task.title, detail, owner: doer(task), done, trailing: onHome ? '' : taskDetailToday(task) })}</button>${heart}</div>`)
 }
-/// The row being typed in: Return starts the next one, and an empty row ends it.
-function newTaskField(s, owner = null) {
+/// The row being typed in: Return starts the next one, and an empty row ends it. `duty` is the responsibility it's for.
+function newTaskField(s, owner = null, duty = null) {
   const { store } = A
-  const save = () => { const title = s.draft.trim(); s.draft = ''; if (!title) return null; const task = newTask(title, owner ?? store.me); store.board.tasks.push(task); return task }
+  const save = () => { const title = s.draft.trim(); s.draft = ''; if (!title) return null; const task = newTask(title, owner ?? store.me, { duty }); store.board.tasks.push(task); return task }
   const end = () => { save(); s.line = null }
-  return `<div class="h g14" style="min-height:52px">${tickMark(false)}${field({ k: 'newtask', id: 'newtask.field', value: s.draft, hint: L('New task'), cls: 's17', on: v => { s.draft = v }, enter: () => { save() ? A.focus = 'newtask' : end() }, blur: end, empty: end })}${owner ? avatar(owner) : ''}${when(s.draft.trim(), () => `<button class="violet" aria-label="${T('Details')}" ${tap(() => { const task = save(); s.line = null; if (task) store.path.push({ name: 'task', id: task.id }) }, 'newtask.details')}>${icon('info.circle', 20)}</button>`)}</div>`
+  return `<div class="h g14" style="min-height:52px">${tickMark(false)}${field({ k: 'newtask', id: 'newtask.field', value: s.draft, hint: L('New task'), cls: 's17', on: v => { s.draft = v }, enter: () => { save() ? A.focus = 'newtask' : end() }, blur: end, empty: end })}${owner ? avatar(owner) : ''}${when(s.draft.trim(), () => `<button class="violet" aria-label="${T('Details')}" ${tap(() => { const task = save(); s.line = null; if (task) A.push('task', task.id) }, 'newtask.details')}>${icon('info.circle', 20)}</button>`)}</div>`
 }
 function taskBars() {
   const { store } = A, finished = store.finished && store.find('task', store.finished)
-  return `<div class="bars">${when(store.removedTask, () => undoBar(L('“%@” deleted', store.removedTask.task.title), () => store.undoRemovedTask(), 'tasks.undo'))}${when(finished, () => undoBar(L('“%@” done', finished.title), () => store.reopen(finished.id), 'tasks.reopen'))}</div>`
+  return `<div class="bars">${when(store.removedTask, () => undoBar(L('“%@” deleted', store.removedTask.task.title), () => store.undoRemovedTask(), 'tasks.undo'))}${when(finished, () => undoBar(L('“%@” done', finished.title), () => store.reopen(finished.id), 'tasks.reopen'))}${when(store.savedDump, () => undoBar(store.savedDump.items.length === 1 ? L('1 thing saved') : L('%lld things saved', store.savedDump.items.length), () => undoDump(store), 'dump.undo'))}</div>`
 }
 
 // MARK: Suggestions (AheadSection in DatesView.swift)
 
 function aheadSection() {
   const { store } = A, app = A, { ahead, prefs } = store, list = store.suggestions, s = A.state('ahead', { refreshed: false })
-  const intro = !store.introduced && !prefs.tailored && !store.board.dates.length && !list.length
-  const offers = !!AI.route(store) && !prefs.tailored && !store.aiOffered
-  const refresh = `<button class="h g6 m44 s14 ${ahead.writing ? 'muted' : 'violet'}" ${ahead.writing ? 'disabled' : ''} aria-label="${T('Refresh suggestions')}" ${tap(() => { s.refreshed = true; prefs.tailored ? AI.lookAhead(app) : store.lookAgain() }, 'ahead.refresh')}>${ahead.writing ? '' : icon('arrow.clockwise', 13, '', 2)}${ahead.writing ? T('Looking…') : T('Refresh')}</button>`
+  const intro = !store.introduced && !AI.tailored(store) && !store.board.dates.length && !list.length
+  const offers = !!AI.route(store) && !AI.tailored(store) && !(AI.atHome(store) ? store.prefs.homeAhead !== null : store.aiOffered)
+  const refresh = `<button class="h g6 m44 s14 ${ahead.writing ? 'muted' : 'violet'}" ${ahead.writing ? 'disabled' : ''} aria-label="${T('Refresh suggestions')}" ${tap(() => { s.refreshed = true; AI.tailored(store) ? AI.lookAhead(app) : store.lookAgain() }, 'ahead.refresh')}>${ahead.writing ? '' : icon('arrow.clockwise', 13, '', 2)}${ahead.writing ? T('Looking…') : T('Refresh')}</button>`
   return `<div class="v">${heading(L('Suggestions'), refresh)}
     ${when(ahead.done, () => `<div class="h base g12" style="padding-bottom:12px"><span class="w22 muted">${icon('checkmark', 14, '', 2)}</span><span class="grow s15 w4 muted">${esc(ahead.done.text)}</span><button class="violet s15 m44" ${tap(() => { const { undo } = ahead.done; ahead.done = null; undo() }, 'ahead.undo')}>${T('Undo')}</button></div>`)}
-    ${when(!list.length, () => ahead.writing ? `<div class="h g10 m44 s15 w4 muted">${spinner}${T('Seeing what’s coming…')}</div>` : `<div class="h s15 w4 muted" style="min-height:36px">${T('No suggestions')}</div>`)}
+    ${helpAhead(store)}${when(!list.length && !helpful(store).length && !heavyRoutines(store).length, () => ahead.writing ? `<div class="h g10 m44 s15 w4 muted">${spinner}${T('Seeing what’s coming…')}</div>` : `<div class="h s15 w4 muted" style="min-height:36px">${T('No suggestions')}</div>`)}
     <div class="v g4">${each(list, aheadCard)}</div>
-    ${when(s.refreshed && prefs.tailored && !ahead.writing && ahead.problem, () => `<p class="detail">${T('The last try didn’t work. %@', ahead.problem)}</p>`)}
+    ${when(s.refreshed && AI.tailored(store) && !ahead.writing && ahead.problem, () => `<p class="detail">${T('The last try didn’t work. %@', ahead.problem)}</p>`)}
     ${when(intro && !ahead.writing, () => `<div class="panel v g12" style="margin-top:8px"><p class="s15 w4 muted">${T('Save birthdays, the car inspection, insurance renewals and passports. Huushold brings each one up early enough to act on.')}</p><div class="h g8">${little(L('Add a date'), () => A.present('date', {}), { dark: true })}${little(L('Not now'), () => { store.introduced = true })}</div></div>`)}
     ${when(offers, () => `<button class="h g8 violet s15 m44" style="margin-top:4px" ${tap(aheadConsent, 'ahead.ai')}>${icon('sparkles', 15)}${T('Let AI suggest things for us')}</button>`)}</div>`
 }
@@ -74,7 +75,7 @@ function aheadConsent() {
   alertBox({
     title: L('Let %@ suggest things for you?', service),
     text: L('Once a day and when you open the app with new tasks, Huushold sends %@ your tasks, notes, archived notes, routines, memory and dates. It also sends how often tasks were put off and groceries bought, which suggestions you took or turned down, and the next four months of the calendars you chose. Nothing changes until you tap a suggestion. You can turn this off under Dates to remember.', service),
-    buttons: [{ t: L('Not now'), on: () => { store.aiOffered = true } }, { t: L('Continue'), main: true, on: () => { store.prefs.tailored = store.aiOffered = true; AI.lookAhead(app) } }],
+    buttons: [{ t: L('Not now'), on: () => { if (!AI.atHome(store)) store.aiOffered = true; else store.prefs.homeAhead ??= false } }, { t: L('Continue'), main: true, on: () => { AI.tailor(store, true); if (!AI.atHome(store)) store.aiOffered = true; AI.lookAhead(app) } }],
   })
 }
 function aheadCard(s) {
@@ -123,6 +124,8 @@ PAGES.task = ({ id }, { back, key }) => {
   const taskAdd = (title, ic, on, tid) => `<button class="h g12" style="min-height:50px;width:100%" ${tap(on, tid)}><span class="w22 muted">${icon(ic, 17)}</span><span class="grow s16 w4">${esc(title)}</span><span class="violet">${icon('plus', 17)}</span></button>`
   return navBar({ back, end: finish + iconButton('ellipsis', L('Task options'), options, { id: 'task.options' }) }) + scroll(key, `<div class="page edge v g22">
     <div class="v g12"><h1 class="t-page">${esc(task.title)}</h1><div class="h wrap s14 w4 muted" style="gap:6px 18px"><span class="h g7">${avatar(task.owner)}<span>${T('Assigned to')}</span><b class="w5 ink">${esc(task.owner)}</b></span>${when(task.due, () => `<span class="h g6">${icon('calendar', 14)}${esc(dueDay(task.due))} ${esc(fmt(task.due, 'time'))}</span>`)}${when(rhythm(task), () => `<span class="h g6">${icon('repeat', 14)}${esc(rhythmName(rhythm(task)))}</span>`)}</div>${when(done, () => taskCredit(task))}</div>
+    ${helpTask(store, task)}
+    ${taskLetter(store, task)}
     <div class="v"><div class="line"></div>
       ${task.notes || s.adding === 'notes' || s.describing ? `<div style="padding:12px 0;min-height:50px">${field({ k: 'description', id: 'task.description', multi: true, value: s.describing ? s.notes : task.notes, hint: L('Add a description'), focus: () => { s.describing = true; s.notes = task.notes }, on: v => { s.notes = v }, blur: saveNotes })}</div>` : taskAdd(L('Add a description'), 'text.alignleft', () => { s.adding = 'notes'; s.describing = true; s.notes = ''; A.focus = 'description' }, 'task.describe')}
       <div class="line"></div>
@@ -147,9 +150,10 @@ SHEETS.task = { view: ({ id }, sheet) => {
   const t = s.task, common = ['', 'd1', 'd7', 'd14', 'm1', 'm12'], value = rhythm(t)
   const choices = [...common, ...(value[0] === 'm' && !common.includes(value) ? [value] : [])]
   if (value[0] === 'd' && !common.includes(value)) s.custom = true
-  return formSheet(sheet.id, { title: L('Edit task'), save: { t: L('Save'), off: !t.title.trim(), on: () => Object.assign(task, t) }, form: cells([
+  return formSheet(sheet.id, { title: L('Edit task'), save: { t: L('Save'), off: !t.title.trim(), on: () => { if (t.owner !== task.owner) t.helping = null; Object.assign(task, t) } }, form: cells([
     cellField({ k: 'title', value: t.title, hint: L('Title'), on: v => { t.title = v } }), cellField({ k: 'notes', value: t.notes, hint: L('Description'), multi: true, rows: 3, on: v => { t.notes = v } }),
     cellPicker(L('Owner'), [[store.me, store.me], [store.partner, store.partner]], t.owner, v => { t.owner = v }),
+    store.board.duties.length && cellPicker(L('Responsibility'), [[null, L('None')], ...store.board.duties.map(a => [a.id, a.title])], areaOf(store, t.duty)?.id ?? null, v => { t.duty = v }, { id: 'task.duty' }),
     cellPicker(L('Note'), [[null, L('None')], ...store.board.lists.filter(l => !l.archived || l.id === t.listID).map(l => [l.id, l.title])], t.listID, v => { t.listID = v }),
     cellToggle(L('Set a due date'), t.due, on => { t.due = on ? nextHour() : null }, { id: 'task.due' }), t.due && cellDate(L('Due'), 'due', t.due, v => { t.due = v }),
   ]) + when(!t.completed, () => cells([
@@ -223,7 +227,7 @@ PAGES.dates = (route, { back, key }) => {
   return navBar({ back }) + scroll(key, `<div class="page edge v gap"><div class="v g4"><h1 class="t-page">${T('Dates')}</h1><p class="s14 w4 muted">${T('Huushold brings these up on Home early enough to act on.')}</p></div>
     <div class="v">${each(coming, i => line(KINDS[i.kind].icon, i.title, [i.turns != null && L('Turns %lld', i.turns), upper(distance(between(now(), i.date))), i.source.date ? i.skipped && L('Not needed this time') : i.source.memory ? L('From a memory') : L('From your calendar')].filter(Boolean).join(' · '), i.date, open(i), 'dates.row'))}${addRow(L('Add a date'), () => A.present('date', {}), 'dates.add')}</div>
     ${when(past.length, () => `<div class="v">${heading(L('Passed'))}${each(past, i => line(KINDS[i.kind].icon, i.title, L('Change the date to use it again'), dayDate(i.day), () => A.present('date', { id: i.id })))}</div>`)}
-    <div class="v g8">${when(ai, () => `<button class="h" style="min-height:44px" ${tap(() => store.prefs.tailored ? store.prefs.tailored = false : aheadConsent(), 'dates.ai')}><span class="grow">${T('Daily suggestions from %@', AI.service(store))}</span><span class="toggle ${store.prefs.tailored ? 'on' : ''}"></span></button>${when(store.prefs.tailored && store.ahead.problem, () => `<p class="detail">${T('The last try didn’t work. %@', store.ahead.problem)}</p>`)}${when(store.prefs.tailored, () => `<div class="h g10">${little(store.ahead.writing ? L('Looking…') : L('Look again now'), () => AI.lookAhead(app), { off: store.ahead.writing, id: 'dates.again' })}${store.ahead.writing ? spinner : ''}</div>`)}`)}
+    <div class="v g8">${when(ai, () => `<button class="h" style="min-height:44px" ${tap(() => AI.tailored(store) ? AI.tailor(store, false) : aheadConsent(), 'dates.ai')}><span class="grow">${T('Daily suggestions from %@', AI.service(store))}</span><span class="toggle ${AI.tailored(store) ? 'on' : ''}"></span></button>${when(AI.tailored(store) && store.ahead.problem, () => `<p class="detail">${T('The last try didn’t work. %@', store.ahead.problem)}</p>`)}${when(AI.tailored(store), () => `<div class="h g10">${little(store.ahead.writing ? L('Looking…') : L('Look again now'), () => AI.lookAhead(app), { off: store.ahead.writing, id: 'dates.again' })}${store.ahead.writing ? spinner : ''}</div>`)}`)}
       <p class="detail">${ai ? T('Once a day Huushold checks your tasks, notes, memory and calendar for what’s missing, what’s stuck and what’s coming up. You get up to three suggestions a day. Nothing changes until you tap one.') : T('Connect OpenAI in Household settings to get suggestions of things to add or do, from your notes, tasks and calendar.')}</p></div></div>`)
 }
 
@@ -261,7 +265,7 @@ SHEETS.capture = { view: ({ said }, sheet) => {
     s.working = null
     app.run(() => {})
   }
-  const begin = () => store.prefs.agreed ? sort() : alertBox({ title: L('Let OpenAI manage your household?'), text: L('Huushold sends what you capture, any photos, and your tasks, notes, routines and memory to OpenAI. It then files everything right away and shows each change with Undo.'), buttons: [cancelButton(), { t: L('Continue'), main: true, on: () => { store.prefs.agreed = true; sort() } }] })
+  const begin = () => AI.agreed(store) ? sort() : alertBox({ title: L('Let %@ manage your household?', AI.service(store)), text: L('Huushold sends what you capture, any photos, and your tasks, notes, routines and memory to %@. It then files everything right away and shows each change with Undo.', AI.service(store)), buttons: [cancelButton(), { t: L('Continue'), main: true, on: () => { AI.agree(store); sort() } }] })
   if (said && ai && !s.started && !A.frame) { s.started = true; setTimeout(() => app.run(begin)) }
   let body
   if (s.result) {
@@ -277,6 +281,7 @@ SHEETS.capture = { view: ({ said }, sheet) => {
       const remember = () => { const fresh = s.note.split('\n').map(t => t.trim()).filter(t => t && !store.board.memories.some(m => listKey(m.text) === listKey(t))); store.board.memories.push(...fresh.map(t => newMemory(t, L('Quick capture · %@', store.me), { added: now() }))); s.saved = fresh.length || -1 }
       body += `${when(s.saved, () => `<div class="h g8 violet s15 w6">${icon('checkmark.circle.fill', 17)}${s.saved < 0 ? T('Already in memory') : T('Saved %lld to memory', s.saved)}</div>`)}<div class="h g10"><button class="primary s14" style="font-size:14px!important" ${n ? '' : 'disabled'} ${tap(() => { s.drafts = lines.map(t => newTask(t, store.me)) }, 'capture.review')}>${n === 0 ? T('Review tasks') : n === 1 ? T('Review 1 task') : T('Review %lld tasks', n)}</button><button class="plain-cap" style="font-size:14px!important" ${s.note.trim() && !s.saved ? '' : 'disabled'} ${tap(remember, 'capture.memory')}>${T('Save to household memory')}</button></div>`
     }
+    if (!said && !s.working && !s.note && !s.images.length) body += dumpEntry()
   }
   return scroll(sheet.id, `<div class="page v g22" style="padding-top:8px">${sheetTop(said ? L('You said') : L('Quick capture'))}${body}</div>`)
 } }

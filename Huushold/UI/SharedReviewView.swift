@@ -9,11 +9,14 @@ struct ReviewSheet: View {
     @State private var onDevice = false
 
     var body: some View {
-        if item.spoken == true, !onDevice, OpenAIRoute.current(key: apiKey, account: account, source: source) != nil {
-            CaptureView(said: item) { onDevice = true }
-        } else {
-            SharedReviewView(item: item) { onDevice = false }
+        Group {
+            if item.spoken == true, !onDevice, OpenAIRoute.reachable(key: apiKey, account: account, source: source) != nil {
+                CaptureView(said: item) { onDevice = true }
+            } else {
+                SharedReviewView(item: item) { onDevice = false }
+            }
         }
+        .task { await HomeClaude.shared.check() }
     }
 }
 
@@ -24,7 +27,7 @@ struct SharedReviewView: View {
     @Environment(ChatGPTAccount.self) private var account
     @Environment(\.dismiss) private var dismiss
     @AppStorage("ask.source") private var source = "local"
-    @AppStorage("ask.agentAgreed") private var agreed = false
+    @AppStorage("ask.agentAgreed") private var openAIAgreed = false
     let item: SharedItem
     /// Hands what was said to the connected AI.
     var send: () -> Void = {}
@@ -38,7 +41,13 @@ struct SharedReviewView: View {
     @State private var discarding = false
 
     private var route: OpenAIRoute? { OpenAIRoute.current(key: apiKey, account: account, source: source) }
-    private var service: String { route?.via == LocalClaude.via ? "Claude" : "OpenAI" }
+    private var service: String { route?.service ?? "OpenAI" }
+    private var usingHome: Bool { route?.atHome == true }
+    /// Each company is allowed by itself.
+    private var agreed: Bool {
+        get { usingHome ? HomeClaude.shared.agreed : openAIAgreed }
+        nonmutating set { if usingHome { HomeClaude.shared.agreed = newValue } else { openAIAgreed = newValue } }
+    }
     private var spoken: Bool { item.spoken == true }
     private var chosen: Int { drafts.filter { $0.chosen && !$0.title.trimmed.isEmpty }.count }
     private var calendarReady: Bool { !CalendarFeed.shared.writableNames.isEmpty }
@@ -185,7 +194,8 @@ struct SharedReviewView: View {
         }
         if agreed, let route {
             do {
-                set(try await SharedReader.drafts(item, photos: photos, store: store, route: route), via: String(localized: "Suggested \(route.via.lowercasedFirst)"))
+                let route = try await route.settled()
+                set(try await SharedReader.drafts(item, photos: photos, store: store, route: route), via: route.suggested)
                 return
             } catch {
                 if Task.isCancelled { return }
@@ -326,7 +336,7 @@ struct SharedWaiting: View {
     @Environment(NestStore.self) private var store
     var body: some View {
         if let next = store.shared.first {
-            Button { store.reviewing = next } label: {
+            Button { store.openWaiting(next) } label: {
                 HStack(spacing: 14) {
                     Image(systemName: "tray.and.arrow.down").font(.system(size: 17)).foregroundStyle(Color.violet).frame(width: 22)
                     VStack(alignment: .leading, spacing: 2) {
@@ -340,8 +350,4 @@ struct SharedWaiting: View {
             }.buttonStyle(.plain).accessibilityIdentifier("shared.waiting")
         }
     }
-}
-
-extension String {
-    fileprivate var lowercasedFirst: String { prefix(1).lowercased() + dropFirst() }
 }

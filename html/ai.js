@@ -1,4 +1,4 @@
-// The connected AI: Ask/AgentClient, Agent, AskRunner, WebSearch, AheadWriter, LocalClaude and Identity/OpenAIKey.
+// The connected AI: Ask/AgentClient, Agent, AskRunner, WebSearch, AheadWriter, LocalClaude, HomeClaude and Identity/OpenAIKey.
 // Instructions and tools come from prompts.js, which Tools/html-strings.mjs makes from the Swift sources.
 'use strict'
 
@@ -28,16 +28,27 @@ const AI = {
   keyOf(store) { const { app, prefs } = store; return (app.frame || !this.key.value) && prefs.exampleKey ? prefs.exampleKey : app.frame ? { value: '', models: [], model: this.suggested, busy: false, message: null } : this.key },
   get address() { return (location.protocol.startsWith('http') ? location.origin : 'http://127.0.0.1:8787') + '/v1' },
 
-  /// 'mock', 'key', 'claude' or null, as chosen under Answers from.
-  remote(store) { const { source, claude } = store.prefs; return source === 'mock' ? 'mock' : source === 'claude' && claude ? 'claude' : source === 'key' && this.keyOf(store).value ? 'key' : null },
+  /// Whether questions go to the computer paired with the home first. The page can't reach a real one, so the bridge or the mock AI answers for it.
+  atHome(store) { const { source, claude, home } = store.prefs; return !!store.board.setup?.bridge && home && !(source === 'claude' && claude) },
+  /// 'home', 'spare', 'mock', 'key', 'claude' or null, as chosen under Answers from.
+  remote(store) { if (this.atHome(store)) return store.reach === 'awake' ? 'home' : store.prefs.spare && this.keyOf(store).value ? 'spare' : null; const { source, claude } = store.prefs; return source === 'mock' ? 'mock' : source === 'claude' && claude ? 'claude' : source === 'key' && this.keyOf(store).value ? 'key' : null },
   /// For the rest of the app a key counts even when questions are answered on this iPhone.
   route(store) {
-    const key = this.keyOf(store)
+    const key = this.keyOf(store), now = this.remote(store)
+    if (now === 'home') return { ...(this.bridge ? { local: true, model: 'claude', base: this.address, token: 'local' } : { mock: true, store, model: 'mock' }), atHome: true, via: L('Claude at home'), suggested: L('Suggested by Claude at home') }
+    if (now === 'spare') return { via: homeAnswer({ paired: true, usesHome: true, reach: store.reach, spare: true }).via, suggested: L('Suggested by OpenAI'), model: key.model, base: OPENAI, token: key.value, example: key === store.prefs.exampleKey }
+    if (this.atHome(store)) return null
     if (this.remote(store) === 'mock') return { mock: true, store, via: LANG === 'fi' ? 'Esimerkkitekoäly' : 'Mock AI', model: 'mock' }
     if (this.remote(store) === 'claude') return { local: true, via: L('Via Claude on your Mac'), model: 'claude', base: this.address, token: 'local' }
     return key.value ? { via: L('Via your OpenAI key · %@', key.model), model: key.model, base: OPENAI, token: key.value, example: key === store.prefs.exampleKey } : null
   },
-  service(store) { return this.route(store)?.local ? 'Claude' : 'OpenAI' },
+  service(store) { return this.atHome(store) || this.route(store)?.local ? 'Claude' : 'OpenAI' },
+  /// Claude at home and OpenAI are each allowed by themselves.
+  agreed(store) { return this.atHome(store) ? store.prefs.homeAgreed : store.prefs.agreed },
+  agree(store) { store.prefs[this.atHome(store) ? 'homeAgreed' : 'agreed'] = true },
+  /// The same for daily suggestions. Null at home when not asked yet.
+  tailored(store) { return !!(this.atHome(store) ? store.prefs.homeAhead : store.prefs.tailored) },
+  tailor(store, on) { store.prefs[this.atHome(store) ? 'homeAhead' : 'tailored'] = on },
 
   async checkBridge(app) {
     if (PUBLISHED) { this.bridge = false; return false }
@@ -152,6 +163,19 @@ const AI = {
     throw new Error(error)
   },
 
+  /// A message from the ideas, or in another tone (LetterWriter).
+  async letter(app, work, letter, names) {
+    const lines = ['Do: ' + work, 'From: ' + names.join(' and ')]
+    if (letter.to.trim()) lines.push('To: ' + letter.to)
+    if (letter.about.trim()) lines.push('About: ' + letter.about)
+    if (work === 'write') lines.push('\nIdeas:', ...letter.ideas.map(i => `- ${i.who}: ${i.text}`)); else lines.push('\nText:\n' + letter.text)
+    const route = this.route(app.store), { text } = await this.structured({
+      instructions: fill(PROMPTS.letter), input: [{ role: 'user', content: [{ type: 'input_text', text: lines.join('\n') }] }],
+    }, 'message', { type: 'object', additionalProperties: false, required: ['text'], properties: { text: { type: 'string' } } }, route, 60)
+    if (!text?.trim()) throw new ChatFailure('invalidResponse', route)
+    return text.trim()
+  },
+
   /// Tasks and dates in what was shared (SharedReader).
   async shared(app, item) {
     const { store } = app, text = { type: 'string' }, properties = { kind: { type: 'string', enum: ['task', 'event'] }, title: text, start: text, end: text, location: text, owner: text, notes: text }, limit = 12
@@ -166,15 +190,29 @@ const AI = {
     })
   },
 
+  /// The details of a bill, a policy or a contract (AffairReader). Null when the AI saw nothing to fill in.
+  async affair(app, text) {
+    const { store } = app, string = { type: 'string' }
+    const properties = { kind: { type: 'string', enum: ['insurance', 'bill', 'contract'] }, title: string, company: string, price: string, per: { type: 'string', enum: ['month', 'year'] }, end: string, automatic: { type: 'boolean' }, notes: string }
+    const raw = await this.structured({
+      instructions: PROMPTS.affair, input: [{ role: 'user', content: [{ type: 'input_text', text: `Today: ${dayText(now())}\n\nText on the paper:\n${text}` }] }],
+    }, 'affair', { type: 'object', additionalProperties: false, required: Object.keys(properties).sort(), properties }, this.route(store), 60)
+    const clean = (words, limit) => dropPrivate(words).trim().slice(0, limit), price = readEuros(raw.price) || null, end = dayDate(raw.end.trim())
+    const found = newAffair(raw.kind, clean(raw.title, 80), store.me, { company: clean(raw.company, 80), price, yearly: raw.per === 'year' && price !== null, due: end && end >= startOf(now()) ? dayText(end) : null, auto: raw.automatic, notes: clean(raw.notes, 500) })
+    return found.title || found.company || found.price !== null || found.due ? found : null
+  },
+
   /// The daily look for what's coming, missing or stuck (AheadWriter). "Worth noticing" is left out: it needs a history the mock household doesn't have.
   async lookAhead(app) {
     const { store } = app, { ahead } = store, route = this.route(store)
     if (!route || ahead.writing) return
+    // Nobody asked for this just now, so OpenAI never stands in for the computer at home.
+    if (this.remote(store) === 'spare') { ahead.problem = L('Can’t reach the computer at home. Check that it’s on and awake, and that you’re on the home’s Wi-Fi.'); app.update(); return }
     Object.assign(ahead, { writing: true, problem: null })
     app.update()
     try {
       const run = new AgentRun(store), known = Object.fromEntries(comingDates(store).filter(i => addDays(i.date, -i.lead) <= now() && !store.isMine(i)).map((item, i) => ['x' + (i + 1), item]))
-      const coming = Object.entries(known).map(([ref, i]) => `${ref} ${i.title} · ${i.kind} · ${dayText(i.date)}, ${distance(between(now(), i.date))}${i.turns != null ? ' · turns ' + i.turns : ''}${i.notes ? ' · notes: ' + i.notes : ''}`)
+      const coming = Object.entries(known).map(([ref, i]) => `${ref} ${i.title} · ${i.kind} · ${dayText(i.date)}, ${distance(between(now(), i.date))}${i.turns != null ? ' · turns ' + i.turns : ''}${i.notes && (store.board.setup?.detailsToAI || !store.board.affairs.some(a => a.id === i.source.date)) ? ' · notes: ' + i.notes : ''}`)
       const later = store.events.filter(e => e.start >= addDays(startOf(now()), 7)).map(e => `${run.ref('event', e.id)} ${dayText(e.start)} ${e.title}`)
       const text = { type: 'string' }, texts = { type: 'array', items: text }, object = properties => ({ type: 'object', additionalProperties: false, required: Object.keys(properties).sort(), properties })
       const change = object({ change: { type: 'string', enum: ['add_items', 'new_note', 'move_task', 'give_task', 'add_steps', 'delete_task', 'set_routine'] }, ref: text, title: text, owner: text, due: text, items: texts, days: { type: 'integer' } })
@@ -203,7 +241,7 @@ const shortDay = date => fmt(date, 'taskDay')
 function readIdea(entry, store, run, known) {
   const plain = ref => ref.trim().replace(/^\[+|\]+$/g, ''), ref = plain(entry.ref), item = known[ref]
   const options = entry.options.slice(0, 2).map(o => o.changes.map(c => ideaChange(c, run.link(plain(c.ref)), store))).filter(o => o.length && o.length <= 3 && o.every(Boolean))
-  const task = entry.task.trim().slice(0, 120), message = entry.message.replace(/\s*[(\[]*\b[tlredx]\d+(?:\.\d+)?\b[)\]]*/g, all => run.link(all.replace(/[^\w.]/g, '')) || known[all.replace(/[^\w.]/g, '')] ? '' : all).trim().slice(0, 260)
+  const task = entry.task.trim().slice(0, 120), message = entry.message.replace(/\s*[(\[]*\b[tlredxoqa]\d+(?:\.\d+)?\b[)\]]*/g, all => run.link(all.replace(/[^\w.]/g, '')) || known[all.replace(/[^\w.]/g, '')] ? '' : all).trim().slice(0, 260)
   if (!message || !(task || options.length)) return null
   let base
   if (item) base = aheadFrom(item); else {
@@ -238,7 +276,23 @@ function ideaChange(c, link, store) {
 
 // MARK: One turn that works on the board through tools (AgentRun)
 
-const LETTERS = { task: 't', list: 'l', routine: 'r', memory: 'm', event: 'e', date: 'd', page: 'w' }
+const LETTERS = { task: 't', list: 'l', routine: 'r', memory: 'm', event: 'e', date: 'd', page: 'w', duty: 'o', letter: 'q', affair: 'a' }
+const WEEKDAY_KEYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']
+const dayKeys = days => [...new Set(days)].sort().map(d => WEEKDAY_KEYS[d]).join(', ')
+/// "every 7 days" or "on mon, thu, reminder 18:00", for the model.
+const aiRhythm = r => (r.days?.length ? 'on ' + dayKeys(r.days) : `every ${r.interval} days`) + (r.remind != null ? `, reminder ${aiClock(r.remind)}` : '')
+const aiClock = minutes => `${pad(Math.floor(minutes / 60))}:${pad(minutes % 60)}`
+const aiHeavy = r => !!r.heavy && now() - r.heavy < 7 * DAY
+const aiMonday = date => addDays(startOf(date), -((date.getDay() + 6) % 7))
+/// "lauantai ja sunnuntai", for a line in the chat.
+const spokenDays = days => andList(days.map(d => fmt(new Date(2026, 0, 5 + d), 'weekday')))
+const spokenTime = minutes => fmt(at(now(), Math.floor(minutes / 60), minutes % 60), 'time')
+const nameOfLetter = l => l.about.trim() || l.to.trim() || L('New message')
+const AI_PARTS = { wash: () => L('washing'), hang: () => L('hanging up'), fold: () => L('folding'), away: () => L('putting away') }
+const AI_ICONS = ['person', 'house', 'tshirt', 'backpack', 'bag', 'gift', 'heart', 'car']
+/// What a record is called in a reply.
+const recordTitle = (kind, x) => kind === 'letter' ? nameOfLetter(x) : kind === 'laundry' ? L('Laundry') : x.title ?? x.text ?? x.name ?? x.words
+
 class AgentRun {
   constructor(store) { Object.assign(this, { store, session: store.drafts, lines: [], links: [], refs: new Map(), counter: 0, touched: new Map(), events: [], unwanted: [], searches: 0, searching: null, target: null, proposal: null }) }
   get canPropose() { return !!this.target && !this.proposal }
@@ -265,11 +319,54 @@ class AgentRun {
     if (task.due) line += ` · due ${stamp(task.due)}`
     if (task.completed) line += ` · done ${stamp(task.completed)}${task.completedBy ? ' by ' + task.completedBy : ''}`
     if (task.repeatMonths) line += ` · repeats every ${task.repeatMonths} months`; else if (task.repeatDays) line += ` · repeats every ${task.repeatDays} days`
+    const { board } = this.store
+    if (board.duties.some(d => d.id === task.duty)) line += ` · responsibility ${this.ref('duty', task.duty)}`
+    if (!task.completed) {
+      if (task.helping) line += ` · taken from ${task.helping}`
+      if (task.help && task.help !== 'show') line += ` · help ${task.help}`
+      if (task.waiting) line += ` · waiting for a reply since ${dayText(new Date(task.waiting))}`
+      if (task.doing) line += ' · in progress'
+      if (task.why) line += ` · why: ${task.why.slice(0, 200)}`
+    }
     if (task.notes) line += ` · notes: ${task.notes.slice(0, 300)}`
     for (const s of task.steps) line += `\n  ${this.part('task', task.id, s.id)} [${s.done ? 'x' : ' '}] ${s.title} (${s.owner})`
     for (const link of task.links) line += `\n  saved page ${this.page(link)}`
     if (comments) for (const c of task.comments.slice(-5)) line += '\n  ' + this.comment(c)
     return line
+  }
+  /// Whether the home lets the AI read prices, companies and people's facts.
+  get detailsAllowed() { return this.store.board.setup?.detailsToAI === true }
+  duty(d) {
+    let line = `${this.ref('duty', d.id)} “${d.title}” owner ${d.owner}`
+    if (d.heavy) line += ' · heavy now'
+    if (d.own) line += ' · needs no help'
+    if (d.about) line += ` · includes: ${d.about.slice(0, 200)}`
+    if (d.pieces.length) line += ` · would help: ${d.pieces.join('; ').slice(0, 300)}`
+    if (this.detailsAllowed && d.know) line += ` · good to know: ${d.know.slice(0, 300)}`
+    return line
+  }
+  letter(l) {
+    let line = `${this.ref('letter', l.id)} “${nameOfLetter(l)}”${l.to ? ` to ${l.to}` : ''}`
+    if (this.store.board.duties.some(d => d.id === l.duty)) line += ` · responsibility ${this.ref('duty', l.duty)}`
+    if (l.sent) return `${line} · sent ${dayText(l.sent)}${l.sentBy ? ` by ${l.sentBy}` : ''}, waiting for a reply`
+    line += ' · not sent'
+    if (l.look) line += ` · ${l.look} is asked to read it`
+    if (l.ok) line += ` · ${l.ok} says it’s fine`
+    if (l.ideas.length) line += ' · ideas: ' + l.ideas.map(i => `${i.who}: ${i.text}`).join('; ').slice(0, 600)
+    return l.text ? `${line}\n  text: ${l.text.slice(0, 1500)}` : line
+  }
+  laundry(l) {
+    const stage = { none: 'nothing in the machine', washing: 'machine on' + (l.ready ? `, done ${stamp(l.ready)}` : ''), drying: 'drying' + (l.hung ? ` since ${stamp(l.hung)}` : '') }[l.stage]
+    return [`looked after by ${l.owner}`, l.days.length && `days ${dayKeys(l.days)}`, stage, l.steps.map(s => `${s.id} ${s.by ? `by ${s.by}` : s.welcome ? 'help welcome' : `${l.owner} does it`}`).join(', ')].filter(Boolean).join(' · ')
+  }
+  affair(a) {
+    let line = `${this.ref('affair', a.id)} “${a.title}”${a.due ? ` · ends or renews ${a.due}` : ''}`
+    if (!this.detailsAllowed) return line
+    line += ` · ${a.group} · looked after by ${a.owner}`
+    if (a.company) line += ` · ${a.company}`
+    if (a.price != null && a.price !== '') line += ` · ${a.price} € a ${a.yearly ? 'year' : 'month'}`
+    if (a.auto) line += ' · paid automatically'
+    return a.notes ? `${line} · notes: ${a.notes.slice(0, 300)}` : line
   }
   comment(c) { return `comment by ${c.author} ${stamp(c.created)}: ${c.text.slice(0, 300)}` }
   steps(task) { return task.steps.length ? ' Steps: ' + task.steps.map(s => `${this.part('task', task.id, s.id)} ${s.title}`).join('; ') + '.' : '' }
@@ -281,6 +378,9 @@ class AgentRun {
     if (taskID) out.push(`The user opened this chat from task ${this.ref('task', taskID)}.`)
     if (listID) out.push(`The user opened this chat from note ${this.ref('list', listID)}.`)
     const section = (title, rows, none = '(none)') => out.push('\n' + title, ...(rows.length ? rows : [none]))
+    const said = [store.me, store.partner].map(name => board.weekNotes.filter(n => n.by === name).sort((a, b) => b.at - a.at)[0]).filter(n => n && n.at >= aiMonday(now()) && n.words.trim())
+    if (said.length) section('This week in their own words:', said.map(n => `${n.by}: ${n.words.slice(0, 400)}`))
+    if (board.duties.length) section('Responsibilities, each kept in mind by one of the two:', board.duties.slice(0, 60).map(d => this.duty(d)))
     section('Open tasks:', open.slice(0, 150).map(t => this.task(t, t !== about)))
     const recent = board.tasks.filter(t => t.completed && t.completed > addDays(now(), -14))
     if (recent.length) section('Recently completed:', recent.slice(0, 30).map(t => this.task(t, t !== about)))
@@ -288,13 +388,21 @@ class AgentRun {
       const ref = this.part('list', l.id, i.id)
       return '  ' + (i.table ? `${ref} table${i.table.map(r => `\n    | ${r.join(' | ')} |`).join('')}` : i.style === 'text' ? `${ref} text: ${i.title.slice(0, 2000)}` : i.link ? `${ref} saved page ${this.page(i.link)}` : `${ref} [${i.checked ? 'x' : ' '}] ${i.title}`) + (i.section ? ` · section: ${i.section}` : '') + (i.detail && !i.link ? ` · detail: ${i.detail}` : '')
     })].join('\n')))
-    section('Cleaning routines:', board.routines.map(r => `${this.ref('routine', r.id)} “${r.title}” room ${r.room} · every ${r.interval} days · ${r.minutes} min · next turn ${r.owner}${r.alternating ? ' · alternates' : ''}${r.lastDone ? ` · last done ${stamp(r.lastDone)}` : ' · never done'}${r.paused ? ' · paused' : isDue(r) ? ' · due now' : ''}`))
+    section('Cleaning routines:', board.routines.map(r => `${this.ref('routine', r.id)} “${r.title}” room ${r.room} · ${aiRhythm(r)} · ${r.minutes} min · next turn ${r.owner}${r.alternating ? ' · alternates' : ''}${r.lastDone ? ` · last done ${stamp(r.lastDone)}` : ' · never done'}${r.helping ? ` · taken this once from ${r.helping}` : ''}${r.refill ? ' · runs out and is refilled' : ''}${aiHeavy(r) ? ' · heavy this week' : ''}${r.guide ? ' · has a guide' : ''}${r.paused ? ' · paused' : isDue(r) ? ' · due now' : ''}`))
+    if (board.laundry) out.push('\nLaundry: ' + this.laundry(board.laundry))
+    const letters = board.letters.filter(l => !l.sent || l.waiting)
+    if (letters.length) section('Messages to people outside the home, written together:', letters.slice(0, 20).map(l => this.letter(l)))
+    if (board.affairs.length) section(`Insurance, bills and contracts${this.detailsAllowed ? '' : '. Companies, prices and notes aren’t shared with you'}:`, board.affairs.slice(0, 100).map(a => this.affair(a)))
+    const factsOf = p => p.facts.filter(f => f.value)
+    if (this.detailsAllowed) section('Facts about people:', board.people.filter(p => factsOf(p).length).slice(0, 20).map(p => `${p.name}: ${factsOf(p).map(f => `${f.name} ${f.value}`).join('; ').slice(0, 600)}`))
     if (store.calendarReady) {
       const today = startOf(now()), week = store.events.filter(e => e.end > today && e.start < addDays(today, 7)).sort((a, b) => a.start - b.start)
       section("Calendar for the next 7 days (create_event adds new ones; you can't change or delete these):", week.map(e => `${this.ref('event', e.id)} ${english(e.start, { weekday: 'short', day: 'numeric', month: 'short' })} ${eventTimes(e)} ${e.title}${e.location ? ' · at ' + e.location : ''}${e.guests.length ? ' · with ' + e.guests.join(', ') : ''}`), '(no events)')
       out.push('Calendars create_event can add to, the usual one first: Huushold.')
     }
-    if (board.dates.length) section('Dates to remember (Huushold brings each up in time):', board.dates.map(d => { const next = occurrence(d), age = next && turns(d, next); return `${this.ref('date', d.id)} “${d.title}” ${d.kind} · ${next ? 'next ' + dayText(next) : 'passed ' + d.day}${age != null ? ` · turns ${age}` : ''}${d.years ? ` · every ${d.years} years` : ' · once'} · brought up ${d.lead} days before${d.notes ? ` · notes: ${d.notes.slice(0, 300)}` : ''}` }))
+    // The end day of insurance or a contract is listed with it.
+    const dates = board.dates.filter(d => !board.affairs.some(a => a.id === d.id))
+    if (dates.length) section('Dates to remember (Huushold brings each up in time):', dates.map(d => { const next = occurrence(d), age = next && turns(d, next); return `${this.ref('date', d.id)} “${d.title}” ${d.kind} · ${next ? 'next ' + dayText(next) : 'passed ' + d.day}${age != null ? ` · turns ${age}` : ''}${d.years ? ` · every ${d.years} years` : ' · once'} · brought up ${d.lead} days before${d.notes ? ` · notes: ${d.notes.slice(0, 300)}` : ''}` }))
     if (board.memories.length) section('Household memory:', board.memories.map(m => `${this.ref('memory', m.id)} ${m.topic ? `[${m.topic}] ` : ''}${m.text}`))
     const past = board.useSuggestions ? store.archivedLists.filter(l => l.useForSuggestions && l.id !== listID) : []
     if (past.length) section('Archived notes, put away but kept as history. Learn from them what was used and what was left undone:', past.map(l => { const names = items => items.slice(0, 60).map(i => i.title).join(', '), done = checksOf(l).filter(i => i.checked), left = checksOf(l).filter(i => !i.checked); return `${this.ref('list', l.id)} “${l.title}” ${l.kind} · started ${dayText(l.created)} · archived ${dayText(l.archived)}${done.length ? ' · ticked: ' + names(done) : ''}${left.length ? ` · ${done.length ? 'left undone' : 'had'}: ${names(left)}` : ''}` }))
@@ -315,7 +423,7 @@ class AgentRun {
 
   /// Turns the refs in a reply, like [[t3]], into links that last.
   linked(reply) {
-    const title = r => { const x = this.store.find(r.kind, r.id); return x && (x.title ?? x.text) }
+    const title = r => { const x = this.store.find(r.kind, r.id); return x && recordTitle(r.kind, x) }
     return reply.split('\n').map(line => { const m = /^\s*(?:[-*•]|\d{1,3}[.)])?\s*\[\[\s*(w\d+)\s*\]\][.,;:]?\s*$/.exec(line); return m ? (this.refs.has(m[1]) ? linkMarkdown(this.refs.get(m[1]).value) : '') : line }).join('\n').replace(/\[\[\s*([a-z]\d+(?:\.\d+)?)\s*\]\]/g, (all, key) => {
       const r = this.refs.get(key)
       if (!r) return ''
@@ -328,21 +436,23 @@ class AgentRun {
   }
 
   // Undo
-  collection(kind) { const { board } = this.store; return board[{ task: 'tasks', list: 'lists', routine: 'routines', memory: 'memories', date: 'dates' }[kind]] }
+  collection(kind) { const { board } = this.store; return board[{ task: 'tasks', list: 'lists', routine: 'routines', memory: 'memories', date: 'dates', duty: 'duties', letter: 'letters', affair: 'affairs', person: 'people', week: 'weekNotes' }[kind]] }
+  kept(kind, id) { const x = this.store.find(kind, id); return x ? JSON.stringify(x) : null }
   touch(kind, id) {
     this.subject ??= { kind, id }
     if (this.touched.has(kind + id)) return
-    const all = this.collection(kind), index = all.findIndex(x => x.id === id)
-    this.touched.set(kind + id, { kind, id, index: Math.max(0, index), before: index < 0 ? null : JSON.stringify(all[index]) })
+    const index = kind === 'laundry' ? 0 : this.collection(kind).findIndex(x => x.id === id)
+    this.touched.set(kind + id, { kind, id, index: Math.max(0, index), before: this.kept(kind, id) })
   }
   log() {
-    const changes = [...this.touched.values()].map(c => { const x = this.collection(c.kind).find(r => r.id === c.id); return { ...c, after: x ? JSON.stringify(x) : null } }).filter(c => c.after !== c.before)
+    const changes = [...this.touched.values()].map(c => ({ ...c, after: this.kept(c.kind, c.id) })).filter(c => c.after !== c.before)
     return changes.length || this.events.length ? { lines: this.lines, links: this.links, changes, events: this.events, undone: false } : null
   }
   /// Puts back everything not edited again since.
   static undo(store, line) {
     const run = new AgentRun(store), log = line.actions
     for (const c of [...log.changes].reverse()) {
+      if (c.kind === 'laundry') { if (run.kept('laundry', c.id) === c.after) store.board.laundry = c.before && revive(JSON.parse(c.before)); continue }
       const all = run.collection(c.kind), index = all.findIndex(x => x.id === c.id)
       if ((index < 0 ? null : JSON.stringify(all[index])) !== c.after) continue
       if (!c.before) all.splice(index, 1); else if (index < 0) all.splice(Math.min(c.index, all.length), 0, revive(JSON.parse(c.before))); else all[index] = revive(JSON.parse(c.before))
@@ -395,6 +505,20 @@ class AgentRun {
     const date = key => { const t = text(key); if (t === undefined) return undefined; if (!t) return null; const m = moment(t) ?? fail('Use YYYY-MM-DD for dates.'); return m.timed ? m.date : at(m.date, 9) }
     const clamp = (value, low, high) => value == null ? undefined : Math.min(high, Math.max(low, Math.trunc(value)))
     const repeat = () => args.repeat_months > 0 ? { repeatDays: 0, repeatMonths: clamp(args.repeat_months, 1, 120) } : args.repeat_days > 0 ? { repeatDays: clamp(args.repeat_days, 1, 3650), repeatMonths: 0 } : args.repeat_days == null && args.repeat_months == null ? null : { repeatDays: 0, repeatMonths: 0 }
+    // Monday 0 to Sunday 6, and minutes from midnight. Undefined when they weren't given.
+    const weekdays = key => args[key] == null ? undefined : [...new Set(texts(key).map(t => { const d = WEEKDAY_KEYS.indexOf(t.toLowerCase().slice(0, 3)); return d < 0 ? fail(`Unknown weekday ${t}.`) : d }))].sort()
+    const clock = key => { const t = text(key); if (t === undefined) return undefined; if (!t) return null; const m = /^(\d{1,2})[:.](\d{1,2})$/.exec(t); return m && +m[1] < 24 && +m[2] < 60 ? +m[1] * 60 + +m[2] : fail('Use HH:MM for a time of day.') }
+    const dutyID = () => { const ref = text('responsibility'); if (ref === undefined) return undefined; if (!ref) return null; const r = this.refs.get(ref); return r?.kind === 'duty' && store.find('duty', r.id) ? r.id : fail(`No responsibility ${ref}. It may have been deleted.`) }
+    const helpWish = () => { const wish = text('help'); return !wish ? undefined : ['show', 'ask', 'own'].includes(wish) ? wish : fail(`Unknown help ${wish}.`) }
+    const guide = old => {
+      const given = args.guide
+      if (!given) return old ?? null
+      const g = { take: [], steps: [], kid: '', own: '', ...old }
+      if (given.take) g.take = given.take.map(t => t.trim()).filter(Boolean)
+      if (given.steps) g.steps = given.steps.filter(s => s.title?.trim()).map(s => ({ id: uid(), how: '', quick: false, ...old?.steps.find(o => same(o.title, s.title)), title: s.title.trim(), ...(s.how != null && { how: s.how.trim() }), ...(s.quick != null && { quick: s.quick }) }))
+      if (given.kid != null) g.kid = given.kid.trim()
+      return g.take.length || g.steps.length || g.kid || g.own ? g : null
+    }
     const item = a => a.table?.length ? newItem('', a.section ?? '', '', { style: 'table', table: a.table.map(r => r.map(String)) }) : !a.title?.trim() ? null : a.style === 'text' ? newItem(a.title.trim(), a.section ?? '', '', { style: 'text' }) : newItem(a.title.trim().slice(0, 500), a.section ?? '', a.detail ?? '')
     const called = i => i.table ? L('a table') : i.style === 'text' ? L('text') : i.title, names = list => list.length > 4 ? L('%lld items', list.length) : andList(list), pages = list => list.length > 2 ? L('%lld links', list.length) : names(list.map(l => l.title))
     const partOf = (key, kind) => { const r = this.refs.get(key), home = r?.part && r.kind === kind && store.find(kind, r.id), part = home && (home.items ?? home.steps).find(i => i.id === r.part); return part ? [home, part] : null }
@@ -409,7 +533,7 @@ class AgentRun {
         return 'Ready for review. Nothing has been applied. Do not apply this proposal yourself.'
       }
       case 'create_task': {
-        const who = owner('owner') ?? me, task = newTask(need('title'), who, { due: date('due') ?? null, notes: text('notes') ?? '', steps: texts('steps').filter(Boolean).map(t => step(t, who)), ...repeat() })
+        const who = owner('owner') ?? me, task = newTask(need('title'), who, { due: date('due') ?? null, notes: text('notes') ?? '', steps: texts('steps').filter(Boolean).map(t => step(t, who)), ...repeat(), duty: dutyID() ?? null, help: helpWish() ?? null, waiting: args.waiting ? now() : null, doing: args.doing ? true : null, why: text('why') || null })
         this.touch('task', task.id); board.tasks.unshift(task)
         this.say((who === me ? L('Added task “%@”', task.title) : L('Added task “%@” for %@', task.title, who)) + (task.due ? L(', due %@', shortDay(task.due)) : ''))
         return `Created ${this.ref('task', task.id)}.${this.steps(task)}`
@@ -417,10 +541,16 @@ class AgentRun {
       case 'update_task': {
         const task = find('task', 'task', 'task'), next = {}, told = [], who = owner('owner'), due = date('due'), rhythm = repeat()
         if (text('title') && text('title') !== task.title) { next.title = text('title'); told.push(L('renamed')) }
-        if (who && who !== task.owner) { next.owner = who; told.push(L('gave it to %@', who)) }
+        if (who && who !== task.owner) { Object.assign(next, { owner: who, helping: null, doing: null }); told.push(L('gave it to %@', who)) }
         if (due !== undefined && +(due ?? 0) !== +(task.due ?? 0)) { next.due = due; told.push(due ? L('due %@', shortDay(due)) : L('removed the date')) }
         if (text('notes') !== undefined && text('notes') !== task.notes) { next.notes = text('notes'); told.push(L('notes')) }
         if (rhythm && (rhythm.repeatDays !== task.repeatDays || rhythm.repeatMonths !== task.repeatMonths)) { Object.assign(next, rhythm); told.push(rhythm.repeatMonths === 1 ? L('repeats every month') : rhythm.repeatMonths ? L('repeats every %lld months', rhythm.repeatMonths) : rhythm.repeatDays ? L('repeats every %lld days', rhythm.repeatDays) : L('no repeat')) }
+        const duty = dutyID(), wish = helpWish(), why = text('why')
+        if (duty !== undefined && duty !== (task.duty ?? null)) { next.duty = duty; told.push(duty ? L('responsibility %@', store.find('duty', duty).title) : L('no responsibility')) }
+        if (wish && wish !== (task.help ?? 'show')) { next.help = wish; told.push({ show: L('no help needed'), ask: L('help is welcome'), own: L('%@ does it alone', next.owner ?? task.owner) }[wish]) }
+        if (args.waiting != null && args.waiting !== !!task.waiting) { next.waiting = args.waiting ? now() : null; told.push(args.waiting ? L('waiting for a reply') : L('not waiting any more')) }
+        if (args.doing != null && args.doing !== !!('doing' in next ? next.doing : task.doing)) { next.doing = args.doing || null; told.push(args.doing ? L('in progress') : L('not in progress')) }
+        if (why !== undefined && why !== (task.why ?? '')) { next.why = why || null; told.push(L('why it matters')) }
         if (!told.length) return 'Nothing to change.'
         this.touch('task', task.id); Object.assign(task, next); this.say(L('Changed “%@”: %@', task.title, told.join(', ')))
         return 'Updated.'
@@ -493,13 +623,18 @@ class AgentRun {
         return removed.size ? 'Removed.' : 'Nothing to remove.'
       }
       case 'create_routine': {
-        const r = newRoutine(need('title'), need('room'), owner('owner') ?? me, { interval: clamp(args.interval_days, 1, 365) ?? 7, minutes: clamp(args.minutes, 5, 240) ?? 10, alternating: !!args.alternating, started: now() })
-        this.touch('routine', r.id); board.routines.push(r); this.say(r.interval === 1 ? L('Added routine “%@” every day', r.title) : L('Added routine “%@” every %lld days', r.title, r.interval))
+        const r = newRoutine(need('title'), need('room'), owner('owner') ?? me, { interval: clamp(args.interval_days, 1, 365) ?? 7, minutes: clamp(args.minutes, 5, 240) ?? 10, alternating: !!args.alternating, started: now(), days: weekdays('weekdays') ?? [], remind: clock('remind') ?? null, refill: !!args.refill, guide: guide(null) })
+        this.touch('routine', r.id); board.routines.push(r); this.say(r.days.length ? L('Added routine “%@”: %@', r.title, spokenDays(r.days)) + (r.remind != null ? L(' at %@', spokenTime(r.remind)) : '') : r.interval === 1 ? L('Added routine “%@” every day', r.title) : L('Added routine “%@” every %lld days', r.title, r.interval))
         return `Created ${this.ref('routine', r.id)}.`
       }
       case 'update_routine': {
-        const r = find('routine', 'routine', 'routine'), next = { title: text('title') || r.title, room: text('room') || r.room, owner: owner('owner') ?? r.owner, interval: clamp(args.interval_days, 1, 365) ?? r.interval, minutes: clamp(args.minutes, 5, 240) ?? r.minutes, alternating: args.alternating ?? r.alternating }, paused = args.paused ?? r.paused, told = []
-        if (next.title !== r.title) told.push(L('renamed')); if (next.room !== r.room) told.push(L('room %@', next.room)); if (next.owner !== r.owner) told.push(L('%@’s turn next', next.owner)); if (next.interval !== r.interval) told.push(L('every %lld days', next.interval)); if (next.minutes !== r.minutes) told.push(L('%lld min', next.minutes)); if (next.alternating !== r.alternating) told.push(next.alternating ? L('alternates') : L('no alternating')); if (paused !== r.paused) told.push(paused ? L('paused') : L('resumed'))
+        const r = find('routine', 'routine', 'routine'), next = { title: text('title') || r.title, room: text('room') || r.room, owner: owner('owner') ?? r.owner, interval: clamp(args.interval_days, 1, 365) ?? r.interval, minutes: clamp(args.minutes, 5, 240) ?? r.minutes, alternating: args.alternating ?? r.alternating, days: r.days ?? [], remind: clock('remind'), refill: args.refill ?? !!r.refill, guide: guide(r.guide) }, paused = args.paused ?? r.paused, told = []
+        const given = weekdays('weekdays')
+        if (args.interval_days != null && !given?.length) next.days = []; else if (given) next.days = given
+        if (next.remind === undefined) next.remind = r.remind ?? null
+        if (next.owner !== r.owner) next.helping = null
+        if (args.heavy != null && args.heavy !== aiHeavy(r)) next.heavy = args.heavy ? now() : null
+        if (next.title !== r.title) told.push(L('renamed')); if (next.room !== r.room) told.push(L('room %@', next.room)); if (next.owner !== r.owner) told.push(L('%@’s turn next', next.owner)); if (next.days.length) { if (String(next.days) !== String(r.days ?? [])) told.push(spokenDays(next.days)) } else if (next.interval !== r.interval || r.days?.length) told.push(L('every %lld days', next.interval)); if (next.remind !== (r.remind ?? null)) told.push(next.remind != null ? L('reminder at %@', spokenTime(next.remind)) : L('no reminder')); if (next.refill !== !!r.refill) told.push(next.refill ? L('something that runs out') : L('an ordinary routine')); if ('heavy' in next) told.push(next.heavy ? L('heavy this week') : L('not heavy any more')); if (JSON.stringify(next.guide) !== JSON.stringify(r.guide ?? null)) told.push(L('how it’s done')); if (next.minutes !== r.minutes) told.push(L('%lld min', next.minutes)); if (next.alternating !== r.alternating) told.push(next.alternating ? L('alternates') : L('no alternating')); if (paused !== r.paused) told.push(paused ? L('paused') : L('resumed'))
         if (!told.length) return 'Nothing to change.'
         this.touch('routine', r.id); Object.assign(r, next); if (paused !== r.paused) pauseRoutine(r, paused); this.say(L('Changed routine “%@”: %@', r.title, told.join(', ')))
         return 'Updated.'
@@ -546,6 +681,110 @@ class AgentRun {
         const summary = `${fmt(from, 'full')}, ${eventTimes(event)}`
         this.say(L('Added “%@” to the calendar %@: %@', title, event.calendar, summary))
         return `Added ${this.ref('event', id)} to the calendar “${event.calendar}”: ${summary}.`
+      }
+      case 'save_responsibility': {
+        const id = dutyID(), known = id && store.find('duty', id)
+        if (!known) need('title')
+        const d = { id: uid(), title: '', icon: 'person', owner: me, about: '', pieces: [], know: '', heavy: false, own: false, created: now(), ...known }
+        d.title = text('title') || d.title; d.owner = owner('owner') ?? d.owner; if (AI_ICONS.includes(args.icon)) d.icon = args.icon
+        d.about = text('about') ?? d.about; if (args.pieces) d.pieces = texts('pieces').filter(Boolean); d.know = text('know') ?? d.know; d.heavy = args.heavy ?? d.heavy; d.own = args.own ?? d.own
+        if (known && JSON.stringify(known) === JSON.stringify(d)) return 'Nothing to change.'
+        this.touch('duty', d.id); known ? Object.assign(known, d) : board.duties.push(d)
+        this.say(known ? L('Changed the responsibility “%@”', d.title) : d.owner === me ? L('Added the responsibility “%@”', d.title) : L('Added the responsibility “%@” for %@', d.title, d.owner))
+        return `Saved as ${this.ref('duty', d.id)}.`
+      }
+      case 'save_message': {
+        const known = text('message') ? find('letter', 'message', 'message') : null
+        if (known?.sent) fail('That message has been sent. Start a new one.')
+        const l = { id: uid(), to: '', about: '', duty: null, by: me, text: '', editedBy: null, editedAt: null, look: null, ok: null, sent: null, sentBy: null, waiting: false, created: now(), ideas: [], old: [], ...known }, words = text('text')
+        l.to = text('to') ?? l.to; l.about = text('about') ?? l.about; const duty = dutyID(); if (duty !== undefined) l.duty = duty
+        const fresh = texts('ideas').filter(t => t && !l.ideas.some(i => same(i.text, t)))
+        l.ideas = [...l.ideas, ...fresh.map(t => ({ id: uid(), who: me, text: t }))]
+        if (words !== undefined && words !== l.text) {
+          if (l.text) l.old = [...l.old, { id: uid(), text: l.text, who: l.editedBy ?? l.by, at: l.editedAt ?? l.created }]
+          Object.assign(l, { text: words, editedBy: me, editedAt: now(), ok: null })
+        }
+        if (!known && !l.to && !l.about && !l.text && !l.ideas.length) fail('Tell who it’s for or what it says.')
+        if (known && JSON.stringify(known) === JSON.stringify(l)) return 'Nothing to change.'
+        this.touch('letter', l.id); known ? Object.assign(known, l) : board.letters.unshift(l)
+        this.say(known ? L('Edited the message “%@”', nameOfLetter(l)) : L('Started the message “%@”', nameOfLetter(l)))
+        return `Saved as ${this.ref('letter', l.id)}. It hasn’t been sent.`
+      }
+      case 'update_laundry': {
+        const who = owner('owner'), known = board.laundry, told = []
+        if (!known && !who) fail('The home’s laundry isn’t set up. Use a task for one turn, or give the owner who looks after the laundry from now on.')
+        const l = known ? revive(known) : { owner: who, days: [], stage: 'none', ready: null, minutes: 120, hung: null, dries: 24, steps: Object.keys(AI_PARTS).map(id => ({ id, welcome: id !== 'wash', by: null })) }
+        if (who && (!known || who !== l.owner)) { l.owner = who; told.push(L('%@ looks after it', who)) }
+        const days = weekdays('days'), ready = clock('ready') ?? null
+        if (days && String(days) !== String(l.days)) { l.days = days; told.push(days.length ? spokenDays(days) : L('no set days')) }
+        const stage = text('stage') || (ready != null ? 'washing' : null)
+        if (stage && !['none', 'washing', 'drying'].includes(stage)) fail(`Unknown stage ${stage}.`)
+        if (stage && (stage !== l.stage || ready != null)) {
+          l.stage = stage
+          if (stage === 'washing') { let end = ready != null ? at(now(), Math.floor(ready / 60), ready % 60) : new Date(+now() + l.minutes * 60000); if (end <= now()) end = addDays(end, 1); Object.assign(l, { ready: end, hung: null }); told.push(L('machine done at %@', fmt(end, 'time'))) }
+          if (stage === 'drying') { Object.assign(l, { ready: null, hung: now() }); told.push(L('drying')) }
+          if (stage === 'none') { Object.assign(l, { ready: null, hung: null }); for (const s of l.steps) s.by = null; told.push(L('all put away')) }
+        }
+        const parts = texts('parts'), by = owner('by')
+        if (!parts.length && (args.by != null || args.help != null)) fail('Give the parts it’s about.')
+        for (const part of parts) {
+          if (!AI_PARTS[part]) fail(`Unknown part ${part}.`)
+          const s = l.steps.find(x => x.id === part)
+          if (!s) continue
+          if (args.by != null && (s.by ?? null) !== by) { s.by = by; told.push(`${AI_PARTS[part]()}: ${by ?? L('nobody yet')}`) }
+          if (args.help != null && s.welcome !== args.help) { s.welcome = args.help; told.push(args.help ? L('help welcome: %@', AI_PARTS[part]()) : L('without help: %@', AI_PARTS[part]())) }
+        }
+        if (!told.length) return 'Nothing to change.'
+        this.touch('laundry', 'laundry'); board.laundry = l; this.say(L('Laundry: %@', told.join(', ')))
+        return 'Updated. Laundry: ' + this.laundry(l)
+      }
+      case 'say_week': {
+        const found = key => texts(key).map(ref => { const r = this.refs.get(ref), x = ['duty', 'routine'].includes(r?.kind) && !r.part && store.find(r.kind, r.id); return x ? [r.kind, x] : fail(`${ref} isn’t a responsibility or a routine.`) })
+        const marks = [...found('heavy').map(f => [...f, true]), ...found('lighter').map(f => [...f, false])], words = text('words'), old = board.weekNotes.filter(n => n.by === me).sort((a, b) => b.at - a.at)[0]
+        let changed = false
+        if (words === '' && old) { this.touch('week', old.id); board.weekNotes = board.weekNotes.filter(n => n !== old); this.say(L('Removed what you said about this week')); changed = true }
+        if (words && (words !== old?.words || old.at < aiMonday(now()))) {
+          const note = old ?? { id: uid(), by: me, words: '', at: now() }
+          this.touch('week', note.id); Object.assign(note, { words, at: now() }); if (!old) board.weekNotes.push(note)
+          this.say(L('This week for %@: %@', me, words)); changed = true
+        }
+        for (const [kind, x, on] of marks) {
+          this.subject = null
+          if (on === (kind === 'duty' ? x.heavy : aiHeavy(x))) continue
+          this.touch(kind, x.id); x.heavy = kind === 'duty' ? on : on ? now() : null
+          this.say(on ? L('“%@” is heavy this week', x.title) : L('“%@” isn’t heavy any more', x.title)); changed = true
+        }
+        return changed ? 'Saved.' : 'Nothing to change.'
+      }
+      case 'save_affair': {
+        const known = text('affair') ? find('affair', 'affair', 'insurance, bill or contract') : null, group = ['insurance', 'bill', 'contract'].includes(args.group) ? args.group : known?.group
+        if (!group) fail('Give the group: insurance, bill or contract.')
+        const a = { id: uid(), title: '', company: '', price: null, yearly: false, due: null, owner: me, auto: false, notes: '', added: now(), ...known, group }
+        a.title = text('title') || a.title; if (!a.title) fail('title is required.')
+        a.owner = owner('owner') ?? a.owner; a.company = text('company') ?? a.company; if (args.price != null) a.price = args.price > 0 ? args.price : null; a.yearly = args.yearly ?? a.yearly
+        const due = text('due'); if (due !== undefined) { if (due && !dayDate(due)) fail('Use YYYY-MM-DD for the day.'); a.due = due || null }
+        a.auto = args.auto ?? a.auto; a.notes = text('notes') ?? a.notes
+        if (known && Object.keys(a).every(k => a[k] === known[k])) return 'Nothing to change.'
+        this.touch('affair', a.id); this.touch('date', a.id); saveAffair(store, a, known)
+        this.say(known ? L('Changed the details of “%@”', a.title) : L('Saved the details of “%@”', a.title))
+        return `Saved as ${this.ref('affair', a.id)}.`
+      }
+      case 'save_person_fact': {
+        if (!this.detailsAllowed) fail(`The home hasn’t allowed the AI to use people’s facts. Save it with remember instead, and tell the user it can be allowed in Household › ${L('The home’s details')} with “${L('The AI may use these')}”.`)
+        const name = need('person'), fact = need('name'), value = text('value') ?? fail('value is required.'), known = board.people.find(p => same(p.name, name)), old = known?.facts.find(f => same(f.name, fact))
+        if (value ? old?.value === value : !old) return 'Nothing to change.'
+        const p = known ?? { id: uid(), name, facts: [], added: now() }
+        this.touch('person', p.id); if (!known) board.people.push(p)
+        if (!value) p.facts = p.facts.filter(f => f !== old); else if (old) old.value = value; else p.facts.push({ id: uid(), name: fact, value })
+        this.say(value ? L('Saved for %@: %@ %@', p.name, old?.name ?? fact, value) : L('Removed from %@’s details: %@', p.name, old.name))
+        return 'Saved.'
+      }
+      case 'delete_record': {
+        const ref = need('ref'), r = this.refs.get(ref), x = ['duty', 'letter', 'affair'].includes(r?.kind) && store.find(r.kind, r.id) || fail(`No ${ref} that can be deleted with this.`)
+        this.touch(r.kind, x.id); const all = this.collection(r.kind); all.splice(all.indexOf(x), 1)
+        if (r.kind === 'affair') { this.touch('date', x.id); board.dates = board.dates.filter(d => d.id !== x.id) }
+        this.say(r.kind === 'duty' ? L('Deleted the responsibility “%@”', x.title) : r.kind === 'letter' ? L('Deleted the message “%@”', nameOfLetter(x)) : L('Deleted the details of “%@”', x.title))
+        return 'Deleted.'
       }
       default: return fail(`Unknown tool ${name}.`)
     }

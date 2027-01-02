@@ -147,7 +147,14 @@ private struct UndoTaskBar: View {
             if let task = store.finished {
                 UndoBar(text: String(localized: "“\(task.title)” done"), identifier: "tasks.reopen") { store.reopen(task.id) }
             }
+            if let saved = store.savedDump {
+                UndoBar(
+                    text: saved.count == 1 ? String(localized: "1 thing saved") : String(localized: "\(saved.count) things saved"),
+                    identifier: "dump.undo"
+                ) { store.undoSavedDump() }
+            }
         }
+        .animation(.snappy, value: store.savedDump?.id)
         .animation(.snappy, value: store.removedTask?.id).animation(.snappy, value: store.finished?.id)
     }
 }

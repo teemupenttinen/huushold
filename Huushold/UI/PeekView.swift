@@ -21,6 +21,17 @@ struct RoutePage: View {
             case .tasks: TasksView()
             case .dates: DatesView()
             case .archive: ArchiveView()
+            case .duties: DutiesView()
+            case .duty(let id): DutyView(id: id)
+            case .letters: LettersView()
+            case .letter(let id): LetterView(id: id)
+            case .plan: CleaningPlanView()
+            case .laundry: LaundryView()
+            case .weeks: WeeksView()
+            case .homeDetails: HomeDetailsView()
+            case .members: MembersView()
+            case .display: DisplaySettingsView()
+            case .homeAI: HomeAIView()
             }
         }
         .background(Color.snow.ignoresSafeArea())
@@ -35,6 +46,7 @@ private enum Peek: Identifiable {
     case routine(Routine)
     case memory(Memory)
     case date(KeyDate)
+    case week
 
     var id: String {
         switch self {
@@ -42,6 +54,7 @@ private enum Peek: Identifiable {
         case .routine(let routine): "routine-\(routine.id)"
         case .memory(let memory): "memory-\(memory.id)"
         case .date(let item): "date-\(item.id)"
+        case .week: "week"
         }
     }
 
@@ -57,6 +70,11 @@ private enum Peek: Identifiable {
             case .area: return nil
             case .memory: self = .memory(store.board.memories[id: record.id]!)
             case .date: self = .date(store.board.dates[id: record.id]!)
+            case .duty: self = .page(.duty(record.id))
+            case .letter: self = .page(.letter(record.id))
+            case .affair, .person: self = .page(.homeDetails)
+            case .laundry: self = .page(.laundry)
+            case .weekNote: self = .week
             }
         }
     }
@@ -78,8 +96,9 @@ private struct LinksOnTop: ViewModifier {
                 Group {
                     switch peek {
                     case .page(let route): PeekPage(route: route)
-                    case .routine(let routine): RoutineEditor(routine: routine)
+                    case .routine(let routine): RoutineGuideView(routine: routine)
                     case .date(let item): DateEditor(item: item, existing: true)
+                    case .week: WeekHelpView()
                     case .memory(let memory):
                         MemoryEditor(memory: memory, existing: true) { store.board.memories[id: $0.id] = $0 }
                     }

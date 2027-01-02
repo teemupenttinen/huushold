@@ -19,7 +19,8 @@ final class WatchDesk {
     private var running: [UUID: Task<WatchReply, Never>] = [:]
     // Replaced in tests.
     var route: () -> OpenAIRoute? = { nil }
-    var agreed: () -> Bool = { false }
+    /// Claude at home and OpenAI are each allowed by themselves.
+    var agreed: (OpenAIRoute) -> Bool = { _ in false }
     var locked: () -> Bool = { false }
     lazy var readable: () -> Bool = { [store] in store.loadError == nil }
     var ask: (String, NestStore, OpenAIRoute) async -> AskRunner.Outcome = { text, store, route in
@@ -82,7 +83,7 @@ final class WatchDesk {
             keep(said)
             return note(WatchReply(id: id, state: locked() ? .locked : .review))
         }
-        guard agreed() else {
+        guard agreed(route) else {
             keep(said)
             return note(WatchReply(id: id, state: .consent))
         }

@@ -62,6 +62,44 @@ struct DictationButton: View {
     }
 }
 
+/// What has been heard so far. The recogniser starts its text over after a pause, so what came before is kept here.
+struct Heard: Equatable {
+    /// Earlier stretches, which no longer change.
+    private(set) var settled = ""
+    /// The one being spoken. The recogniser still rewords it.
+    private(set) var current = ""
+    private var paused = false
+
+    var text: String { [settled, current].filter { !$0.isEmpty }.joined(separator: " ") }
+
+    /// `paused` when the recogniser says the speaker stopped for a moment.
+    mutating func hear(_ value: String, paused now: Bool = false) {
+        let value = value.trimmed
+        guard !value.isEmpty else { return }
+        if startsOver(value) { settle() }
+        current = value
+        paused = now
+    }
+
+    mutating func settle() {
+        settled = text
+        current = ""
+        paused = false
+    }
+
+    /// Rewording keeps the beginning and about the same length. Something new is short, and starts with other words.
+    private func startsOver(_ value: String) -> Bool {
+        let (old, new) = (Self.words(current), Self.words(value))
+        guard let first = old.first else { return false }
+        let goesOn = first == new.first && new.count * 2 > old.count
+        return !goesOn && (paused || new.count * 2 < old.count)
+    }
+
+    private static func words(_ text: String) -> [String] {
+        text.lowercased().split { !$0.isLetter && !$0.isNumber }.map(String.init)
+    }
+}
+
 @MainActor @Observable
 final class DictationSession {
     private(set) var listening = false
@@ -71,11 +109,20 @@ final class DictationSession {
     private var generation = UUID()
     private var lastDraft: String?
     private var audioEngine: AVAudioEngine?
-    private var audioRequest: SFSpeechAudioBufferRecognitionRequest?
+    private var audioTap: AudioTap?
     private var recognizer: SFSpeechRecognizer?
     private var transcription: SFSpeechRecognitionTask?
     private var timeout: Task<Void, Never>?
     private var activated = false
+    /// Goes on through pauses until it's told to finish, for minutes if need be.
+    private var long = false
+    private var heard = Heard()
+    /// The recogniser works in segments when listening for long. Only the latest one's answers count.
+    private var segment = UUID()
+    /// Segments in a row that ended at once.
+    private var failures = 0
+    /// The microphone was taken or changed, so nothing is heard any more.
+    var stalled: Bool { listening && audioEngine?.isRunning == false }
 
     /// `wanted` is asked again once permissions are settled, for a recording that only lasts while a button is held.
     func begin(draft: Binding<String>, wanted: @escaping () -> Bool = { true }) {
@@ -89,6 +136,7 @@ final class DictationSession {
         generation = id
         waiting = true
         needsPermission = false
+        long = false
         Task {
             let speech = await withCheckedContinuation { continuation in
                 // The answer comes on a background queue. Without @Sendable the closure belongs to the main actor, and the app stops.
@@ -144,52 +192,97 @@ final class DictationSession {
         let input = engine.inputNode
         let format = input.outputFormat(forBus: 0)
         guard format.channelCount > 0, format.sampleRate > 0 else { throw CocoaError(.featureUnsupported) }
-        let request = SFSpeechAudioBufferRecognitionRequest()
-        request.requiresOnDeviceRecognition = true
-        request.shouldReportPartialResults = true
-        request.addsPunctuation = true
         self.recognizer = recognizer
-        audioRequest = request
-        let tap = AudioTap(request: request)
+        let tap = AudioTap()
         input.installTap(onBus: 0, bufferSize: 1024, format: format) { @Sendable buffer, _ in
-            tap.request.append(buffer)
+            tap.append(buffer)
         }
+        audioTap = tap
         audioEngine = engine
         let original = draft.wrappedValue
-        let prefix = original.isEmpty || original.last?.isWhitespace == true ? original : original + " "
         lastDraft = original
-        // Capture the SwiftUI binding only inside this main-actor closure.
-        let deliver: @MainActor @Sendable (String?, Bool, Bool) -> Void = { [weak self] value, final, failed in
-            guard let self, self.generation == id else { return }
-            guard draft.wrappedValue == self.lastDraft else {
-                self.cancel()
-                return
-            }
-            if let value, !value.isEmpty {
-                self.lastDraft = prefix + value
-                draft.wrappedValue = prefix + value
-            }
-            if failed || final {
-                let heardSpeech = self.lastDraft != original
-                self.cancel()
-                if !heardSpeech { self.problem = String(localized: "No speech was recognized. Try again or type your message.") }
-            }
-        }
-        transcription = recognizer.recognitionTask(with: request) { @Sendable result, error in
-            let value = result?.bestTranscription.formattedString
-            let final = result?.isFinal == true
-            let failed = error != nil
-            Task { @MainActor in deliver(value, final, failed) }
-        }
+        heard = Heard()
+        failures = 0
+        transcribe(id: id, draft: draft, original: original)
         engine.prepare()
         try engine.start()
         waiting = false
         listening = true
+        guard !long else { return }
         timeout = Task { [weak self] in
             try? await Task.sleep(for: .seconds(55))
             guard !Task.isCancelled, self?.generation == id else { return }
             self?.finish()
         }
+    }
+
+    /// Recognises what the microphone hears from here on, until the recogniser says it's done.
+    private func transcribe(id: UUID, draft: Binding<String>, original: String) {
+        guard let recognizer, let audioTap else { return }
+        let request = SFSpeechAudioBufferRecognitionRequest()
+        request.requiresOnDeviceRecognition = true
+        request.shouldReportPartialResults = true
+        request.addsPunctuation = true
+        audioTap.move(to: request)
+        let segment = UUID()
+        self.segment = segment
+        let started = Date()
+        let prefix = original.isEmpty || original.last?.isWhitespace == true ? original : original + " "
+        // Capture the SwiftUI binding only inside this main-actor closure.
+        let deliver: @MainActor @Sendable (String?, Bool, Bool, Bool) -> Void = { [weak self] value, paused, final, failed in
+            guard let self, self.generation == id, self.segment == segment else { return }
+            guard draft.wrappedValue == self.lastDraft else {
+                self.cancel()
+                return
+            }
+            if let value, !value.isEmpty {
+                self.heard.hear(value, paused: paused)
+                let text = prefix + (self.long ? self.heard.text : value)
+                self.lastDraft = text
+                draft.wrappedValue = text
+            }
+            guard failed || final else { return }
+            if self.long, self.listening {
+                self.heard.settle()
+                self.goOn(id: id, draft: draft, original: original, quick: Date().timeIntervalSince(started) < 1)
+                return
+            }
+            let heardSpeech = self.lastDraft != original || self.long
+            self.cancel()
+            if !heardSpeech { self.problem = String(localized: "No speech was recognized. Try again or type your message.") }
+        }
+        transcription = recognizer.recognitionTask(with: request) { @Sendable result, error in
+            let value = result?.bestTranscription.formattedString
+            // Comes with the last words before a pause.
+            let paused = result?.speechRecognitionMetadata != nil
+            let final = result?.isFinal == true
+            let failed = error != nil
+            Task { @MainActor in deliver(value, paused, final, failed) }
+        }
+    }
+
+    /// The next segment, with the microphone still on. A recogniser that keeps failing isn't asked for ever.
+    private func goOn(id: UUID, draft: Binding<String>, original: String, quick: Bool) {
+        failures = quick ? failures + 1 : 0
+        guard failures < 6 else {
+            cancel()
+            problem = String(localized: "Listening stopped. What you said is safe, and you can go on or type.")
+            return
+        }
+        guard quick else { return transcribe(id: id, draft: draft, original: original) }
+        Task {
+            try? await Task.sleep(for: .milliseconds(300))
+            guard generation == id, listening else { return }
+            transcribe(id: id, draft: draft, original: original)
+        }
+    }
+
+    /// From now on it goes on through pauses, without a time limit. What was already heard stays.
+    func keepListening() {
+        guard listening || waiting else { return }
+        long = true
+        timeout?.cancel()
+        timeout = nil
     }
 
     func draftChanged(_ draft: String) {
@@ -220,6 +313,7 @@ final class DictationSession {
         lastDraft = nil
         waiting = false
         listening = false
+        long = false
     }
 
     private func stopAudio() {
@@ -228,17 +322,31 @@ final class DictationSession {
             engine.inputNode.removeTap(onBus: 0)
             audioEngine = nil
         }
-        audioRequest?.endAudio()
-        audioRequest = nil
+        audioTap?.move(to: nil)
+        audioTap = nil
         if activated {
             try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
             activated = false
         }
     }
 
-    // Only the audio engine's tap appends. It's removed before endAudio() on the main actor.
-    private struct AudioTap: @unchecked Sendable {
-        let request: SFSpeechAudioBufferRecognitionRequest
+    /// Where the microphone's sound goes. The audio engine appends on its own thread, and the request changes on the main actor.
+    private final class AudioTap: @unchecked Sendable {
+        private let lock = NSLock()
+        private var request: SFSpeechAudioBufferRecognitionRequest?
+
+        func append(_ buffer: AVAudioPCMBuffer) {
+            lock.lock()
+            defer { lock.unlock() }
+            request?.append(buffer)
+        }
+
+        func move(to next: SFSpeechAudioBufferRecognitionRequest?) {
+            lock.lock()
+            defer { lock.unlock() }
+            request?.endAudio()
+            request = next
+        }
     }
 }
 
@@ -391,7 +499,7 @@ struct TextAttachmentButton: View {
 
 
 /// The system document camera: finds the page edges and straightens them.
-private struct DocumentScanner: UIViewControllerRepresentable {
+struct DocumentScanner: UIViewControllerRepresentable {
     var done: ([UIImage]) -> Void
 
     func makeCoordinator() -> Coordinator { Coordinator(done: done) }

@@ -30,7 +30,7 @@ final class WatchTests: XCTestCase {
     private func desk(_ store: NestStore, ask: @escaping (String, NestStore, OpenAIRoute) async -> AskRunner.Outcome) -> WatchDesk {
         let desk = WatchDesk(store: store, file: file)
         desk.route = { self.route }
-        desk.agreed = { true }
+        desk.agreed = { _ in true }
         desk.ask = ask
         return desk
     }
@@ -105,7 +105,7 @@ final class WatchTests: XCTestCase {
                 return .failed(nil)
             }
             if !hasRoute { desk.route = { nil } }
-            desk.agreed = { agreed }
+            desk.agreed = { _ in agreed }
             desk.locked = { locked }
             let said = WatchSaid(text: "Buy milk")
             let reply = await desk.hear(said)

@@ -31,7 +31,24 @@ enum Route: Hashable {
     case memory, tasks, dates, archive
     case event(DayEvent)
     case calendar
+    case duties, duty(UUID)
+    case letters, letter(UUID)
+    case plan, laundry, weeks, homeDetails, members, display, homeAI
 }
+
+/// A view over the whole screen, tab bar included.
+enum FullScreen: Hashable, Identifiable {
+    /// Speaking everything out, hands free.
+    case dump
+    case briefing(Briefing)
+    /// The week that started on this Monday, as in `Day.text`.
+    case week(String)
+    /// What the phone on the wall shows.
+    case display
+    var id: Self { self }
+}
+
+enum Briefing: String, Hashable, CaseIterable { case morning, evening }
 
 struct ChatContext: Identifiable {
     var id = UUID()
@@ -69,18 +86,25 @@ final class NestStore: CloudReplica {
     var showSettings = false
     /// A note just started. It joins the board once something is written in it.
     var newNote: NestList?
+    /// A message just started, the same way.
+    var newLetter: Letter?
     /// The note just archived or deleted, for Undo.
     private(set) var removedNote: RemovedNote?
     /// The task just deleted, for Undo.
     private(set) var removedTask: RemovedTask?
     var showCapture = false
     var showWeekly = false
+    /// What's heavy this week, and what the other one could take.
+    var showWeekHelp = false
+    var full: FullScreen?
     /// The task just finished here, for Undo.
     private(set) var finished: NestTask?
     var message: String?
     /// A short, dismissible note, for example when both partners changed the same thing.
     var notice: String?
     var incoming: CKShare.Metadata?
+    /// An invitation opened to make this phone the home's display.
+    var displayInvitation: CKShare.Metadata?
     var showConnection = false
     /// Shared from other apps and not reviewed yet.
     private(set) var shared: [SharedItem] = []
@@ -88,12 +112,22 @@ final class NestStore: CloudReplica {
     var reviewing: SharedItem?
     /// Suggestions already made for them, kept while the app runs.
     @ObservationIgnored var suggested: [UUID: (drafts: [SharedDraft], via: String)] = [:]
+    /// The same for what came of emptying the head.
+    @ObservationIgnored var sorted: [UUID: [DumpItem]] = [:]
+    /// A locked recording on its way to `DumpView`.
+    @ObservationIgnored var dictated: Dictated?
+    /// What was said earlier, on its way there from Home.
+    @ObservationIgnored var emptied: SharedItem?
+    /// What was just saved from emptying the head, for Undo.
+    var savedDump: SavedDump?
     @ObservationIgnored let inbox: SharedInbox?
     /// Set when the chat opens a routine or memory; the screen showing it picks it up.
     var focusRoutine: UUID?
     var focusMemory: UUID?
     var focusDate: UUID?
+    var focusAffair: UUID?
     @ObservationIgnored let ahead: LookingAhead
+    @ObservationIgnored let helping: Helping
     private(set) var demo = false
     private(set) var started = false {
         didSet {
@@ -104,7 +138,17 @@ final class NestStore: CloudReplica {
         }
     }
     private(set) var syncing = false
+    /// This phone is the home's display rather than either one's own. It gets no reminders and no tasks.
+    var isDisplay = false {
+        didSet {
+            if !ephemeral { UserDefaults.standard.set(isDisplay, forKey: "home.display") }
+            Reminders.shared.update(self)
+            WidgetFeed.update(self)
+        }
+    }
     private(set) var syncEnabled = false
+    /// When this phone last had everything from iCloud. The display says how old its day is.
+    private(set) var synced = UserDefaults.standard.object(forKey: "home.synced") as? Date
     private(set) var loadError: String?
     var me: String { cloud.isParticipant ? board.household.second : board.household.first }
     var partner: String { cloud.isParticipant ? board.household.first : board.household.second }
@@ -117,7 +161,9 @@ final class NestStore: CloudReplica {
             }
             if !restoring && board != oldValue { save() }
             // Also for changes from iCloud, so a task the partner adds or finishes counts.
-            if board.tasks != oldValue.tasks || board.household != oldValue.household { Reminders.shared.update(self) }
+            if board.tasks != oldValue.tasks || board.household != oldValue.household || board.routines != oldValue.routines
+                || board.laundry != oldValue.laundry
+            { Reminders.shared.update(self) }
             if started && board != oldValue { WidgetFeed.update(self) }
         }
     }
@@ -131,9 +177,11 @@ final class NestStore: CloudReplica {
 
     init(ephemeral: Bool = ProcessInfo.processInfo.arguments.contains("-uitest")) {
         self.ephemeral = ephemeral
+        isDisplay = !ephemeral && UserDefaults.standard.bool(forKey: "home.display")
         inbox = ephemeral
             ? SharedInbox(folder: FileManager.default.temporaryDirectory.appending(path: "Shared-\(UUID())")) : SharedInbox.shared
         ahead = LookingAhead(file: ephemeral ? nil : .applicationSupportDirectory.appending(path: "LookingAhead.json"))
+        helping = Helping(defaults: ephemeral ? nil : UserDefaults.standard)
         if !ephemeral { Self.removeOldRecoveryCopies() }
         do {
             let storage = try LocalStore(memoryOnly: ephemeral)
@@ -394,6 +442,12 @@ final class NestStore: CloudReplica {
         case .routine: board.routines[id: link.id] != nil
         case .area: false
         case .date: board.dates[id: link.id] != nil
+        case .duty: board.duties[id: link.id] != nil
+        case .letter: board.letters[id: link.id] != nil
+        case .affair: board.affairs[id: link.id] != nil
+        case .person: board.people[id: link.id] != nil
+        case .weekNote: board.weekNotes[id: link.id] != nil
+        case .laundry: board.laundry != nil
         }
     }
 
@@ -429,12 +483,12 @@ final class NestStore: CloudReplica {
 
     /// Look for things shared since. A new one opens by itself, unless something else is open.
     func checkShared() {
-        guard started, let inbox else { return }
+        guard started, !isDisplay, let inbox else { return }
         shared = inbox.items()
         // Saved as notes in the share sheet, so there's nothing to review.
         let notes = shared.filter { $0.note == true }.compactMap { saveNote($0) }
         guard reviewing == nil, chat == nil,
-            !showCapture, !showSettings, !showWeekly, !showConnection
+            !showCapture, !showSettings, !showWeekly, !showConnection, !showWeekHelp, full == nil
         else { return }
         if let new = shared.first(where: { !$0.seen }) { review(new) } else if let note = notes.last { open(note) }
     }
@@ -476,15 +530,38 @@ final class NestStore: CloudReplica {
         shared.removeAll { $0.id == id }
     }
 
+    /// Emptying the head saves as it goes, so nothing said is lost. Left unsorted, it waits on Home.
+    func keep(_ item: SharedItem) {
+        var item = item
+        item.seen = true
+        do {
+            try inbox?.keep(item)
+            shared = inbox?.items() ?? []
+        } catch {
+            message = String(localized: "This couldn’t be saved. \(error.localizedDescription)")
+        }
+    }
+
     private func review(_ item: SharedItem) {
         inbox?.markSeen(item)
-        reviewing = item
+        openWaiting(item)
+    }
+
+    /// Something that waits on Home.
+    func openWaiting(_ item: SharedItem) {
+        guard item.dump == true else {
+            reviewing = item
+            return
+        }
+        emptied = item
+        full = .dump
     }
 
     /// Added or discarded: it leaves this iPhone.
     func finishShared(_ item: SharedItem) {
         inbox?.remove(item.id)
         suggested[item.id] = nil
+        sorted[item.id] = nil
         shared.removeAll { $0.id == item.id }
     }
 
@@ -501,11 +578,17 @@ final class NestStore: CloudReplica {
         }
     }
 
+    /// Close what's on top, then open a page from Household, or a view over the whole screen.
+    func open(_ route: Route) { show { self.path = [route] } }
+    func open(_ view: FullScreen) { show { self.full = view } }
+
     private func show(_ page: @escaping @MainActor () -> Void) {
         chat = nil
         showCapture = false
         showSettings = false
         showWeekly = false
+        showWeekHelp = false
+        full = nil
         reviewing = nil
         Task {
             // Let the sheet finish closing before showing another one.
@@ -529,6 +612,14 @@ final class NestStore: CloudReplica {
                 path = []
                 tab = .household
                 focusRoutine = link.id
+            case .duty: path = [.duties, .duty(link.id)]
+            case .letter: path = [.letters, .letter(link.id)]
+            case .affair:
+                focusAffair = link.id
+                path = [.homeDetails]
+            case .person: path = [.homeDetails]
+            case .laundry: path = [.laundry]
+            case .weekNote: showWeekHelp = true
             case .area: break
             }
     }
@@ -594,7 +685,13 @@ final class NestStore: CloudReplica {
     func finishRoutine(_ routine: Routine, at date: Date = .now) {
         var changed = routine
         changed.lastDone = date
-        if changed.alternating { changed.owner = changed.owner == me ? partner : me }
+        if let helping = changed.helping {
+            // Taken for this time only, so the next turn is theirs whose it was.
+            (changed.owner, changed.helping) = (helping, nil)
+        } else if changed.alternating {
+            changed.owner = changed.owner == me ? partner : me
+        }
+        changed.heavy = nil
         board.routines[id: routine.id] = changed
     }
 
@@ -630,7 +727,10 @@ final class NestStore: CloudReplica {
                 finished = nil
                 try cloud.finishJoining()
                 started = true
+                displayJoined()
             }
+            synced = .now
+            UserDefaults.standard.set(synced, forKey: "home.synced")
             return true
         } catch {
             if !Task.isCancelled && (cloud.isJoining || showSettings) { message = error.localizedDescription }
@@ -693,6 +793,7 @@ final class NestStore: CloudReplica {
         }
         guard !found.isEmpty else { return }
         board.history.insert(contentsOf: found.map(\.entry), at: 0)  // Saved and synced like any change.
+        guard !isDisplay else { return }  // Nobody here to tell. It's in History.
         notice = found.count == 1
             ? found[0].notice
             : String(localized: "You and \(partner) changed \(found.count) things at the same time. The versions that weren’t kept are in History.")
@@ -848,12 +949,15 @@ final class NestStore: CloudReplica {
         removedTask = nil
         removedNote = nil
         newNote = nil
+        newLetter = nil
         demo = false
         UserDefaults.standard.set(false, forKey: "exampleBoard")
     }
 
-    func join(_ metadata: CKShare.Metadata) async {
+    /// As the other adult, or as the home's display, which is nobody.
+    func join(_ metadata: CKShare.Metadata, asDisplay: Bool = false) async {
         guard !syncing, let disk, !ephemeral else { return }
+        let before = isDisplay
         syncing = true
         defer { syncing = false }
         do {
@@ -867,14 +971,23 @@ final class NestStore: CloudReplica {
                 values.isExcludedFromBackup = true
                 try url.setResourceValues(values)
             }
+            // Before accepting, so a restart midway doesn't turn a display into an adult.
+            isDisplay = asDisplay
             try await cloud.accept(metadata)
             if cloud.isJoining {
                 beginImport()
                 try disk.commit(rows)
             }
             showSettings = false
+            full = nil
             incoming = nil
+            displayInvitation = nil
+            // Only when this home was already on the phone. Otherwise after its first download.
+            displayJoined()
             setCloud(true)
-        } catch { message = error.localizedDescription }
+        } catch {
+            if !cloud.isJoining { isDisplay = before }
+            message = error.localizedDescription
+        }
     }
 }

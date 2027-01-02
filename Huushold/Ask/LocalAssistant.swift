@@ -175,6 +175,7 @@ enum LocalAssistant {
                 )
             }
         }
+        if scope.task == nil, scope.list == nil, let routine = routineProposal(question, board: board) { return routine }
         if q.contains("schedule") || q.contains("pickup") || q.contains("cake") {
             let source = current?.kind == .schedule ? board.lists.first { $0.id == current?.linkedID } : current
             if let source, let schedule = board.lists.first(where: { $0.id == source.linkedID && $0.kind == .schedule })
@@ -289,6 +290,20 @@ enum LocalAssistant {
         let proposal = task.dueSuggestion(due)
         guard task.completed == nil, due != task.due else { return Reply(text: proposal.lines[0]) }
         return Reply(text: String(localized: "Set this due date?"), suggestion: proposal)
+    }
+
+    /// "Imurointi lauantaisin kello kymmenen": a chore on weekdays.
+    private static func routineProposal(_ question: String, board: Board) -> Reply? {
+        guard let found = SpokenReminder.routine(question) else { return nil }
+        if let known = board.routines.first(where: { $0.title.listKey == found.title.listKey }) {
+            return Reply(text: String(localized: "“\(known.title)” is already a routine. You can change its days in Household."))
+        }
+        let names = Calendar.current.standaloneWeekdaySymbols
+        var title = String(localized: "New routine") + " · " + found.days.map { names[($0 + 1) % 7] }.formatted(.list(type: .and))
+        if let remind = found.remind, let time = Notice.moment(remind, on: .now) { title += " · " + time.formatted(.dateTime.hour().minute()) }
+        return Reply(
+            text: String(localized: "Add this routine?"),
+            suggestion: Suggestion(kind: .routine, title: title, lines: [found.title], days: found.days, remind: found.remind))
     }
 
     /// The answer when nothing else fits.

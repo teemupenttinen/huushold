@@ -12,6 +12,15 @@ A native iOS app (SwiftUI) for two people running a home, with a widget, a share
    |---|---|
    | `UI/Palette.swift`, `UI/Style.swift` | the values at the top of `app.css`, shared parts in `ui.js` |
    | Home, tasks, calendar, dates, Quick capture | `views-home.js` |
+   | Responsibilities, where a hand is useful, what’s heavy (`UI/DutyViews`, `Core/Helping`) | `views-help.js` |
+   | Cleaning plan, guides, cleaners, routine reminders (`UI/CleaningViews`, `Core/RoutineNotices`, `Core/ReadyRoutines`) | `views-clean.js` |
+   | Messages written together (`UI/LetterViews`, `Ask/LetterWriter`) | `views-letters.js` |
+   | Laundry (`UI/LaundryViews`, `Core/LaundryWork`) | `views-laundry.js` |
+   | The week as a house, briefings (`UI/WeekViews`, `UI/BriefingViews`) | `views-week.js` |
+   | Emptying your head (`UI/DumpView`, `Ask/DumpSorter`) | `views-dump.js` |
+   | Insurance, bills, contracts, people’s facts (`UI/HomeDetailsViews`, `Ask/AffairReader`) | `views-details.js` |
+   | The home’s display and who’s in the home (`UI/DisplayViews`) | `views-display.js` |
+   | The home’s AI (`UI/HomeAIViews`, `Ask/HomeClaude`) and `Tools/claude-bridge.py --home` | `views-homeai.js` |
    | `Lists/` | `views-notes.js` |
    | Household, settings, history, `Identity/`, `Dev/`, sharing, welcome, widgets, share extension | `views-household.js` |
    | Ask, replies, cards, chats | `views-ask.js` |
@@ -39,7 +48,7 @@ A native iOS app (SwiftUI) for two people running a home, with a widget, a share
 
 ### Trying a design first in HTML
 
-When asked to try something out, change only `html/` and say that the app doesn't have it yet. Once it's approved, write the same into SwiftUI. Text pasted from **Copy changes** in the page lists design values to change in both `Palette.swift` or `Style.swift` and `html/app.css`.
+When asked to try something out, change only `html/` and say that the app doesn't have it yet. Put its views in a **Draft** group at the end of `html/screens.js` with `draft(…)`, and its code and texts in `views-draft.js`, so the ordinary views stay the same as the app. The **Draft** button opens `DRAFT` in `screens.js`: the list of ideas (Ideat), where each can be looked at and ticked. Add new drafts to `IDEAS` in `views-draft.js`. Everything open on one page (Kaikki keskeneräinen, `views-open.js`) is there now. Once it's approved, write the same into SwiftUI. Text pasted from **Copy changes** in the page lists design values to change in both `Palette.swift` or `Style.swift` and `html/app.css`.
 
 ### Looking at it
 

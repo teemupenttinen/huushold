@@ -78,7 +78,11 @@ final class Reminders {
         let center = UNUserNotificationCenter.current()
         status = await center.notificationSettings().authorizationStatus
         let tasks = store.started ? store.board.tasks : []
-        let plan = enabled ? TaskAlert.plan(tasks, for: store.me) : []
+        let on = enabled && !store.isDisplay
+        let alerts = on ? TaskAlert.plan(tasks, for: store.me).map { ($0.at, Self.request($0)) } : []
+        let notices = on && store.started ? Notices.plan(store).map { ($0.at, Self.request($0)) } : []
+        // Together within what iOS keeps, soonest first.
+        let plan = (alerts + notices).sorted { ($0.0, $0.1.identifier) < ($1.0, $1.1.identifier) }.prefix(60).map(\.1)
         // Ask only once there is something to remind about, and only on screen.
         if !plan.isEmpty, status == .notDetermined, !asking, UIApplication.shared.applicationState == .active {
             asking = true
@@ -87,11 +91,14 @@ final class Reminders {
             status = await center.notificationSettings().authorizationStatus
         }
 
-        let wanted = Dictionary(uniqueKeysWithValues: plan.map { ($0.id, Self.request($0)) })
+        let wanted = Dictionary(plan.map { ($0.identifier, $0) }, uniquingKeysWith: { first, _ in first })
         var waiting = Set<String>()
         var stale = [String]()
-        for old in await center.pendingNotificationRequests() where old.identifier.hasPrefix(TaskAlert.prefix) {
-            if let new = wanted[old.identifier], new.content.title == old.content.title, new.trigger == old.trigger {
+        for old in await center.pendingNotificationRequests()
+        where old.identifier.hasPrefix(TaskAlert.prefix) || old.identifier.hasPrefix(Notice.prefix) {
+            if let new = wanted[old.identifier], new.content.title == old.content.title, new.content.body == old.content.body,
+                new.trigger == old.trigger
+            {
                 waiting.insert(old.identifier)
             } else {
                 stale.append(old.identifier)
@@ -106,20 +113,35 @@ final class Reminders {
         let current = Set(tasks.filter { $0.completed == nil && ($0.due ?? .distantFuture) <= .now }.map(\.id))
         let shown = await center.deliveredNotifications().map(\.request.identifier)
         center.removeDeliveredNotifications(
-            withIdentifiers: shown.filter { id in TaskAlert.task(in: id).map { !current.contains($0) } ?? false })
+            withIdentifiers: shown.filter { id in
+                if id.hasPrefix(Notice.prefix) { return !store.started || Notices.isOver(id, in: store) }
+                return TaskAlert.task(in: id).map { !current.contains($0) } ?? false
+            })
     }
 
     private static func request(_ alert: TaskAlert) -> UNNotificationRequest {
         let content = UNMutableNotificationContent()
         content.title = alert.title
         content.body = String(localized: "Due now")
+        return request(alert.id, content, at: alert.at)
+    }
+
+    private static func request(_ notice: Notice) -> UNNotificationRequest {
+        let content = UNMutableNotificationContent()
+        content.title = notice.title
+        content.body = notice.body
+        content.categoryIdentifier = notice.category.rawValue
+        return request(notice.id, content, at: notice.at)
+    }
+
+    private static func request(_ id: String, _ content: UNMutableNotificationContent, at: Date) -> UNNotificationRequest {
         content.sound = .default
         // With the time zone set, travelling doesn't move the moment.
-        var parts = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute, .second], from: alert.at)
+        var parts = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute, .second], from: at)
         parts.calendar = Calendar(identifier: .gregorian)
         parts.timeZone = .current
         return UNNotificationRequest(
-            identifier: alert.id, content: content,
+            identifier: id, content: content,
             trigger: UNCalendarNotificationTrigger(dateMatching: parts, repeats: false))
     }
 }

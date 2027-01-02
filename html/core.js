@@ -141,7 +141,7 @@ class App {
     this.handlers = []
     this.fields = {}
     this.redrawing = true
-    try { el.innerHTML = phoneView(this) } catch (error) { el.innerHTML = `<pre class="broken">${esc(error.stack)}</pre>`; console.error(error) }
+    try { el.innerHTML = phoneView(this) + ideasPill(this) } catch (error) { el.innerHTML = `<pre class="broken">${esc(error.stack)}</pre>`; console.error(error) }
     for (const s of el.querySelectorAll('[data-scroll]')) { const old = scrolls.get(s.dataset.scroll); if (old) [s.scrollTop, s.scrollLeft] = old }
     el.querySelectorAll('textarea').forEach(grow)
     el.querySelectorAll('canvas[data-dust]').forEach(drawDust)
@@ -223,7 +223,7 @@ class App {
           swipe.row.querySelector('.front').style.transform = `translateX(${swipe.x}px)`
         } else if (Math.abs(y) > 10) { swipe = null; cancel() }
       } else if (press && Math.hypot(...move([event.clientX, event.clientY])) > 10) cancel()
-      if (held) { const [x, y] = move(held); this.run(() => holdMove(this, Math.hypot(x, y) > 90)) }
+      if (held) { const [x, y] = move(held); this.run(() => holdMove(this, x, y)) }
     })
     addEventListener('pointerup', () => {
       cancel()

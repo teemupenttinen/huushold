@@ -16,7 +16,7 @@ final class PhoneLink: NSObject {
             return OpenAIRoute.current(
                 key: .shared, account: .shared, source: UserDefaults.standard.string(forKey: "ask.source") ?? "local")
         }
-        desk.agreed = { UserDefaults.standard.bool(forKey: "ask.agentAgreed") }
+        desk.agreed = { $0.atHome ? HomeClaude.shared.agreed : UserDefaults.standard.bool(forKey: "ask.agentAgreed") }
         desk.locked = { !UIApplication.shared.isProtectedDataAvailable }
         return desk
     }()

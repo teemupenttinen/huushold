@@ -179,7 +179,7 @@ final class CalendarFeed {
             DayEvent(
                 id: "sample-concert", title: String(localized: "Ella’s winter concert"), start: at(17, 0), end: at(18, 0),
                 location: String(localized: "School hall"), guests: ["Anna", "Mikko"], members: ["Anna", "Mikko"], calendar: "Huushold",
-                alert: -1800),
+                alert: -1800, notes: String(localized: "Bring: indoor shoes")),
         ]
     }
 }

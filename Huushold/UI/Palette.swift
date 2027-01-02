@@ -25,6 +25,15 @@ extension Color {
     static let ring = Color(rgb: 0x6E6D68)
     static let raised = Color(rgb: 0x454542)
     static let check = Color(rgb: 0xFF906A)
+    // The house at night, in the week and the briefings. `lamp` is the light in its windows.
+    static let night = Color(rgb: 0x1B1D27)
+    static let hill = Color(rgb: 0x252832)
+    static let wall = Color(rgb: 0x34323A)
+    static let roof = Color(rgb: 0x45363A)
+    static let tree = Color(rgb: 0x243A31)
+    static let lamp = Color(rgb: 0xFFC98A)
+    static let unlit = Color(rgb: 0x24252E)
+    static let fluff = Color(rgb: 0xB5AEA2)
 }
 
 extension Font {

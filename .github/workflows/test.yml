@@ -1,0 +1,59 @@
+# Builds the app and runs its tests in an iPhone simulator. No signing, no secrets.
+name: Test
+on:
+  push:
+    branches: [claude/zealous-lovelace-rkm5xg]
+    paths-ignore: ['**.md', 'html/**', 'design-assets/**', 'prototype/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  test:
+    runs-on: macos-26
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [HuusholdTests, HuusholdUITests]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build and test
+        run: |
+          set -o pipefail
+          id=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; d=json.load(sys.stdin)["devices"]; print([x["udid"] for k in sorted(d) if "iOS" in k for x in d[k] if x["name"].startswith("iPhone") and "Pro" in x["name"]][-1])')
+          xcodebuild -version
+          xcodebuild test -project Huushold.xcodeproj -scheme Huushold -destination "id=$id" \
+            -only-testing:${{ matrix.suite }} -resultBundlePath result.xcresult \
+            CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO 'OTHER_SWIFT_FLAGS=$(inherited) -continue-building-after-errors' > build.log 2>&1 || failed=1
+          grep -E "error:|✘|Test Case .*failed|Executed |Test run with|\*\* " build.log | sort -u | head -80 || true
+          # Xcode leaves the compiler's errors out of the log, but not out of the result
+          xcrun xcresulttool get build-results --path result.xcresult --compact > build.json 2>/dev/null || echo '{}' > build.json
+          python3 - <<'PY' | tee errors.txt
+          import json, re
+          for e in json.load(open("build.json")).get("errors", []):
+              place = e.get("sourceURL", "")
+              line = re.search(r"StartingLineNumber=(\d+)", place)
+              print("error:", place.split("#")[0].split("/huushold/huushold/")[-1] + ":" + (str(int(line[1]) + 1) if line else ""), e.get("message", "").replace("\n", " "))
+          PY
+          # When the compiler itself crashes, what it was reading
+          grep -nE "^[0-9]+\.\s|Stack dump|[Aa]ssert|submit a bug|signal|crash|fatal" build.log | cut -c1-700 | head -40 || true
+          if test -n "$failed"; then echo "--- The end of the log"; tail -25 build.log | cut -c1-600; fi
+          # What each failed test did
+          { grep -oE "^Test Case .* failed" build.log || true; } | sed -E "s/^Test Case '(.*)' failed/\1/" | sort -u | head -6 | while read -r name; do
+            echo "--- $name"; awk -v n="$name" 'index($0, "Test Case") && index($0, n) { on = index($0, "started") > 0 } on' build.log | grep -E " t = |error:" | grep -vE "Checking|Wait for .* to idle|Synthesize" | tail -45 | cut -c1-300
+          done
+          # The first failures also go to the run's annotations
+          { cat build.log errors.txt | grep -E "error:|✘" || true; } | sort -u | sed "s|$PWD/||" | head -9 | while read -r line; do echo "::error::$line"; done
+          echo "::notice::$(grep -E 'Executed |Test run with|\*\* ' build.log | sort -u | tail -4 | tr '\n' ' ')"
+          test -z "$failed"
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: log-${{ matrix.suite }}
+          path: build.log
+          retention-days: 3

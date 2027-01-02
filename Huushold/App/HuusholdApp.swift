@@ -61,6 +61,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         _ application: UIApplication, didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]? = nil
     ) -> Bool {
         UNUserNotificationCenter.current().delegate = self
+        UNUserNotificationCenter.current().setNotificationCategories(Notices.categories)
         // Also when iOS starts the app in the background for something said on the watch.
         PhoneLink.shared.start()
         return true
@@ -106,6 +107,8 @@ extension AppDelegate: @preconcurrency UNUserNotificationCenterDelegate {
             NestStore.shared.openShared(id)
         } else if let task = TaskAlert.task(in: identifier) {
             NestStore.shared.open(AgentLog.Link(kind: .task, id: task))
+        } else if identifier.hasPrefix(Notice.prefix) {
+            Notices.act(response.actionIdentifier, on: identifier, in: NestStore.shared)
         }
         completion()
     }
@@ -124,6 +127,23 @@ final class InvitationDelegate: NSObject, UIWindowSceneDelegate {
     }
 }
 
+/// What fills the whole screen, tab bar included.
+struct FullScreenPage: View {
+    let view: FullScreen
+    var body: some View {
+        Group {
+            switch view {
+            case .dump: DumpView()
+            case .briefing(let part): BriefingView(part: part)
+            case .week(let monday): WeekView(monday: monday)
+            case .display: DisplayView()
+            }
+        }
+        .font(.nest(16)).foregroundStyle(Color.ink).tint(.violet)
+        .background(Color.snow.ignoresSafeArea())
+    }
+}
+
 struct AppRoot: View {
     @Environment(NestStore.self) private var store
     @State private var typing = false
@@ -136,6 +156,8 @@ struct AppRoot: View {
                 ContentUnavailableView(
                     "Couldn’t open Huushold", systemImage: "externaldrive.badge.exclamationmark", description: Text(error)
                 )
+            } else if let invitation = store.displayInvitation {
+                DisplayJoinView(invitation: invitation)
             } else if store.cloud.isJoining {
                 VStack(spacing: 16) {
                     MemberPair(size: 48)
@@ -143,6 +165,8 @@ struct AppRoot: View {
                     Text(store.cloud.status).font(.nest(15))
                     if store.syncing { ProgressView() } else { Button("Try again") { store.setCloud(true) } }
                 }.padding()
+            } else if store.started && store.isDisplay {
+                DisplayView()
             } else if store.started {
                 VStack(spacing: 0) {
                     NavigationStack(path: $store.path) {
@@ -186,6 +210,8 @@ struct AppRoot: View {
                 .sheet(item: $store.reviewing) { ReviewSheet(item: $0) }
                 .sheet(isPresented: $store.showWeekly) { WeeklyView() }
                 .sheet(isPresented: $store.showSettings) { SettingsView() }
+                .sheet(isPresented: $store.showWeekHelp) { WeekHelpView() }
+                .fullScreenCover(item: $store.full) { FullScreenPage(view: $0) }
                 .sensoryFeedback(.success, trigger: store.finished?.id) { _, now in now != nil }
                 .sheet(item: $store.chat) { context in
                     ChatView(context: context)
@@ -216,11 +242,20 @@ struct AppRoot: View {
             isPresented: Binding(get: { store.incoming != nil }, set: { if !$0 { store.incoming = nil } }),
             presenting: store.incoming
         ) { metadata in
-            Button("Join") { Task { await store.join(metadata) } }
+            // A third phone is the display, unless somebody says it's an adult's.
+            if store.isDisplay || metadata.partnerJoined {
+                Button("Use as the home’s display") { store.displayInvitation = metadata }
+                Button("Join as the other adult") { Task { await store.join(metadata) } }
+            } else {
+                Button("Join") { Task { await store.join(metadata) } }
+                Button("Use as the home’s display") { store.displayInvitation = metadata }
+            }
             Button("Cancel", role: .cancel) {}
-        } message: { _ in
+        } message: { metadata in
             Text(
-                "This replaces the current household on this iPhone. A local recovery copy of your own board is kept. Sample data is discarded."
+                metadata.partnerJoined
+                ? "Somebody has already joined this household. If this is the old phone on the wall, use it as the home’s display. Joining replaces the current household on this iPhone."
+                : "This replaces the current household on this iPhone. A local recovery copy of your own board is kept. Sample data is discarded."
             )
         }
         .alert("Huushold", isPresented: Binding(get: { store.message != nil }, set: { if !$0 { store.message = nil } })) {

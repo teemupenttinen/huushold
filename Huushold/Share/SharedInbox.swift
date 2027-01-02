@@ -17,6 +17,8 @@ struct SharedItem: Codable, Equatable, Identifiable, Sendable {
     var seen = false
     /// Said in Huushold while holding the middle button, or on the watch, not shared from another app.
     var spoken: Bool? = nil
+    /// Said or written when emptying the head, to be sorted in `DumpView`.
+    var dump: Bool? = nil
     /// It was longer than what's kept here, so the end is missing.
     var cut: Bool? = nil
     /// To be saved as a note when the app opens, without suggestions.
@@ -84,6 +86,13 @@ struct SharedInbox: Sendable {
         try? JSONEncoder().encode(item).write(
             to: place(item.id).appending(path: "item.json"),
             options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+    }
+
+    /// Adds it, or writes over what's there, as when more was said.
+    func keep(_ item: SharedItem) throws {
+        let file = place(item.id).appending(path: "item.json")
+        guard FileManager.default.fileExists(atPath: file.path) else { return try add(item) }
+        try JSONEncoder().encode(item).write(to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
     }
 
     func remove(_ id: UUID) { try? FileManager.default.removeItem(at: place(id)) }

@@ -326,7 +326,7 @@ final class HuusholdUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Complete Clean the shower"].exists)
     }
 
-    func testHomeRoutineNamesOpenTheirEditors() {
+    func testHomeRoutineNamesOpenTheirInstructions() {
         let app = launch()
         for (title, minutes) in [("Clean the shower", 15), ("Change the sheets", 10)] {
             let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch
@@ -334,11 +334,19 @@ final class HuusholdUITests: XCTestCase {
             XCTAssertTrue(row.label.contains("\(minutes) min"), row.label)
             scroll(to: row, in: app)
             row.tap()
+            let edit = app.buttons["clean.edit"]
+            XCTAssertTrue(edit.waitForExistence(timeout: 4))
+            XCTAssertTrue(app.buttons["clean.suggest"].exists, "the app knows how this is done")
+            scroll(to: edit, in: app)
+            edit.tap()
             let editor = app.staticTexts["Edit routine"]
             XCTAssertTrue(editor.waitForExistence(timeout: 4))
             XCTAssertTrue(app.textFields.matching(NSPredicate(format: "value == %@", title)).firstMatch.exists)
-            app.buttons["Close"].firstMatch.tap()
+            // The instructions' own is under this one.
+            app.buttons.matching(identifier: "Close").allElementsBoundByIndex.last { $0.isHittable }?.tap()
             XCTAssertTrue(editor.waitForNonExistence(timeout: 4))
+            app.buttons["Close"].firstMatch.tap()
+            XCTAssertTrue(edit.waitForNonExistence(timeout: 4))
             XCTAssertTrue(app.buttons["tab.Home"].isSelected)
             XCTAssertTrue(app.buttons["Complete \(title)"].exists, "opening a routine leaves it due")
         }
@@ -681,9 +689,9 @@ final class HuusholdUITests: XCTestCase {
     func testHoldingTheMiddleButtonSuggestsFromWhatIsSaid() {
         let app = launch(saying: "We're out of milk and honey. Call the plumber tomorrow")
         let button = app.buttons["capture.open"]
-        button.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-            .press(forDuration: 1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)))
-        XCTAssertFalse(app.staticTexts["You said"].waitForExistence(timeout: 2), "sliding away cancels")
+        let middle = button.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        middle.press(forDuration: 1, thenDragTo: middle.withOffset(CGVector(dx: -150, dy: 0)))
+        XCTAssertFalse(app.staticTexts["You said"].waitForExistence(timeout: 2), "sliding aside cancels")
 
         button.press(forDuration: 2)
         XCTAssertTrue(app.staticTexts["You said"].waitForExistence(timeout: 5))
@@ -702,6 +710,37 @@ final class HuusholdUITests: XCTestCase {
 
         button.tap()
         XCTAssertTrue(app.staticTexts["Quick capture"].waitForExistence(timeout: 4), "a tap opens it as before")
+    }
+
+    func testSlidingUpLocksTheRecordingAndEmptiesTheHead() {
+        let app = launch(saying: "We're out of milk and honey. Call the plumber. And that thing with granny")
+        let middle = app.buttons["capture.open"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        middle.press(forDuration: 1, thenDragTo: middle.withOffset(CGVector(dx: 0, dy: -160)))
+        let stop = app.buttons["dump.stop"]
+        XCTAssertTrue(stop.waitForExistence(timeout: 5), "it goes on without the finger")
+        snapshot("dump-listening")
+
+        // Closed in the middle, it waits on Home.
+        app.buttons["dump.close"].tap()
+        let waiting = app.buttons["shared.waiting"]
+        XCTAssertTrue(waiting.waitForExistence(timeout: 5))
+        waiting.tap()
+        XCTAssertTrue(stop.waitForExistence(timeout: 5))
+        stop.tap()
+
+        let save = app.buttons["dump.save"]
+        XCTAssertTrue(save.waitForExistence(timeout: 5))
+        XCTAssertEqual(save.label, "Save 3")
+        snapshot("dump-sorted")
+        app.buttons["dump.forget"].tap()
+        XCTAssertTrue(app.buttons["Save 2"].waitForExistence(timeout: 3))
+        save.tap()
+        XCTAssertTrue(app.buttons["Complete Call the plumber"].waitForExistence(timeout: 5))
+        let undo = app.buttons["dump.undo"]
+        XCTAssertTrue(undo.exists)
+        undo.tap()
+        XCTAssertTrue(app.buttons["Complete Call the plumber"].waitForNonExistence(timeout: 5))
+        XCTAssertTrue(waiting.waitForExistence(timeout: 5))
     }
 
     /// With an AI connected, what was said goes there first. When it can't be reached, the iPhone still helps.
@@ -1244,7 +1283,7 @@ final class HuusholdUITests: XCTestCase {
         XCTAssertTrue(discussion.waitForNonExistence(timeout: 5), "a swipe down closes it too")
         XCTAssertTrue(routine.isHittable, "only the page went, not the chat")
         routine.tap()
-        XCTAssertTrue(app.staticTexts["Edit routine"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["clean.edit"].waitForExistence(timeout: 5))
     }
 
     func testSuggestionsWithClaudeOnThisMac() async throws {
@@ -1314,9 +1353,9 @@ final class HuusholdUITests: XCTestCase {
             app.buttons["capture"].tap()
             XCTAssertTrue(field.waitForExistence(timeout: 4))
             XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 4))
-            // The page scrolls to the line first. On a busy Mac that can take longer than a second.
-            top = settled()
+            _ = settled()
         }
+        // Measured right before the line closes: on a busy Mac the page can scroll to the line late.
         func settled() -> CGFloat {
             var (last, still) = (app.buttons["tasks.open"].frame.minY, 0)
             for _ in 0..<20 where still < 3 {
@@ -1338,22 +1377,25 @@ final class HuusholdUITests: XCTestCase {
         field.typeText("ab")
         field.typeText(XCUIKeyboardKey.delete.rawValue + XCUIKeyboardKey.delete.rawValue)
         XCTAssertTrue(field.exists, "clearing the text keeps the line")
-        sleep(1)
+        top = settled()
         field.typeText(XCUIKeyboardKey.delete.rawValue)
         gone("delete")
 
         start()
+        top = settled()
         app.buttons["tasks.open"].coordinate(withNormalizedOffset: CGVector(dx: 2.5, dy: 0.5)).tap()
         gone("a tap elsewhere")
         XCTAssertFalse(app.buttons["Complete New task"].exists)
 
         start()
         field.typeText("Water the plants")
+        top = settled()
         app.buttons["tasks.open"].coordinate(withNormalizedOffset: CGVector(dx: 2.5, dy: 0.5)).tap()
         gone("a tap elsewhere")
         XCTAssertTrue(app.buttons["Complete Water the plants"].exists, "what was typed is kept")
 
         start()
+        top = settled()
         field.typeText("\n")
         gone("return in an empty line")
 
@@ -1471,6 +1513,8 @@ final class HuusholdUITests: XCTestCase {
         app.buttons["Complete Book the daycare meeting"].firstMatch.tap()
         let fold = app.buttons["4 done today"]
         XCTAssertTrue(fold.waitForExistence(timeout: 4))
+        // Clear of the bar that offers Undo for a while.
+        app.swipeUp(velocity: .slow)
         fold.tap()
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Book the daycare meeting'")).firstMatch.tap()
         let by = app.buttons["done.by"]

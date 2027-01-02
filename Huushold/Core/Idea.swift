@@ -28,7 +28,10 @@ struct IdeaChange: Codable, Equatable {
     static func stamp(_ task: NestTask) -> String {
         "\(task.owner)|\(task.due.map { AgentRun.stamp($0) } ?? "")|\(task.steps.count)|\(task.title)"
     }
-    static func stamp(_ routine: Routine) -> String { "\(routine.interval)|\(routine.lastDone.map(Day.text) ?? "")|\(routine.paused)" }
+    static func stamp(_ routine: Routine) -> String {
+        let rhythm = routine.weekdays.map { days in days.map { "\($0)" }.joined(separator: ",") } ?? "\(routine.interval)"
+        return "\(rhythm)|\(routine.lastDone.map(Day.text) ?? "")|\(routine.paused)"
+    }
 
     var link: AgentLog.Link? {
         let record: AgentLog.Change.Kind =
@@ -75,8 +78,9 @@ struct IdeaChange: Codable, Equatable {
             }
             return change
         case .setRoutine:
+            // One with weekdays was given them on purpose.
             guard let routine = target.flatMap({ board.routines[id: $0] }), Self.stamp(routine) == was, (1...365).contains(days),
-                days != routine.interval
+                routine.weekdays == nil, days != routine.interval
             else { return nil }
             change.title = routine.title
             return change
@@ -219,13 +223,15 @@ enum Signs {
                 let age = Day.between(task.created, now)
                 if age > 30 { facts.append("open for \(age) days without a date") }
             }
+            if let waiting = task.waiting, Day.between(waiting, now) > 7 { facts.append("waiting \(Day.between(waiting, now)) days for a reply") }
             if !facts.isEmpty, let ref = run.ref(for: AgentLog.Link(kind: .task, id: task.id)) {
                 lines.append("\(ref) has been \(facts.joined(separator: " and "))")
             }
         }
-        for routine in board.routines where !routine.paused && routine.elapsed >= routine.interval * 2 {
+        for routine in board.routines where !routine.paused && routine.weekdays == nil && routine.elapsed >= routine.spacing * 2 {
             if let last = routine.lastDone, let ref = run.ref(for: AgentLog.Link(kind: .routine, id: routine.id)) {
-                lines.append("\(ref) comes round every \(routine.interval) days but was last done \(Day.between(last, .now)) days ago")
+                let rhythm = routine.isDaily ? "every day" : routine.weekdays == nil ? "every \(routine.interval) days" : "on \(routine.daysText)"
+                lines.append("\(ref) comes round \(rhythm) but was last done \(Day.between(last, .now)) days ago")
             }
         }
         return Array(lines.prefix(12))

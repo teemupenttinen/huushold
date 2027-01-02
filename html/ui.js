@@ -77,12 +77,12 @@ function dustOf(store) {
 function dock(store) {
   const button = name => `<button class="tab ${store.tab === name ? 'on' : ''}" ${tap(() => { store.path = []; store.tab = name; A.swiped = null }, 'tab.' + name)}>${icon(TABS[name][0], 19)}<span>${T(TABS[name][1])}</span></button>`
   const held = A.held
-  return `<div class="dock">${when(dustOf(store).amount > 0, '<canvas data-dust="pile"></canvas>')}${button('home')}${button('lists')}<button class="capture" data-hold aria-label="${T('Quick capture')}" ${tap(() => A.present('capture'), 'capture.open')}>${icon('square.and.pencil', 19, '', 1.8)}</button>${button('household')}${button('ask')}${when(held, () => `<div class="recording"><span class="s18 w4 ${held.words ? '' : 'muted'}">${held.words ? esc(held.words) : T('Listening…')}</span><span class="h g8 detail">${held.writing ? spinner + T('One moment…') : T('Let go when you’re done, or slide away to cancel')}</span></div>`)}</div>`
+  return `<div class="dock">${when(dustOf(store).amount > 0, '<canvas data-dust="pile"></canvas>')}${button('home')}${button('lists')}<button class="capture" data-hold aria-label="${T('Quick capture')}" ${tap(() => A.present('capture'), 'capture.open')}>${icon('square.and.pencil', 19, '', 1.8)}</button>${button('household')}${button('ask')}${when(held, () => `<div class="recording"><span class="s18 w4 ${held.words ? '' : 'muted'}">${held.words ? esc(held.words) : T('Listening…')}</span><span class="h g8 detail">${held.writing ? spinner + T('One moment…') : T('Let go when you’re done, or slide aside to cancel')}</span>${when(!held.writing, () => `<span class="h g8 detail">${icon('lock', 13)}${T('Slide up to go hands-free')}</span>`)}</div>`)}</div>`
 }
 
 function phoneView(app) {
   const { store, sheets } = app
-  if (app.special) return app.special()
+  if (app.special) return app.special() + menuView(app) + alertView(app)
   let screen
   if (store.loadError) screen = `<div class="body mid" style="justify-content:center">${emptyView(L('Couldn’t open Huushold'), 'externaldrive.badge.exclamationmark', store.loadError)}</div>`
   else if (store.joining) screen = joiningView(store)
@@ -193,7 +193,16 @@ function micButton(k, value, set) {
 }
 /// Holding the middle button: speak, then let go.
 function holdStart(app) { if (app.special === SPECIAL.watch) return watchHold(app); app.held = { words: '' }; app.held.speech = dictate(words => { if (app.held) app.held.words = words }) }
-function holdMove(app, away) { if (app.held) app.held.away = away }
+/// Sliding up locks it, and the same recording goes on in the full view. Sliding aside drops it.
+function holdMove(app, x, y) {
+  const { held } = app
+  if (!held) return
+  const up = -y > Math.abs(x)
+  held.away = !up && Math.hypot(x, y) > 90
+  if (!up || -y < 64) return
+  app.held = null
+  openDump(app, { text: held.words, speech: held.speech })
+}
 function holdEnd(app) {
   const held = app.held
   app.held = null

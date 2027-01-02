@@ -75,13 +75,18 @@ export function buildPrompts() {
     'KeyDate.Kind.allCases.map(\\.rawValue)': cases('Huushold/Core/KeyDate.swift', 'Kind'),
     'EventDraft.Repeat.allCases.map(\\.rawValue)': cases('Huushold/Core/EventDraft.swift', 'Repeat'),
   }
-  const start = agent.indexOf('static let tools: [[String: Any]] = {'), block = agent.slice(start, agent.indexOf('}()', start))
-  for (const m of block.matchAll(/let (\w+): \[String: Any\] = /g)) names[m[1]] = literal(block.slice(m.index + m[0].length), names)
-  const tools = literal(block.slice(block.indexOf('return [') + 7), names)
-  const proposal = literal(agent.slice(agent.indexOf('static let proposalTool = ') + 26), names)
+  const tools = ['recordTools', 'homeTools'].flatMap(name => {
+    const start = agent.indexOf(`static let ${name}: [[String: Any]] = {`), block = agent.slice(start, agent.indexOf('}()', start)), known = { ...names }
+    for (const m of block.matchAll(/let (\w+): \[String: Any\] = /g)) known[m[1]] = literal(block.slice(m.index + m[0].length), known)
+    return literal(block.slice(block.indexOf('return [') + 7), known)
+  })
+  const proposal = literal(agent.slice(agent.indexOf('static let proposalTool = ') + 26), { ...names, text: { type: 'string' } })
   const prompts = {
     agent: text(client, 'static let agentInstructions'), sorting: text(client, 'private static let sorting'), capture: line(client, 'case .capture:'), spoken: text(client, 'case .spoken:'),
     proposals: text(client, 'let proposals ='), search: text(web, '"instructions":'), ahead: text(read('Huushold/Ask/AheadWriter.swift'), 'static func instructions'), shared: text(read('Huushold/Ask/SharedSuggestions.swift'), '"instructions":'),
+    affair: text(read('Huushold/Ask/AffairReader.swift'), '"instructions":'),
+    letter: text(read('Huushold/Ask/LetterWriter.swift'), 'static let instructions'),
+    dump: text(read('Huushold/Ask/DumpSorter.swift'), 'static func instructions'),
     model: line(read('Huushold/Identity/OpenAIKey.swift'), 'static let suggestedModel ='), proposal, tools,
   }
   return '// Made from Huushold/Ask/*.swift by Tools/html-strings.mjs. Don’t edit by hand.\n' + `window.PROMPTS = ${JSON.stringify(prompts, null, 1)}\n`

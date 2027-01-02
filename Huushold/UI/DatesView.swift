@@ -7,14 +7,16 @@ struct SuggestionRunner: ViewModifier {
     @Environment(ChatGPTAccount.self) private var account
     @Environment(\.scenePhase) private var phase
     @AppStorage("ask.source") private var source = "local"
-    @AppStorage("ahead.ai") private var tailored = false
+    @AppStorage("ahead.ai") private var openAITailored = false
 
     private struct Opening: Hashable { var active: Bool, started: Bool, ai: String? }
 
     func body(content: Content) -> some View {
-        let route = tailored ? OpenAIRoute.current(key: apiKey, account: account, source: source) : nil
+        let current = OpenAIRoute.current(key: apiKey, account: account, source: source)
+        let tailored = current?.atHome == true ? HomeClaude.shared.ahead == true : openAITailored
+        let route = tailored ? current : nil
         content.task(id: Opening(active: phase == .active, started: store.started, ai: route?.via)) {
-            guard phase == .active, store.started else { return }
+            guard phase == .active, store.started, !store.isDisplay else { return }
             if store.syncEnabled {
                 // The partner's new tasks come first, so they don't need another round.
                 try? await Task.sleep(for: .seconds(1))
@@ -32,8 +34,8 @@ struct AheadSection: View {
     @Environment(OpenAIKey.self) private var apiKey
     @Environment(ChatGPTAccount.self) private var account
     @AppStorage("ask.source") private var source = "local"
-    @AppStorage("ahead.ai") private var tailored = false
-    @AppStorage("ahead.aiOffered") private var offered = false
+    @AppStorage("ahead.ai") private var openAITailored = false
+    @AppStorage("ahead.aiOffered") private var openAIOffered = false
     @AppStorage("ahead.introduced") private var introduced = false
     @State private var adding = false
     @State private var consent = false
@@ -41,6 +43,9 @@ struct AheadSection: View {
     @State private var refreshed = false
 
     private var route: OpenAIRoute? { OpenAIRoute.current(key: apiKey, account: account, source: source) }
+    /// Each company is allowed by itself.
+    private var tailored: Bool { route?.atHome == true ? HomeClaude.shared.ahead == true : openAITailored }
+    private var offered: Bool { route?.atHome == true ? HomeClaude.shared.ahead != nil : openAIOffered }
     private var ahead: LookingAhead { store.ahead }
     private var showsIntro: Bool { !introduced && !tailored && store.board.dates.isEmpty && ahead.suggestions.isEmpty }
     private var offersAI: Bool { route != nil && !tailored && !offered }
@@ -49,7 +54,8 @@ struct AheadSection: View {
         VStack(alignment: .leading, spacing: 0) {
             NestHeading("Suggestions") { refresh }
             if let done = ahead.done { AheadDone(text: done.text) { ahead.undo(in: store) } }
-            if ahead.suggestions.isEmpty {
+            HelpSuggestions()
+            if ahead.suggestions.isEmpty && store.helpful.isEmpty && store.heavyRoutines.isEmpty {
                 if ahead.writing {
                     HStack(spacing: 10) {
                         ProgressView()
@@ -72,10 +78,13 @@ struct AheadSection: View {
         }
         .animation(.snappy, value: ahead.suggestions)
         .animation(.snappy, value: ahead.done?.text)
-        .onDisappear { ahead.clearDone() }
+        .onDisappear {
+            ahead.clearDone()
+            store.helping.clearDone()
+        }
         .task(id: stamp) { await store.lookAhead(route: tailored ? route : nil) }
         .sheet(isPresented: $adding) { DateEditor(item: KeyDate(title: "", day: Day.text(.now)), existing: false) }
-        .modifier(AheadConsent(shown: $consent, service: route?.via == LocalClaude.via ? "Claude" : "OpenAI"))
+        .modifier(AheadConsent(shown: $consent, service: route?.service ?? "OpenAI", atHome: route?.atHome == true))
     }
 
     private var refresh: some View {
@@ -121,10 +130,15 @@ private struct AheadConsent: ViewModifier {
     @AppStorage("ahead.aiOffered") private var offered = false
     @Binding var shown: Bool
     let service: String
+    let atHome: Bool
     func body(content: Content) -> some View {
         content.alert("Let \(service) suggest things for you?", isPresented: $shown) {
-            Button("Continue") { (tailored, offered) = (true, true) }
-            Button("Not now", role: .cancel) { offered = true }
+            Button("Continue") {
+                if atHome { HomeClaude.shared.ahead = true } else { (tailored, offered) = (true, true) }
+            }
+            Button("Not now", role: .cancel) {
+                if !atHome { offered = true } else if HomeClaude.shared.ahead == nil { HomeClaude.shared.ahead = false }
+            }
         } message: {
             Text(
                 "Once a day and when you open the app with new tasks, Huushold sends \(service) your tasks, notes, archived notes, routines, memory and dates. It also sends how often tasks were put off and groceries bought, which suggestions you took or turned down, and the next four months of the calendars you chose. Nothing changes until you tap a suggestion. You can turn this off under Dates to remember."
@@ -236,13 +250,15 @@ struct DatesView: View {
     @Environment(OpenAIKey.self) private var apiKey
     @Environment(ChatGPTAccount.self) private var account
     @AppStorage("ask.source") private var source = "local"
-    @AppStorage("ahead.ai") private var tailored = false
+    @AppStorage("ahead.ai") private var openAITailored = false
     @State private var edited: KeyDate?
     @State private var adding = false
     @State private var consent = false
 
     private var route: OpenAIRoute? { OpenAIRoute.current(key: apiKey, account: account, source: source) }
-    private var service: String { route?.via == LocalClaude.via ? "Claude" : "OpenAI" }
+    /// Each company is allowed by itself.
+    private var tailored: Bool { route?.atHome == true ? HomeClaude.shared.ahead == true : openAITailored }
+    private var service: String { route?.service ?? "OpenAI" }
 
     var body: some View {
         let coming = Horizon.all(store, events: Horizon.events(store))
@@ -272,7 +288,7 @@ struct DatesView: View {
                 }
                 VStack(alignment: .leading, spacing: 8) {
                     if route != nil {
-                        Toggle("Daily suggestions from \(service)", isOn: Binding(get: { tailored }, set: { $0 ? (consent = true) : (tailored = false) }))
+                        Toggle("Daily suggestions from \(service)", isOn: Binding(get: { tailored }, set: { setTailored($0) }))
                             .tint(.violet).accessibilityIdentifier("dates.ai")
                         if tailored, let problem = store.ahead.problem {
                             Text("The last try didn’t work. \(problem)")
@@ -300,12 +316,16 @@ struct DatesView: View {
         .toolbar(.visible, for: .navigationBar)
         .sheet(item: $edited) { DateEditor(item: $0, existing: true) }
         .sheet(isPresented: $adding) { DateEditor(item: KeyDate(title: "", day: Day.text(.now)), existing: false) }
-        .modifier(AheadConsent(shown: $consent, service: service))
+        .modifier(AheadConsent(shown: $consent, service: service, atHome: route?.atHome == true))
         .task(id: store.focusDate) {
             guard let id = store.focusDate else { return }
             store.focusDate = nil
             edited = store.board.dates[id: id]
         }
+    }
+
+    private func setTailored(_ on: Bool) {
+        if on { consent = true } else if route?.atHome == true { HomeClaude.shared.ahead = false } else { openAITailored = false }
     }
 
     private func open(_ item: Coming) {

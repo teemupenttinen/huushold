@@ -5,7 +5,9 @@
 const SCREENS = []
 let currentGroup = ''
 const group = (name, screens) => { currentGroup = name; screens() }
-const screen = (id, title, swift, set = () => {}) => SCREENS.push({ id, group: currentGroup, title, swift: swift.split(' '), set })
+const screen = (id, title, swift, set = () => {}) => SCREENS.push({ id, group: currentGroup, title, swift: swift ? swift.split(' ') : [], set })
+/// Something being tried out here first: it has no SwiftUI views yet.
+const draft = (id, title, set) => screen('draft-' + id, title, '', set)
 const onWatch = set => (app, store) => { app.special = SPECIAL.watch; watchState(app); set(app, store) }
 const watchScreen = (id, title, swift, set) => SCREENS.push({ id, group: currentGroup, title, swift: swift.split(' '), watch: true, set: onWatch(set) })
 /// Something on Apple Watch without SwiftUI views: drawn by watchOS itself, or a design that isn't built yet.
@@ -128,6 +130,18 @@ group('Capture and sharing', () => {
   screen('capture-sorting', 'The AI is sorting', 'CaptureView', then(withKey, (app, store) => sheet('capture', undefined, { note: thoughts(), working: { progress: [L('Added task “%@”', fi('Varaa kampaaja', 'Book a haircut'))], stop: new AbortController() } })(app, store)))
   screen('capture-sorted', 'Sorted, with Undo', 'ActionsCard ReplyText', then(withKey, (app, store) => { const result = tyres(app, store); sheet('capture', undefined, { result })(app, store) }))
   screen('capture-consent', 'Letting OpenAI sort', 'CaptureView', then(withKey, (app, store) => { store.prefs.agreed = false; sheet('capture', undefined, { note: thoughts() })(app, store) }, tapped('capture.sort')))
+  const dump = values => app => openDump(app, { text: sampleSaid(), ...values })
+  const sortedDump = more => (app, store) => openDump(app, { text: sampleSaid(), step: 'sorted', items: readDump(mockDump('Said:\n' + sampleSaid(), store), store), ...more })
+  screen('dump', 'Emptying your head, hands-free', 'DumpView DumpWaves FullScreenPage', dump({ active: true }))
+  screen('dump-start', 'Before any words', 'DumpView', dump({ active: true, text: '' }))
+  screen('dump-type', 'Typing it instead', 'DumpView', dump({ active: false }))
+  screen('dump-denied', 'Not allowed to listen', 'DumpView', dump({ active: false, text: '', problem: L('Allow microphone access in Settings to use dictation.'), denied: true }))
+  screen('dump-sorting', 'Sorting it out', 'DumpView', dump({ step: 'sorting' }))
+  screen('dump-sorted', 'What came of it', 'DumpView DumpRow DumpQuestion', sortedDump())
+  screen('dump-local', 'Sorted on this iPhone, as the AI couldn’t be reached', 'DumpView DumpRow', (app, store) => openDump(app, { text: sampleSaid(), step: 'sorted', note: L('The AI couldn’t be reached, so this was sorted on this iPhone.'), items: findDump(sampleSaid(), store) }))
+  screen('dump-none', 'Everything was left out', 'DumpView', sortedDump({ items: [] }))
+  screen('dump-consent', 'Letting OpenAI sort it', 'DumpView', then(withKey, (app, store) => { store.prefs.agreed = false }, dump({ active: false }), tapped('dump.stop')))
+  screen('dump-saved', 'Saved, with Undo', 'UndoTaskBar', then(sortedDump(), tapped('dump.save')))
   screen('review-shared', 'Reviewing something shared', 'ReviewSheet SharedReviewView SuggestedRow', sheet('review', () => ({ item: sharedLetter() })))
   screen('review-reading', 'The AI is reading it', 'SharedReviewView', sheet('review', () => ({ item: sharedLetter() }), { reading: true }))
   screen('review-spoken', 'Reviewing what was said', 'SharedReviewView SuggestedRow', sheet('review', () => ({ item: { id: uid(), title: '', link: null, spoken: true, text: fi('Osta maitoa ja leipää. Muistuta minua huomenna klo 9.00 soittamaan hammaslääkärille.', 'Buy milk and bread. Remind me to call the dentist tomorrow at 9:00.') } })))
@@ -182,6 +196,22 @@ group('Ask', () => {
   screen('ask-table', 'A reply with a table', 'ReplyText', then(table, ask))
   screen('ask-actions', 'Changes made, with Undo', 'ActionsCard', then(tyres, ask))
   screen('ask-undone', 'Changes undone', 'ActionsCard', then((app, store) => AgentRun.undo(store, tyres(app, store)), ask))
+  // What the AI does with the rest of the home. The tools are really run, so the lines and Undo are the real ones.
+  const did = (question, answer, ...calls) => (app, store) => { const run = new AgentRun(store); run.context(''); for (const [name, args] of calls) run.perform(name, JSON.stringify(typeof args === 'function' ? args(run) : args)); return talk(store, question, run.linked(typeof answer === 'function' ? answer(run) : answer), { actions: run.log() }) }
+  const refOf = (run, letter, n = 0) => [...run.refs.keys()].filter(k => k[0] === letter && !k.includes('.'))[n]
+  const homeRecords = allowed => (app, store) => {
+    const more = { about: '', pieces: [], know: '', heavy: false, own: false, created: now() }
+    store.board.duties = [{ id: uid(), title: fi('Juhlat ja lahjat', 'Parties and gifts'), icon: 'gift', owner: 'Anna', ...more }, { id: uid(), title: fi('Päiväkoti', 'Daycare'), icon: 'backpack', owner: 'Anna', ...more }]
+    store.board.setup = { ...store.board.setup, detailsToAI: allowed }
+  }
+  screen('ask-weekday', 'A reminder for the other one and a weekday routine', 'ActionsCard', then(did(fi('Muistuta Mikkoa huomenna seitsemältä ottamaan lelu päiväkotiin. Imurointi lauantaisin kello kymmenen.', 'Remind Mikko tomorrow at seven to take the toy to daycare. Vacuuming on Saturdays at ten.'), fi('Mikko saa muistutuksen huomenna, ja imurointi on nyt lauantaisin.', 'Mikko gets the reminder tomorrow, and vacuuming is now on Saturdays.'),
+    ['create_task', () => ({ title: fi('Ota lelu päiväkotiin', 'Take the toy to daycare'), owner: 'Mikko', due: stamp(at(addDays(now(), 1), 7)) })], ['update_routine', run => ({ routine: refOf(run, 'r', 3), weekdays: ['sat'], remind: '10:00' })]), ask))
+  screen('ask-home', 'Responsibilities, laundry and a message', 'ActionsCard ReplyCard', then(homeRecords(false), did(fi('Mikko huolehtii hammaslääkäriajoista ja pyykeistä. Anna viikkaa tällä kertaa. Kirjoitetaan päiväkodille viesti torstaista.', 'Mikko looks after the dentist appointments and the laundry. Anna folds this time. Let’s write the daycare a message about Thursday.'), run => `${fi('Nämä ovat nyt paikoillaan. Lähetätte viestin itse, kun se on valmis:', 'All set. You send the message yourselves once it’s ready:')}\n[[${refOf(run, 'q')}]]\n[[${refOf(run, 'o', 2)}]]`,
+    ['save_responsibility', { title: fi('Hammaslääkäriajat', 'Dentist appointments'), owner: 'Mikko' }], ['update_laundry', { owner: 'Mikko', parts: ['fold'], by: 'Anna' }], ['save_message', run => ({ to: fi('Päiväkoti', 'Daycare'), about: fi('Ellan torstai', 'Ella’s Thursday'), responsibility: refOf(run, 'o', 1), ideas: [fi('Haku jo kello 14', 'Pick-up already at 14:00')] })]), ask))
+  screen('ask-week', 'A heavy week', 'ActionsCard', then(homeRecords(false), did(fi('Tämä viikko on raskas, synttärit painaa', 'This week is heavy, the birthday weighs on me'), fi('Kirjasin sen. Siirretäänkö jotain ensi viikkoon?', 'I noted it. Shall we move something to next week?'), ['say_week', run => ({ words: fi('Raskas viikko, synttärit painaa', 'A heavy week, the birthday weighs on me'), heavy: [refOf(run, 'o')] })]), ask))
+  screen('ask-details', 'Insurance and facts about a person', 'ActionsCard ReplyCard', then(homeRecords(true), did(fi('Kotivakuutus päättyy 1.3. ja Ellan kengänkoko on nyt 29', 'The home insurance ends on 1 March, and Ella’s shoe size is now 29'), run => `${fi('Tallensin molemmat. Muistutan vakuutuksesta kuukautta ennen.', 'I saved both. I’ll bring the insurance up a month before.')}\n[[${refOf(run, 'a')}]]`,
+    ['save_affair', { group: 'insurance', title: fi('Kotivakuutus', 'Home insurance'), due: '2027-03-01' }], ['save_person_fact', { person: 'Ella', name: fi('Kengänkoko', 'Shoe size'), value: '29' }]), ask))
+  screen('ask-routine', 'A weekday routine to approve, without an AI', 'ReviewCard', then((app, store) => { const said = fi('Jääkaapin läpikäynti torstaisin kello kuusi', 'Go through the fridge on Thursdays at six'), { text, suggestion } = localAnswer(said, {}, store); talk(store, said, text, { suggestion }) }, ask))
   screen('ask-web', 'Finds from the web', 'WebCard SaveLinkButton', then((app, store) => finds(app, store), ask))
   screen('ask-review', 'A draft to approve', 'ReviewCard', then((app, store) => talk(store, fi('Mitä jouluun pitää tehdä?', 'What’s left for Christmas?'), fi('Tässä kaksi tehtävää.', 'Here are two tasks.'), { suggestion: plans(store) }), ask))
   screen('ask-saved', 'A draft approved', 'ReviewCard', then((app, store) => store.review(talk(store, fi('Mitä jouluun pitää tehdä?', 'What’s left for Christmas?'), fi('Tässä kaksi tehtävää.', 'Here are two tasks.'), { suggestion: plans(store) })), ask))
@@ -230,6 +260,10 @@ group('Outside the app', () => {
   screen('widgets', 'Home Screen widgets', 'TodoView NoteView Panel PanelRow', special('widgets'))
   screen('widgets-large', 'Large, and nothing to show', 'TodoView Setup', special('widgetsLarge'))
   screen('lock', 'Lock Screen widgets', 'LockList', special('lock'))
+  const notice = kind => (app, store) => { sampleGuides(store); samplePlan(store); app.local.notice = { kind, did: '' }; app.special = SPECIAL.notice }
+  screen('notice', 'A reminder to clean', '', notice('routine'))
+  screen('notice-refill', 'A reminder of something that runs out', '', notice('refill'))
+  screen('notice-morning', 'The morning briefing arrives', '', notice('morning'))
 })
 
 group('Apple Watch', () => {
@@ -277,6 +311,238 @@ group('Apple Watch, later (design only)', () => {
   planned('watch-stack', 'In the Smart Stack', page('stack'))
   planned('watch-alert', 'A reminder, with Mark as done', page('alert'))
 })
+
+group('Responsibilities and helping', () => {
+  const as = (name, ...more) => then((app, store) => { sampleHelp(store, name) }, ...more)
+  const duty = n => (app, store) => { store.tab = 'household'; store.path = [{ name: 'duties' }, { name: 'duty', id: store.board.duties[n].id }] }
+  const party = (app, store) => { store.path = [{ name: 'task', id: store.board.tasks.find(t => t.steps.length === 4).id }] }
+  const told = (app, store) => { store.board.duties[1].heavy = store.board.duties[2].heavy = true; store.board.weekNotes = [{ id: uid(), by: 'Anna', words: fi('Synttärit ovat kesken, enkä ehdi lukea koulun viestejä.', 'The party is half done, and I can’t keep up with the school messages.'), at: now() }] }
+  const heavy = (app, store) => { store.board.routines.find(r => r.owner === 'Anna' && !doneToday(r)).heavy = now() }
+  const quiet = (app, store) => { for (const t of store.board.tasks) t.help = 'own' }
+  screen('help', 'Suggestions: where you could help', 'HelpSuggestions HelpDoneRow HelpCard HelpCardText TakeHelp', as('Mikko', scrolled))
+  screen('help-part', 'Taking a part', 'TakeHelp', as('Mikko', party, tapped('help.take')))
+  screen('help-taken', 'Taken, with Undo', 'HelpDoneRow', as('Mikko', tapped('help.take', 1), scrolled))
+  screen('help-none', 'Nothing needs a hand', 'AheadSection', as('Mikko', quiet, scrolled))
+  screen('help-routine', 'A routine that’s heavy', 'HeavyRoutineCard', as('Mikko', quiet, heavy, scrolled))
+  screen('help-helping', 'Home: what the other one took', 'HelpTaken', as('Anna', (app, store) => { const [, , faucet, boots] = store.board.tasks; for (const t of [faucet, boots]) Object.assign(t, { owner: 'Mikko', helping: 'Anna' }); Object.assign(store.board.routines.find(r => r.owner === 'Anna' && !doneToday(r)), { owner: 'Mikko', helping: 'Anna' }) }))
+  screen('household-together', 'Household: what’s done together', 'HouseholdView', as('Mikko', go('household'), scrolled))
+  screen('duties', 'Responsibilities', 'DutiesView', as('Mikko', told, go('household', { name: 'duties' })))
+  screen('duties-empty', 'No responsibilities yet', 'DutiesView', as('Mikko', (app, store) => { store.board.duties = [] }, go('household', { name: 'duties' })))
+  screen('duty', 'The other one’s responsibility', 'DutyView', as('Mikko', duty(4)))
+  screen('duty-taken', 'Something that helps, taken', 'DutyView HelpDoneRow', as('Mikko', duty(1), tapped('duty.piece')))
+  screen('duty-own', 'Your own responsibility', 'DutyView', as('Anna', duty(2)))
+  screen('duty-task', 'Writing a task into it', 'DutyView NewTaskField', as('Anna', duty(2), tapped('duty.newtask')))
+  screen('duty-new', 'New responsibility', 'DutyEditor', as('Anna', sheet('duty')))
+  screen('duty-edit', 'Editing a responsibility', 'DutyEditor', as('Anna', sheet('duty', store => ({ id: store.board.duties[0].id })), scrolled))
+  screen('duty-deleted', 'A responsibility that was deleted', 'DutyView', go('household', { name: 'duty', id: 'gone' }))
+  screen('task-help', 'A task to help with', 'TaskHelp', as('Mikko', party))
+  screen('task-help-own', 'Your task, and what the other one sees', 'TaskHelp', as('Anna', party))
+  screen('task-help-doing', 'A task in progress', 'TaskHelp', as('Mikko', (app, store) => { store.path = [{ name: 'task', id: store.board.tasks.find(t => t.owner === 'Mikko' && t.doing).id }] }))
+  screen('week-help', 'Weekly: saying what’s heavy', 'WeekHelpView', as('Anna', sheet('helpweek')))
+  screen('week-help-answer', 'Weekly: what the other one said', 'WeekHelpView', as('Mikko', told, heavy, sheet('helpweek')))
+})
+
+/// More of them than in the sample household, some ending soon.
+function sampleHomefile(store) {
+  const ahead = n => dayText(addDays(now(), n)), mutual = L('Insurance company')
+  store.board.affairs = []
+  for (const x of [
+    newAffair('insurance', L('Home insurance'), 'Mikko', { company: mutual, price: 264, yearly: true, due: ahead(41) }),
+    newAffair('insurance', fi('Autovakuutus', 'Car insurance'), 'Mikko', { company: mutual, price: 612, yearly: true, due: ahead(152) }),
+    newAffair('insurance', fi('Ellan tapaturmavakuutus', 'Ella’s accident insurance'), 'Anna', { company: fi('Toinen yhtiö', 'Another company'), price: 96, yearly: true, due: ahead(210) }),
+    newAffair('bill', L('Electricity'), 'Mikko', { company: L('Electricity company'), price: 74.5, auto: true }),
+    newAffair('bill', fi('Vesi', 'Water'), 'Anna', { company: fi('Taloyhtiö', 'Housing company'), price: 48 }),
+    newAffair('bill', fi('Iltapäiväkerho', 'After-school club'), 'Anna', { company: fi('Kaupunki', 'City'), price: 120, auto: true }),
+    newAffair('contract', L('Home internet'), 'Mikko', { company: L('Operator'), price: 30, due: ahead(18), auto: true, notes: fi('Määräaikainen hinta päättyy. Kysy uusi tarjous.', 'The fixed price ends, so ask for a new offer.') }),
+    newAffair('contract', fi('Suoratoisto', 'Streaming'), 'Anna', { price: 14, auto: true }),
+  ]) saveAffair(store, x)
+  store.board.people.push(newPerson('Mikko', [[L('Passport expires'), fmt(addDays(now(), 84), 'digits')]]))
+}
+group('The home’s details', () => {
+  const at = part => then((app, store) => sampleHomefile(store), go('household', { name: 'homefile' }), app => seed(app, 'homefile', { part })), as = (...steps) => then(at('money'), ...steps)
+  const read = (app, store) => ({ affair: findAffair(samplePaper(), store.me), problem: null })
+  screen('homefile', 'Insurance, bills and contracts', 'HomeDetailsView AffairsPart EndingAffairRow', as())
+  screen('homefile-all', 'The rest of the list', 'AffairsPart DetailsPermission', as(scrolled))
+  screen('homefile-task', 'A task made of one that ends soon', 'EndingAffairRow', as(tapped('homefile.task')))
+  screen('homefile-ai', 'The AI may use these', 'DetailsPermission', as((app, store) => { store.board.setup = { detailsToAI: true } }, scrolled))
+  screen('homefile-empty', 'Nothing saved yet', 'AffairsPart', then(emptyHousehold, go('household', { name: 'homefile' })))
+  screen('homefile-edit', 'An insurance', 'AffairEditor DetailsSheetPage', as((app, store) => app.present('affair', { id: store.board.affairs[0].id })))
+  screen('homefile-new', 'Adding a bill', 'AffairEditor', as(sheet('affair', () => ({ group: 'bill' }))))
+  screen('homefile-price', 'A price that isn’t one', 'AffairEditor', as(sheet('affair', () => ({ group: 'bill' })), app => { app.draw(); app.type('affair.title', L('Electricity')); app.type('affair.price', fi('noin 70', 'about 70')) }))
+  screen('homefile-scan', 'From a photo', 'AffairScan PaperSketch', as(sheet('scan')))
+  screen('homefile-scan-ai', 'From a photo, with the AI', 'AffairScan', then(withKey, as(sheet('scan'))))
+  screen('homefile-consent', 'Letting the AI read the paper', 'AffairScan', then(withKey, (app, store) => { store.prefs.agreed = false }, as(sheet('scan'), tapped('scan.photo'))))
+  screen('homefile-reading', 'Reading the photo', 'AffairScan', as(sheet('scan', undefined, { stage: 'reading' })))
+  screen('homefile-check', 'Checking what was read', 'AffairEditor PaperNote', as((app, store) => app.present('affair', { read: read(app, store) })))
+  screen('homefile-check-local', 'Read on the iPhone when the AI didn’t answer', 'PaperNote', as((app, store) => app.present('affair', { read: { ...read(app, store), problem: L('%@ This was read on your iPhone instead.', L('No connection to ChatGPT. Check your connection and try again.')) } })))
+  screen('homefile-unclear', 'The photo can’t be read', 'AffairScan', as(sheet('scan', undefined, { stage: 'failed' })))
+  screen('homefile-people', 'The family', 'PeoplePart PersonFacts FactRow', at('people'))
+  screen('homefile-people-empty', 'Nobody added yet', 'PeoplePart', then(at('people'), (app, store) => { store.board.people = [] }))
+  screen('homefile-person', 'Adding a person', 'PersonAdder', then(at('people'), sheet('person')))
+  screen('homefile-fact', 'Adding a detail', 'FactAdder', then(at('people'), sheet('fact', store => ({ id: store.board.people[0].id }))))
+})
+
+group('Cleaning', () => {
+  const planned = (app, store) => { sampleGuides(store); samplePlan(store) }, page = go('household', { name: 'plan' })
+  const clean = (title, values) => (app, store) => { store.tab = 'household'; app.present('clean', { id: store.board.routines.find(r => r.title === title()).id }); if (values) seed(app, app.sheets.at(-1).id, values(store)) }
+  const bath = () => L('Clean the bathroom'), edit = find => (app, store) => { page(app, store); app.present('routine', { id: store.board.routines.find(find).id }) }
+  screen('plan', 'The cleaning plan by day', 'CleaningPlanView', then(planned, page))
+  screen('plan-rooms', 'The cleaning plan by room', 'CleaningPlanView', then(planned, page, app => seed(app, 'plan', { by: 'rooms' })))
+  screen('plan-ready', 'Adding something ready-made', 'CleaningPlanView', then(page, app => seed(app, 'plan', { offering: true }), scrolled))
+  screen('plan-empty', 'No plan yet', 'CleaningPlanView', then(emptyHousehold, page))
+  screen('rhythm', 'A routine on a weekday, with a reminder', 'RoutineEditor RhythmFields WeekdayRow', then(planned, edit(r => r.days.length === 1)))
+  screen('rhythm-every', 'Something that runs out', 'RoutineEditor RhythmFields', then(planned, edit(r => r.refill)))
+  screen('clean', 'The bathroom: what to take and how', 'RoutineGuideView', then(planned, clean(bath)))
+  screen('clean-quick', 'Only five minutes, some done', 'RoutineGuideView', then(planned, clean(bath, store => ({ quick: true, done: store.board.routines[0].guide.steps.slice(0, 2).map(x => x.id) }))))
+  screen('clean-end', 'Safety, a child’s part and own notes', 'RoutineGuideView NeverMix OwnNotes', then(planned, (app, store) => { store.board.routines[0].guide.own = fi('Liinat ovat pesukoneen päällä.', 'The cloths are on top of the washing machine.') }, clean(bath), scrolled))
+  screen('clean-round', 'The little things of every day', 'RoutineGuideView', then(planned, page, (app, store) => app.present('clean', { id: store.board.routines.find(isDaily).id })))
+  screen('clean-none', 'A routine without instructions', 'RoutineGuideView', clean(() => L('Clean the shower')))
+  screen('clean-write', 'Writing the instructions', 'GuideEditor', then(planned, clean(bath), (app, store) => app.present('guide', { id: store.board.routines[0].id })))
+  screen('clean-write-new', 'Writing them from nothing', 'GuideEditor', then(clean(() => L('Clean the shower')), (app, store) => app.present('guide', { id: store.board.routines.find(r => r.title === L('Clean the shower')).id })))
+  screen('canuse', 'Dish soap: where it can be used', 'CleanersView NeverMix', then(go('household'), sheet('canuse')))
+  screen('canuse-acid', 'An acidic cleaner: not on marble', 'CleanersView', then(go('household'), sheet('canuse', () => ({}), { product: 'acid' })))
+})
+
+group('The home’s AI', () => {
+  const as = (more, ...steps) => then((app, store) => { withKey(app, store); sampleBrain(store, { spare: true, ...more }) }, go('household', { name: 'homeai' }), ...steps), none = { paired: false, spare: false }
+  screen('homeai', 'Claude answers from home', 'HomeAIView', as({}))
+  screen('homeai-none', 'No computer yet', 'HomeAIView', (app, store) => go('household', { name: 'homeai' })(app, store))
+  screen('homeai-looking', 'Looking for the computer', 'HomeAIView', as({ reach: null }))
+  screen('homeai-asleep', 'The computer is asleep: OpenAI', 'HomeAIView', as({ reach: 'silent' }))
+  screen('homeai-away', 'Not on the home’s Wi-Fi', 'HomeAIView', as({ reach: 'away' }))
+  screen('homeai-alone', 'Neither: this iPhone alone', 'HomeAIView', as({ reach: 'silent', spare: false }))
+  screen('homeai-no-key', 'The spare without a key', 'HomeAIView', as({ reach: 'silent', exampleKey: null }))
+  screen('homeai-again', 'The computer has a new code', 'HomeAIView', as({ reach: 'refused' }))
+  screen('homeai-chosen', 'This iPhone answers another way', 'HomeAIView', as({ home: false }))
+  screen('homeai-unpair', 'Unpairing', 'HomeAIView', as({}, tapped('homeai.unpair')))
+  screen('homeai-pair', 'Pairing: the code', 'PairSheet', as(none, sheet('pair')))
+  screen('homeai-trying', 'Pairing: looking for the computer', 'PairSheet', as(none, sheet('pair', undefined, { trying: true })))
+  screen('homeai-failed', 'Pairing: no answer', 'PairSheet', as(none, app => sheet('pair', undefined, { problem: L('Can’t reach the computer. Check that this iPhone is on the same Wi-Fi, and that Huushold may use the local network in iOS Settings.') })(app)))
+  screen('homeai-found', 'Pairing: with the whole home', 'PairSheet', as(none, app => sheet('pair', undefined, { found: sampleBridge() })(app)))
+  screen('homeai-allow', 'Asking before OpenAI', 'SpareSheet', as({ reach: 'silent', spare: false }, sheet('spare')))
+  screen('homeai-answer', 'An answer says who gave it', 'ChatView', as({ reach: 'silent' }, (app, store) => talk(store, L('What’s on tomorrow?'), fi('Ellalla on kirjastopäivä klo 9.00. Pakkaa kirjaston kirjat jo illalla.', 'Ella has library day at 9:00. Pack the library books tonight.'), { via: homeAnswer({ paired: true, usesHome: true, reach: 'silent', spare: true }).via }), (app, store) => { store.path = []; store.tab = 'ask' }))
+  screen('homeai-consent', 'Letting Claude manage the household', 'ChatView', as({}, (app, store) => { store.path = []; store.tab = 'ask'; store.draft('general').text = L('What’s on tomorrow?') }, tapped('chat.send')))
+})
+
+group('Messages together', () => {
+  const as = (me, ...steps) => then((app, store) => { sampleMessagesFor(store); store.viewer = me }, ...steps), list = go('household', { name: 'messages' })
+  const message = (n, more) => (app, store) => { const m = Object.assign(store.board.letters[n], more); store.tab = 'household'; store.path = [{ name: 'messages' }, { name: 'message', id: m.id }] }
+  const write = (app, store) => { store.tab = 'household'; store.path = [{ name: 'messages' }]; app.run(() => startMessage(store, {})) }
+  const written = { look: null, old: [{ id: uid(), text: fi('Hei!\n\nTiistai käy.', 'Hi!\n\nTuesday is fine.'), who: 'Mikko', at: minutesAgo(50) }] }
+  screen('messages', 'Messages', 'LettersView', as('Mikko', list))
+  screen('messages-empty', 'No messages yet', 'LettersView', as('Mikko', (app, store) => { store.board.letters = [] }, list))
+  screen('message-new', 'A new message', 'LetterView LetterPage', as('Anna', write))
+  screen('message-ideas', 'Gathering what to say', 'LetterView LetterPage', as('Mikko', message(1)))
+  screen('message', 'The other one asks you to look', 'LetterView LetterPage', as('Mikko', message(0)))
+  screen('message-edit', 'Editing the same text', 'LetterView LetterPage', as('Mikko', message(0, written)))
+  screen('message-good', 'The other one says it’s good', 'LetterView LetterPage', as('Anna', message(0, { look: null, ok: 'Mikko' })))
+  screen('message-consent', 'Asking before the AI writes', 'LetterView LetterPage', as('Mikko', withKey, (app, store) => { store.prefs.agreed = false }, message(1), tapped('message.write')))
+  screen('message-writing', 'The AI is writing', 'LetterView LetterPage', as('Mikko', withKey, message(0, written), (app, store) => seed(app, 'message' + store.board.letters[0].id, { writing: true })))
+  screen('message-failed', 'The AI couldn’t write', 'LetterView LetterPage', as('Mikko', withKey, message(1), (app, store) => seed(app, 'message' + store.board.letters[1].id, { problem: new ChatFailure('offline', AI.route(store)).message })))
+  screen('message-send', 'Choosing where to send it', 'LetterView LetterPage', as('Mikko', message(0, written), tapped('message.send')))
+  screen('message-asked', 'Back from sending', 'LetterView LetterPage', as('Mikko', message(0, written), tapped('message.send'), app => app.tap('menu.item')))
+  screen('message-sent', 'Sent, waiting for a reply', 'LetterView LetterPage', as('Mikko', message(2)))
+  screen('message-home', 'Home: the other one asks you to look', 'LetterAsks', as('Mikko', go('home')))
+  screen('message-task', 'From a task', 'TaskLetterButton', (app, store) => { const task = store.board.tasks[0]; store.board.duties = [{ id: uid(), title: fi('Koulu ja päiväkoti', 'School and daycare'), icon: 'backpack', owner: 'Anna' }]; task.duty = store.board.duties[0].id; store.path = [{ name: 'task', id: task.id }] })
+})
+
+group('Laundry', () => {
+  const as = (me, more, ...steps) => then((app, store) => { store.viewer = me; sampleLaundry(store, more) }, ...steps), page = go('household', { name: 'laundry' }), SWIFT = 'LaundryView LaundryPage LaundryStatus'
+  const washed = { ready: minutesAgo(10) }, drying = { stage: 'drying', hung: minutesAgo(180) }, dry = { stage: 'drying', hung: minutesAgo(1500) }, take = (id, name) => app => takeStep(app.store, id, name)
+  screen('laundry-first', 'Who looks after it?', 'LaundryView LaundryStart', as('Anna', {}, (app, store) => { store.board.laundry = null }, page))
+  screen('laundry', 'For the one who helps', SWIFT, as('Mikko', {}, page))
+  screen('laundry-owner', 'For the one who looks after it', SWIFT, as('Anna', {}, take('hang', 'Mikko'), page))
+  screen('laundry-empty', 'Nothing in the machine', SWIFT, as('Anna', { stage: 'none', ready: null }, page))
+  screen('laundry-washed', 'The machine is done', SWIFT + ' LaundryHung LaundryAway', as('Anna', washed, page))
+  screen('laundry-drying', 'Drying', SWIFT, as('Anna', drying, page))
+  screen('laundry-dry', 'Dry, for the one who helps', SWIFT, as('Mikko', dry, page))
+  screen('laundry-home', 'On the helper’s Home', 'LaundryHome', as('Mikko', {}))
+  screen('laundry-mine', 'On the helper’s Home, when it’s time to hang', 'LaundryHome LaundryHung', as('Mikko', washed, take('hang', 'Mikko')))
+  screen('laundry-fold', 'On the helper’s Home, when it’s dry', 'LaundryHome', as('Mikko', dry))
+  screen('laundry-taken', 'On the owner’s Home, when help is coming', 'LaundryHome', as('Anna', {}, take('hang', 'Mikko')))
+  screen('laundry-notice', 'The reminder to help', '', as('Mikko', {}, app => { app.local.notice = { kind: 'laundry', did: '' }; app.special = SPECIAL.notice }))
+})
+
+group('The home’s display', () => {
+  // The start of the week got done too, but not yet today.
+  const week = (app, store) => { const [, photos] = store.board.tasks, [, , counters, vacuum] = store.board.routines; photos.completed = at(addDays(now(), -3), 19); counters.lastDone = at(addDays(now(), -1), 20); vacuum.lastDone = at(addDays(now(), -3), 18) }
+  const as = (more, ...steps) => then((app, store) => { sampleHelp(store, 'Mikko'); sampleKitchen(store, more); week(app, store) }, ...steps)
+  const on = (state, ...steps) => as({}, (app, store) => { store.isDisplay = true; openKitchen(app); app.draw(); Object.assign(app.local.display, state) }, ...steps)
+  screen('display', 'In the kitchen, by day', 'DisplayView DisplayHouse', on({}))
+  screen('display-who', 'Ticked: who did it?', 'DisplayView', on({ asking: true }))
+  screen('display-done', 'Done, and today’s window lights', 'DisplayView DisplayHouse', on({}, (app, store) => kitchenTick(store, displayRoutine(store.board), 'Mikko')))
+  screen('display-how', 'With what and how', 'DisplayView', on({ how: true }, (app, store) => { displayRoutine(store.board).guide = { take: [], kid: '', own: '', steps: [{ id: uid(), title: fi('Lakanat koneeseen', 'Sheets in the wash'), how: fi('60 astetta', '60 degrees'), quick: true }, { id: uid(), title: fi('Puhtaat tilalle', 'Clean ones on'), how: fi('Kaapin ylähyllyltä', 'From the top shelf'), quick: true }] } }))
+  screen('display-evening', 'In the evening: ready for tomorrow', 'DisplayView', on({ at: at(now(), 19, 30) }))
+  screen('display-night', 'At night', 'DisplayView', on({ at: at(now(), 23, 30) }))
+  screen('display-offline', 'Without a connection', 'DisplayView', on({ old: at(now(), 8, 12) }))
+  screen('display-empty', 'Nothing today', 'DisplayView', then(emptyHousehold, (app, store) => { store.isDisplay = true; store.demo = true; store.addedEvents = []; changeDisplay(store, { stage: 'on' }); openKitchen(app); app.draw(); app.local.display.at = at(addDays(now(), 1), 10) }))
+  screen('display-calendar', 'No calendar chosen on it', 'DisplayView', on({}, (app, store) => { store.demo = false; store.addedEvents = [] }))
+  screen('display-preview', 'Looking at it from your own phone', 'DisplayView FullScreenPage', as({}, app => openKitchen(app)))
+  screen('display-phone', 'Behind a long press on the clock', 'DisplayPhoneView', on({}, sheet('displayphone')))
+  screen('display-stop', 'Not the display any more', 'DisplayPhoneView', on({}, sheet('displayphone'), tapped('display.stop')))
+  screen('display-removed', 'Removed on another phone', 'DisplayRemoved', on({}, (app, store) => changeDisplay(store, null)))
+  screen('display-invitation', 'An invitation to a home with both adults', 'AppRoot', () => joinAlert(true))
+  screen('display-join', 'On the old phone: the invitation', 'DisplayJoinView', as({ stage: 'invited' }, app => { app.special = SPECIAL.displayjoin }))
+  screen('members', 'Who’s in this home', 'MembersView DisplayMark', as({}, go('household', { name: 'members' })))
+  screen('members-none', 'No display yet', 'MembersView', as({ stage: 'none' }, go('household', { name: 'members' })))
+  screen('members-invited', 'Display invited', 'MembersView', as({ stage: 'invited' }, go('household', { name: 'members' })))
+  screen('display-add', 'Adding a display', 'DisplayAddView', as({ stage: 'none' }, (app, store) => { store.viewer = 'Anna' }, go('household', { name: 'members' }), sheet('displayadd')))
+  screen('display-add-partner', 'Adding, on the partner’s phone', 'DisplayAddView', as({ stage: 'none' }, go('household', { name: 'members' }), sheet('displayadd')))
+  screen('display-settings', 'What the display shows', 'DisplaySettingsView', as({}, go('household', { name: 'members' }, { name: 'display' })))
+})
+
+group('The week as a house', () => {
+  const week = (...more) => then((app, store) => sampleRecap(store), ...more), few = (count, ...more) => then((app, store) => sampleRecap(store, count), ...more)
+  const page = (n, more) => app => { openRecap(app); Object.assign(app.local.recap, { page: n }, more) }
+  const other = L('Skating together after daycare')
+  screen('recap-home', 'Home after a week', 'WeekHome WeekHouse WeekWindow WeekHouseWalls', week())
+  screen('recap-home-one', 'Home after a week with one day', 'WeekHome', few(1))
+  screen('recap-home-none', 'Home after a week with nothing done', '', few(0))
+  screen('recap-house', 'The week’s windows', 'WeekView FullScreenPage WeekPages WeekHousePage WeekWords NightClose', week(page(0)))
+  screen('recap-day', 'One day, tapped', 'WeekHousePage WeekDoers', week(page(0, { day: 0 })))
+  screen('recap-free', 'A day off, tapped', 'WeekHousePage', week(page(0, { day: 4 })))
+  screen('recap-one', 'A week with one day', 'WeekHousePage', few(1, page(0)))
+  screen('recap-three', 'A week with three days', 'WeekHousePage', few(3, page(0)))
+  screen('recap-dust', 'What cleaning did', 'WeekDustPage WeekBunny', week(page(1)))
+  screen('recap-one-dust', 'What one cleaning did', 'WeekDustPage WeekBunny', few(1, page(1)))
+  screen('recap-forget', 'Off your minds, with thanks', 'WeekGonePage', week(page(2), tapped('recap.thank')))
+  screen('recap-moment', 'Choosing a moment', 'WeekMomentPage', week(page(3), tapped('recap.moment')))
+  screen('recap-own', 'A moment in their own words', 'WeekMomentPage', week(page(3, { moment: other })))
+  screen('recap-card', 'The week’s card', 'WeekCardPage WeekCard', week(page(4, { moment: fi('Leffailta kotona', 'A film night at home') })))
+  screen('recap-kept', 'A week of which only the lights were kept', 'WeekView', then((app, store) => openRecap(app, addDays(mondayOf(now()), -21)), app => { app.local.recap.day = 2 }))
+  screen('weeks', 'Earlier weeks', 'WeeksView WeekTile', week(go('household', { name: 'weeks' })))
+  screen('weeks-empty', 'No weeks yet', 'WeeksView', then(emptyHousehold, go('household', { name: 'weeks' })))
+})
+
+group('The morning and evening briefing', () => {
+  screen('brief-home', 'Home: both briefings', 'BriefingHome')
+  screen('brief', 'The morning briefing', 'BriefingView BriefingRow', then((app, store) => sampleBriefs(store), app => openBrief(app, 'morning')))
+  screen('brief-playing', 'The morning briefing, being read aloud', 'BriefingView BriefingRow', then((app, store) => sampleBriefs(store), app => { openBrief(app, 'morning'); Object.assign(app.local.brief, { playing: true, line: 1 }) }))
+  screen('brief-evening', 'The evening briefing', 'BriefingView BriefingRow', then((app, store) => sampleBriefs(store), app => openBrief(app, 'evening')))
+  screen('brief-off', 'A briefing that doesn’t come by itself yet', 'BriefingView', app => openBrief(app, 'evening'))
+  screen('brief-calm', 'Nothing waiting', 'BriefingView', then(emptyHousehold, app => openBrief(app, 'morning')))
+  screen('brief-settings', 'When the briefings come', 'BriefingSettings BriefingTime', then((app, store) => sampleBriefs(store), sheet('briefset')))
+  screen('brief-settings-off', 'The briefings with reminders off', 'BriefingSettings BriefingTime', then((app, store) => { store.prefs.reminders = false }, sheet('settings'), app => app.push('briefset')))
+})
+
+// Not in the app yet. See views-draft.js.
+group('Draft: everything in sight', () => {
+  const as = (name, ...more) => then((app, store) => { sampleHelp(store, name); sampleRecap(store) }, ...more)
+  draft('now-home', 'Home: what both are doing', as('Mikko'))
+  draft('now-all', 'Everything open', as('Mikko', go('home', { name: 'open' })))
+  draft('now-partner', 'Everything open, the other one’s', as('Mikko', go('home', { name: 'open' }), app => seed(app, 'open', { who: 'Anna' })))
+  draft('now-task', 'A task in progress', as('Mikko', (app, store) => { store.path = [{ name: 'task', id: store.board.tasks.find(t => t.owner === 'Mikko' && t.doing).id }] }))
+})
+
+group('Draft: every idea, to choose from', () => {
+  const as = (...steps) => then((app, store) => { sampleHelp(store, 'Mikko'); sampleBriefs(store); store.path = [{ name: 'ideas' }] }, ...steps)
+  draft('ideas', 'Every idea', as())
+  draft('ideas-some', 'Some chosen', as(app => { if (app.frame) app.local.ideas = { ids: ['open', 'photo'] } }))
+  draft('ideas-chosen', 'The choices as text', as(sheet('chosen')))
+})
+
+/// What the Draft button opens: the list of every idea, with a way to each.
+const DRAFT = 'draft-ideas'
 
 /// Brings what is at the end of a page into view.
 function toEnd(app) { app.draw(); app.drawnEnd = true }

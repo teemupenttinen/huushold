@@ -7,7 +7,7 @@ struct TodayView: View {
     @State private var showDone = false
     @State private var showAllTasks = false
     @State private var showAllRoutines = false
-    @State private var editingRoutine: Routine?
+    @State private var openedRoutine: Routine?
     /// The new task line being typed in. Each has its own id, so + can start another while the last one is closing.
     @State private var line: UUID?
     private var adding: Bool { line != nil }
@@ -23,6 +23,11 @@ struct TodayView: View {
                 VStack(alignment: .leading, spacing: .sectionGap) {
                     PageHeader(
                         Date.now.formatted(.dateTime.weekday(.wide)).sentenceCased, subtitle: Date.now.formatted(.dateTime.day().month(.wide)))
+                    BriefingHome()
+                    LaundryHome()
+                    LetterAsks()
+                    WeekHome()
+                    HelpTaken()
                     SharedWaiting()
                     TodayCalendarSection()
                     VStack(spacing: 0) {
@@ -61,7 +66,7 @@ struct TodayView: View {
             .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidShowNotification)) { _ in show(reader) }
             .onChange(of: tasks.items.count) { show(reader) }
         }
-        .sheet(item: $editingRoutine) { RoutineEditor(routine: $0) }
+        .sheet(item: $openedRoutine) { RoutineGuideView(routine: $0) }
     }
 
     private func taskSection(_ tasks: HomeSection<NestTask>) -> some View {
@@ -122,7 +127,7 @@ struct TodayView: View {
         HStack(spacing: 14) {
             TickButton(done, label: "\(done ? "Done" : "Complete") \(routine.title)") { store.finishRoutine(routine) }
                 .disabled(done)
-            Button { editingRoutine = routine } label: {
+            Button { openedRoutine = routine } label: {
                 HStack(spacing: 14) {
                     Text(routine.title).font(.nest(17, .regular)).foregroundStyle(done ? Color.muted : .ink)
                         .multilineTextAlignment(.leading)
@@ -133,7 +138,7 @@ struct TodayView: View {
                     if !done { NestAvatar(name: routine.owner) }
                 }
                 .frame(minHeight: 46).contentShape(Rectangle())
-            }.buttonStyle(.plain)
+            }.buttonStyle(.plain).accessibilityIdentifier("routine.open")
         }
     }
 
@@ -266,7 +271,10 @@ struct NewTaskRow: View {
 /// the page jumps down by the height of the keyboard.
 struct NewTaskField: View {
     @Environment(NestStore.self) private var store
+    @Environment(\.openPage) private var openPage
     var owner: String? = nil
+    /// The responsibility it's for.
+    var duty: UUID? = nil
     @Binding var adding: Bool
     @State private var draft = ""
     @State private var closing = false
@@ -302,13 +310,13 @@ struct NewTaskField: View {
     private func openDetails() {
         guard let task = save() else { return }
         UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
-        store.path.append(.task(task.id))
+        if let openPage { openPage(.task(task.id)) } else { store.path.append(.task(task.id)) }
     }
 
     @discardableResult private func save() -> NestTask? {
         let text = draft.trimmed
         guard !text.isEmpty else { return nil }
-        let task = NestTask(title: text, owner: owner ?? store.me)
+        let task = NestTask(title: text, owner: owner ?? store.me, duty: duty)
         store.board.tasks.append(task)
         draft = ""
         return task
@@ -326,7 +334,7 @@ struct CaptureView: View {
     @Environment(ChatGPTAccount.self) private var account
     @Environment(\.dismiss) private var dismiss
     @AppStorage("ask.source") private var source = "local"
-    @AppStorage("ask.agentAgreed") private var agreed = false
+    @AppStorage("ask.agentAgreed") private var openAIAgreed = false
     /// What was said, when it came from the middle button.
     var said: SharedItem? = nil
     /// Suggest from it on this iPhone instead.
@@ -342,7 +350,14 @@ struct CaptureView: View {
     @State private var savedMemories = 0
     @State private var discarding = false
 
-    private var route: OpenAIRoute? { OpenAIRoute.current(key: apiKey, account: account, source: source) }
+    private var route: OpenAIRoute? { OpenAIRoute.reachable(key: apiKey, account: account, source: source) }
+    private var service: String { route?.service ?? "OpenAI" }
+    private var usingHome: Bool { route?.atHome == true }
+    /// Each company is allowed by itself.
+    private var agreed: Bool {
+        get { usingHome ? HomeClaude.shared.agreed : openAIAgreed }
+        nonmutating set { if usingHome { HomeClaude.shared.agreed = newValue } else { openAIAgreed = newValue } }
+    }
     private var empty: Bool { note.trimmed.isEmpty && (route == nil || images.isEmpty) }
 
     var body: some View {
@@ -365,6 +380,7 @@ struct CaptureView: View {
             note = said.text
             if agreed { sort() } else { consent = true }
         }
+        .task { await HomeClaude.shared.check() }
         .onDisappear { working?.cancel() }
         .scrollDismissesKeyboard(.interactively).padding(.top, 16).background(Color.snow)
         .confirmationDialog("Discard what you said?", isPresented: $discarding, titleVisibility: .visible) {
@@ -373,7 +389,7 @@ struct CaptureView: View {
                 dismiss()
             }
         }
-        .alert("Let OpenAI manage your household?", isPresented: $consent) {
+        .alert("Let \(service) manage your household?", isPresented: $consent) {
             Button("Continue") {
                 agreed = true
                 sort()
@@ -381,7 +397,7 @@ struct CaptureView: View {
             Button("Cancel", role: .cancel) { if said != nil { suggest() } }
         } message: {
             Text(
-                "Huushold sends what you capture, any photos, and your tasks, notes, routines and memory to OpenAI. It then files everything right away and shows each change with Undo."
+                "Huushold sends what you capture, any photos, and your tasks, notes, routines and memory to \(service). It then files everything right away and shows each change with Undo."
             )
         }
     }
@@ -432,6 +448,21 @@ struct CaptureView: View {
         } else {
             localReview
         }
+        if said == nil, working == nil, note.isEmpty, images.isEmpty { emptying }
+    }
+
+    /// For when there's too much to type.
+    private var emptying: some View {
+        Button { store.open(.dump) } label: {
+            HStack(spacing: 14) {
+                Image(systemName: "waveform").font(.system(size: 17)).foregroundStyle(Color.violet).frame(width: 22)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Empty your head").font(.nest(16, .regular))
+                    Text("Speak hands-free and see what came of it.").font(.nest(13, .regular)).foregroundStyle(Color.muted)
+                }
+                Spacer(minLength: 0)
+            }.frame(minHeight: 52).contentShape(Rectangle())
+        }.buttonStyle(.plain).accessibilityIdentifier("dump.open")
     }
 
     @ViewBuilder private var localReview: some View {

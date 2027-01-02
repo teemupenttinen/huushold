@@ -90,6 +90,12 @@ function replyCard(link, title, showsDay) {
   if (link.kind === 'list') return libraryRow(item.title, listSubtitle(item), LIST_KINDS[item.kind].icon, open, 'reply.card')
   if (link.kind === 'routine') return row('arrow.trianglehead.2.clockwise', item.title, `${item.room} · ${L('%lld min', item.minutes)}${isDue(item) ? L(' · due') : ''}`, item.owner)
   if (link.kind === 'memory') return row('brain.head.profile', item.text, item.topic ?? '')
+  if (link.kind === 'duty') return row(item.icon, item.title, item.about, item.owner)
+  if (link.kind === 'letter') return row('bubble.left', nameOfLetter(item), item.to)
+  if (link.kind === 'affair') return row('doc.plaintext', item.title, item.company, item.owner)
+  if (link.kind === 'person') return row('person.text.rectangle', item.name, L('The home’s details'))
+  if (link.kind === 'week') return row('heart', item.words, L('This week'), item.by)
+  if (link.kind === 'laundry') return row('tshirt', L('Laundry'), '', item.owner)
   return row(KINDS[item.kind].icon, item.title, fmt(occurrence(item) ?? dayDate(item.day), 'shortYear'))
 }
 
@@ -100,7 +106,7 @@ function actionsCard(line) {
   return `<div class="v g8" style="background:var(--mist);border-radius:16px;padding:14px"><div class="h between s14 violet"><span class="h g7 w7">${icon(log.undone ? 'arrow.uturn.backward.circle' : 'checkmark.circle.fill', 16)}${log.undone ? T('Undone') : log.lines.length === 1 ? T('1 change') : T('%lld changes', log.lines.length)}</span>${when(!log.undone, () => `<button class="w6" ${tap(() => AgentRun.undo(store, line), 'actions.undo')}>${T('Undo')}</button>`)}</div>
     ${each(shown, (text, i) => { const link = !log.undone && log.links[i]; return link && store.find(link.kind, link.id) ? `<button class="h base g6 s14" ${tap(() => store.open(link), 'actions.open')}><span class="grow">${esc(text)}</span><span class="faint">${icon('chevron.right', 12, '', 2.2)}</span></button>` : `<span class="s14 ${log.undone ? 'muted' : ''}" ${log.undone ? 'style="text-decoration:line-through"' : ''}>${esc(text)}</span>` })}${when(log.lines.length > 6 && !s.all, () => `<button class="s13 w6 violet" ${tap(() => { s.all = true })}>${T('Show all %lld', log.lines.length)}</button>`)}</div>`
 }
-const reviewLabel = card => ({ tasks: L('Add to Tasks'), add: L('Add to note'), list: L('Create note'), link: L('Link to day'), memory: L('Remember'), due: L('Set a due date') })[card.kind] ?? (card.lines.length === 1 ? L('Add step') : L('Add %lld steps', card.lines.length))
+const reviewLabel = card => ({ tasks: L('Add to Tasks'), add: L('Add to note'), list: L('Create note'), link: L('Link to day'), memory: L('Remember'), due: L('Set a due date'), routine: L('Add routine') })[card.kind] ?? (card.lines.length === 1 ? L('Add step') : L('Add %lld steps', card.lines.length))
 function reviewCard(line) {
   const { store } = A, card = line.suggestion
   if (card.applied) return `<div class="panel v g12"><div class="h between s15 w7"><span class="h g7">${icon('checkmark.circle.fill', 16)}${card.kind === 'link' ? T('Linked to schedule') : T('Saved')}</span><button class="s14 w6 violet" ${tap(() => store.review(line, true), 'review.undo')}>${T('Undo')}</button></div><span class="s14 muted">${esc(card.title)}</span></div>`
@@ -135,12 +141,13 @@ function chatView(start, style, key) {
   const clear = (t = thread) => alertBox({ title: discussion ? L('Delete all AI questions and answers?') : L('Delete all messages in this chat?'), text: [L('Messages are deleted for both of you. Tasks, notes and events made from the chat stay.'), discussion && L('Other messages in the discussion will stay.')].filter(Boolean).join(' '), sheet: true, buttons: [{ t: discussion ? deleteLabel : isFirst(t) ? L('Clear chat') : L('Delete chat'), danger: true, on: () => remove(store.messages(t)) }, cancelButton()] })
   const rename = (t = thread) => alertBox({ title: L('Rename chat'), text: L('Leave it empty to go back to the automatic name.'), field: { value: store.chatTitle(t), hint: '' }, buttons: [cancelButton(), { t: L('Rename'), main: true, on: name => store.rename(t, name) }] })
   const open = t => { if (s.work) return; Object.assign(s, { thread: t, error: null, deleted: [], all: false, browsing: false }); app.scrollEnd = true }
-  const answers = () => [{ t: L('This iPhone'), checked: !remote, on: () => { store.prefs.source = 'local' } }, AI.keyOf(store).value && { t: L('My OpenAI key (%@)', AI.keyOf(store).model), checked: remote === 'key', on: () => { store.prefs.source = 'key' } }, store.prefs.claude && { t: 'Claude on this Mac', checked: remote === 'claude', on: () => { store.prefs.source = 'claude' } }, remote === 'mock' && { t: AI.route(store).via, checked: true, on: () => {} }, { line: true }, { t: store.prefs.account === 'connected' ? L('ChatGPT account') : L('Sign in with ChatGPT'), on: () => app.present('connection') }, { t: AI.keyOf(store).value ? L('OpenAI API key') : L('Add an OpenAI API key'), on: () => app.present('key') }]
+  const own = on => () => { on(); if (store.board.setup?.bridge) store.prefs.home = false }, atHome = AI.atHome(store)
+  const answers = () => [store.board.setup?.bridge && { t: L('Claude at home'), checked: atHome, on: () => { store.prefs.home = true; if (store.prefs.source === 'claude') store.prefs.source = 'local' } }, { t: L('This iPhone'), checked: !atHome && !remote, on: own(() => { store.prefs.source = 'local' }) }, AI.keyOf(store).value && { t: L('My OpenAI key (%@)', AI.keyOf(store).model), checked: remote === 'key', on: own(() => { store.prefs.source = 'key' }) }, store.prefs.claude && { t: 'Claude on this Mac', checked: remote === 'claude', on: own(() => { store.prefs.source = 'claude' }) }, remote === 'mock' && { t: AI.route(store).via, checked: true, on: () => {} }, { line: true }, { t: store.prefs.account === 'connected' ? L('ChatGPT account') : L('Sign in with ChatGPT'), on: () => app.present('connection') }, { t: AI.keyOf(store).value ? L('OpenAI API key') : L('Add an OpenAI API key'), on: () => app.present('key') }]
   const options = height => `<button class="sq muted" style="height:${height}px" aria-label="${T('Chat options')}" ${tap(() => menu([!thread.list && !thread.task && messages.length && { t: L('Rename chat'), icon: 'pencil', on: () => rename() }, { t: L('Answers from'), icon: 'sparkles', sub: answers() }, messages.length && { t: deleteLabel, icon: 'trash', danger: true, on: () => clear() }]), 'chat.options')}>${icon('ellipsis', 15, '', 2)}</button>`
   const lineMenu = line => () => { const pair = store.exchange(line); menu([copyItem(plainReply(line.text)), !s.work && pair.length > 1 && { t: L('Delete question and answer'), icon: 'trash', danger: true, on: () => remove(pair) }, !s.work && { t: pair.length === 1 ? L('Delete message') : line.assistant ? L('Delete only the answer') : L('Delete only the question'), icon: 'trash', danger: true, on: () => remove([line]) }]) }
   const bot = `<span class="h violet s14 w5" style="gap:${discussion ? 12 : 6}px">${icon('sparkles', discussion ? 18 : 14)}${discussion ? T('Huushold · AI') : 'Huushold'}</span>`
   const row = line => {
-    if (line.assistant) return `<div class="v g10"><div class="h g8">${bot}${discussion ? `<span class="s13 w4 muted">${esc(ago(line.created))}</span>` : ''}<span class="grow"></span><button class="sq muted" style="height:28px" aria-label="${S('Message options', 'Viestin valinnat')}" ${tap(lineMenu(line), 'message.options')}>${icon('ellipsis', 15, '', 2)}</button></div><div ${discussion ? 'style="padding-left:38px"' : ''}>${replyText(line.text, line)}</div>${line.suggestion ? reviewCard(line) : ''}${line.actions ? actionsCard(line) : ''}</div>`
+    if (line.assistant) return `<div class="v g10"><div class="h g8">${bot}${discussion ? `<span class="s13 w4 muted">${esc(ago(line.created))}</span>` : ''}<span class="grow"></span><button class="sq muted" style="height:28px" aria-label="${S('Message options', 'Viestin valinnat')}" ${tap(lineMenu(line), 'message.options')}>${icon('ellipsis', 15, '', 2)}</button></div><div ${discussion ? 'style="padding-left:38px"' : ''}>${replyText(line.text, line)}</div>${answeredBy(store, line)}${line.suggestion ? reviewCard(line) : ''}${line.actions ? actionsCard(line) : ''}</div>`
     if (discussion) return messageText(line.author, line.created, line.text, true, lineMenu(line))
     const mine = line.author === store.me
     return `<div class="h g9" style="align-items:flex-end;gap:9px;${mine ? 'padding-left:37px;justify-content:flex-end' : 'padding-right:37px'}">${mine ? '' : avatar(line.author)}<div class="v g5 msg ${mine ? '' : 'theirs'}" ${context(lineMenu(line))}>${mine ? '' : `<span class="s13 w5 violet">${esc(line.author)}</span>`}<span class="pre">${esc(line.text)}</span></div></div>`
@@ -173,9 +180,9 @@ function chatView(start, style, key) {
   }
   const submit = text => {
     if (s.work || (!text.trim() && !draft.images.length)) return
-    if (!remote || store.prefs.agreed) { send(text); return }
+    if (!remote || AI.agreed(store)) { send(text); return }
     const service = AI.service(store)
-    alertBox({ title: L('Let %@ manage your household?', service), text: L(ASK_CONSENT, service), buttons: [cancelButton(), { t: L('Continue'), main: true, on: () => { store.prefs.agreed = true; send(text) } }] })
+    alertBox({ title: L('Let %@ manage your household?', service), text: L(ASK_CONSENT, service), buttons: [cancelButton(), { t: L('Continue'), main: true, on: () => { AI.agree(store); send(text) } }] })
   }
   const stop = `<button class="sq" style="justify-content:center" aria-label="${T('Stop')}" ${tap(() => s.work.stop.abort(), 'chat.stop')}>${icon('stop.fill', 15)}</button>`
   const plus = `<button class="sq muted" style="width:38px;justify-content:center" aria-label="${T('Add')}" ${tap(() => attachMenu(draft, remote), 'chat.attach')}>${icon('plus', 18)}</button>`

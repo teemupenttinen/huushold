@@ -55,7 +55,7 @@ async function watchWork(app, entry) {
   if (!store.started) { entry.state = 'setup'; return }
   // The permission to send household notes to an AI is given once, on the iPhone. The mock AI sends nothing.
   const source = AI.remote(store)
-  if (!source || !(store.prefs.agreed || source === 'mock')) { watchKeep(store, entry); entry.state = source ? 'consent' : 'review'; return }
+  if (!source || !(AI.agreed(store) || source === 'mock')) { watchKeep(store, entry); entry.state = source ? 'consent' : 'review'; return }
   entry.state = 'sending'
   // The watch isn't kept waiting for long. The work goes on in the iPhone.
   setTimeout(() => { if (app.local.watch === w && entry.state === 'sending') app.run(() => { entry.state = 'working' }) }, 8000)
