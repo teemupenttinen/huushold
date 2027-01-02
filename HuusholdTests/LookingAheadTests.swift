@@ -460,6 +460,9 @@ final class LookingAheadTests: XCTestCase {
     }
 
     func testSignsAreCountedFromSharedItemsOnly() throws {
+        // From today, as the history keeps what changed only for the last 30 days.
+        let now = Calendar.current.date(bySettingHour: 12, minute: 0, second: 0, of: .now)!
+        func later(_ days: Int) -> Date { Day.calendar.date(byAdding: .day, value: days, to: now)! }
         let store = store()
         var board = Board.example()
         let list = try XCTUnwrap(board.lists.first { $0.kind == .groceries })
@@ -506,7 +509,9 @@ final class LookingAheadTests: XCTestCase {
         XCTAssertFalse(text.contains("Eggs"), "Twice isn’t a habit")
         XCTAssertFalse(text.contains("Coffee"), "On the list already")
         XCTAssertFalse(text.contains("9 days overdue"), text)
-        XCTAssertEqual(lines.count, 5, text)
+        // What was done for an occasion a year ago depends on the day.
+        let counted = ["has been", "comes round", "overlap on", "is bought"]
+        XCTAssertEqual(lines.filter { line in counted.contains { line.contains($0) } }.count, 5, text)
     }
 
     func testTheArchiveIsLearntFrom() async throws {

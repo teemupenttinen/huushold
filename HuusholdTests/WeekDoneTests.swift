@@ -90,6 +90,7 @@ final class WeekDoneTests: XCTestCase {
 
     func testKeepingAndThankingLeaveTheOthersAlone() throws {
         let store = NestStore(ephemeral: true)
+        store.board.weeks = []
         var task = NestTask(title: "Boots", owner: store.partner, completed: at(3, 10))
         task.completedBy = store.partner
         store.board.tasks.append(task)

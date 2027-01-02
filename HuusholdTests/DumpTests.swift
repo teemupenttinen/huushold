@@ -174,7 +174,10 @@ final class DumpTests: XCTestCase {
         XCTAssertEqual(store.savedDump?.count, 8)
 
         store.undoSavedDump()
-        XCTAssertEqual(store.board, before)
+        // Only the history remembers it.
+        var after = store.board
+        after.history = before.history
+        XCTAssertEqual(after, before)
         XCTAssertEqual(removed, ["event-1"])
         XCTAssertNil(store.savedDump)
         XCTAssertEqual(store.shared.map(\.id), [said.id], "what was said waits on Home again")
