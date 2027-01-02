@@ -575,6 +575,8 @@ final class NestStore: CloudReplica {
                 self.path = []
                 self.tab = .home
             }
+        } else if url == WidgetBoard.calendarURL {
+            open(Route.calendar)
         }
     }
 

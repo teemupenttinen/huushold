@@ -15190,6 +15190,16 @@
         }
       }
     },
+    "Tasks and calendar" : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tehtävät ja kalenteri"
+          }
+        }
+      }
+    },
     "Template" : {
       "localizations" : {
         "fi" : {
@@ -18419,6 +18429,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Kotitaloutesi, muistiosi ja keskustelusi pysyvät Huusholdissa. Voit myös poistaa Huusholdin ChatGPT:n asetuksista."
+          }
+        }
+      }
+    },
+    "Your household’s tasks and the next events in your calendars." : {
+      "localizations" : {
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kodin tehtävät ja kalenteriesi seuraavat tapahtumat."
           }
         }
       }

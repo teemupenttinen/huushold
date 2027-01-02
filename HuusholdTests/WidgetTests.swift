@@ -40,6 +40,40 @@ final class WidgetTests: XCTestCase {
         XCTAssertEqual(board.moments(after: at(12)), [at(12), at(0, day: 24), at(0, day: 25), at(0, day: 26)])
     }
 
+    func testEventsShowUntilTheyEnd() throws {
+        func event(_ title: String, _ start: Date, _ end: Date, allDay: Bool = false) -> WidgetBoard.Event {
+            WidgetBoard.Event(id: title, title: title, start: start, end: end, allDay: allDay)
+        }
+        var board = WidgetBoard(first: "Anna", todo: [], notes: [])
+        XCTAssertNil(board.events(at: at(12)), "no calendar chosen")
+        board.events = [
+            event("Over", at(9), at(10)), event("Concert", at(17), at(18)), event("Trip", at(0, day: 22), at(0, day: 25), allDay: true),
+            event("Breakfast", at(8, day: 24), at(9, day: 24)), event("Christmas Eve", at(0, day: 24), at(0, day: 25), allDay: true),
+        ]
+        XCTAssertEqual(board.events(at: at(12))?.map(\.title), ["Trip", "Concert", "Christmas Eve", "Breakfast"])
+        XCTAssertEqual(board.events(at: at(18))?.first?.title, "Trip")
+        XCTAssertEqual(board.events(at: at(18))?.contains { $0.title == "Concert" }, false)
+        XCTAssertEqual(
+            board.moments(after: at(12)), [at(12), at(18), at(0, day: 24), at(9, day: 24), at(0, day: 25), at(0, day: 26)])
+    }
+
+    func testEventsComeFromTheChosenCalendarsWithoutTheirNotes() throws {
+        let picked = CalendarFeed.shared.selected
+        CalendarFeed.shared.selected = []
+        defer { CalendarFeed.shared.selected = picked }
+        let store = store()
+        let board = WidgetFeed.board(store)
+        XCTAssertEqual(board.events?.contains { $0.title.contains("winter concert") }, true)
+        let json = String(decoding: try JSONEncoder().encode(board), as: UTF8.self)
+        XCTAssertFalse(json.contains("indoor shoes"))
+        XCTAssertFalse(json.contains("School hall"))
+    }
+
+    func testACopyFromBeforeEventsStillOpens() throws {
+        let old = Data(#"{"first":"Anna","todo":[],"notes":[]}"#.utf8)
+        XCTAssertNil(try JSONDecoder().decode(WidgetBoard.self, from: old).events)
+    }
+
     func testGroceriesIsTheFirstNoteAndShowsWhatIsLeft() throws {
         let board = WidgetFeed.board(store())
         let first = try XCTUnwrap(board.notes.first)
@@ -127,5 +161,8 @@ final class WidgetTests: XCTestCase {
         try await Task.sleep(for: .milliseconds(700))
         XCTAssertEqual(store.path, [])
         XCTAssertEqual(store.tab, .home)
+        store.open(WidgetBoard.calendarURL)
+        try await Task.sleep(for: .milliseconds(700))
+        XCTAssertEqual(store.path, [.calendar])
     }
 }

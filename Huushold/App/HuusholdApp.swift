@@ -16,6 +16,7 @@ struct HuusholdApp: App {
     @State private var store = NestStore.shared
     @State private var account = ChatGPTAccount.shared
     @State private var apiKey = OpenAIKey.shared
+    @State private var calendars = CalendarFeed.shared
 
     init() {
         // Also when iOS starts the app in the background for a tick in a widget.
@@ -39,6 +40,9 @@ struct HuusholdApp: App {
                         await store.refresh()
                     }
                 }
+                // The widgets show events too.
+                .onChange(of: calendars.revision) { WidgetFeed.update(store) }
+                .onChange(of: calendars.selected) { WidgetFeed.update(store) }
                 .onChange(of: phase) { _, value in
                     if value == .active {
                         account.load()
@@ -46,6 +50,7 @@ struct HuusholdApp: App {
                         apiKey.protect()
                         account.protect()
                         WidgetFeed.receive(store)
+                        WidgetFeed.update(store)
                         store.checkShared()
                         Reminders.shared.update(store)
                         HuusholdShortcuts.updateAppShortcutParameters()

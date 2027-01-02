@@ -193,12 +193,38 @@ function widgetRows(board) {
 }
 function widgetDay(row) {
   if (row.kind !== 'task' || !row.due) return row.detail
-  const days = between(now(), row.due)
-  return days < 0 ? L('Overdue') : days === 0 ? (+row.due === +startOf(row.due) ? L('Today') : fmt(row.due, 'time')) : days === 1 ? L('Tomorrow') : days < 7 ? fmt(row.due, 'narrow') : fmt(row.due, 'short')
+  return laterDay(row.due) ?? (between(now(), row.due) < 0 ? L('Overdue') : +row.due === +startOf(row.due) ? L('Today') : fmt(row.due, 'time'))
 }
-function widget(size, title, rows, count, empty) {
-  const small = size === 'small', shown = rows.slice(0, size === 'large' ? 10 : 4), late = r => r.kind === 'task' && r.due && r.due < startOf(now())
-  return `<div class="widget ${size}"><div class="h base between g6"><span class="d20 one">${esc(title)}</span>${when(count, `<span class="s14 w4 muted">${count}</span>`)}</div>${shown.length ? `<div>${each(shown, r => `<div class="w-row" style="gap:${small ? 6 : 10}px">${tickMark(false)}<span class="h g8 grow"><span class="one ${small ? 's14' : 's15 grow'} w4">${esc(r.title)}</span>${when(!small, () => `${when(widgetDay(r), `<span class="s12 w4 ${late(r) ? 'violet' : 'muted'} fix">${esc(widgetDay(r))}</span>`)}${r.owner ? avatar(r.owner, 20) : ''}`)}</span></div>`)}</div>` : `<p class="s14 w4 muted">${esc(empty)}</p>`}</div>`
+/// Tomorrow, a weekday or a date. Null for today and before.
+function laterDay(date) {
+  const days = between(now(), date)
+  return days <= 0 ? null : days === 1 ? L('Tomorrow') : days < 7 ? fmt(date, 'narrow') : fmt(date, 'short')
+}
+const widget = (size, ...rest) => `<div class="widget ${size}">${widgetPanel(size, ...rest)}</div>`
+/// `size` is how wide its rows are, and `most` how many fit.
+function widgetPanel(size, title, rows, count, empty, most = size === 'large' ? 10 : 4) {
+  const small = size === 'small', shown = rows.slice(0, most), late = r => r.kind === 'task' && r.due && r.due < startOf(now())
+  return `<div class="h base between g6"><span class="d20 one">${esc(title)}</span>${when(count, `<span class="s14 w4 muted">${count}</span>`)}</div>${shown.length ? `<div>${each(shown, r => `<div class="w-row" style="gap:${small ? 6 : 10}px">${tickMark(false)}<span class="h g8 grow"><span class="one ${small ? 's14' : 's15 grow'} w4">${esc(r.title)}</span>${when(!small, () => `${when(widgetDay(r), `<span class="s12 w4 ${late(r) ? 'violet' : 'muted'} fix">${esc(widgetDay(r))}</span>`)}${r.owner ? avatar(r.owner, 20) : ''}`)}</span></div>`)}</div>` : `<p class="s14 w4 muted">${esc(empty)}</p>`}`
+}
+/// What isn't over yet, day by day, with all-day events first. One that's already going on counts as today's.
+function widgetEvents(events) {
+  const day = e => Math.max(startOf(now()), startOf(e.start))
+  return events.filter(e => e.end > now()).sort((a, b) => day(a) - day(b) || b.allDay - a.allDay || a.start - b.start)
+}
+function eventLine(event, wide) {
+  const day = laterDay(event.start), time = fmt(event.start, 'time')
+  const when_ = day ? (event.allDay ? day : `${day} ${time}`) : event.allDay ? L('All day') : event.start < startOf(now()) ? L('Today') : time
+  const title = `<span class="one ${wide ? 's15 grow' : 's14'} w4">${esc(event.title)}</span>`, detail = `<span class="s12 w4 muted one ${wide ? 'fix' : ''}">${esc(when_)}</span>`
+  return `<div class="w-event ${wide ? 'wide' : ''}"><span class="stripe"></span>${wide ? `${title}${detail}<span class="h">${each(event.members, (name, i) => avatar(name, 20, false, i ? -5 : 0))}</span>` : `<span class="v grow" style="min-width:0">${title}${detail}</span>`}</div>`
+}
+/// `events` is null when no calendar is chosen.
+function eventsPanel(events, wide) {
+  const shown = events && widgetEvents(events).slice(0, wide ? 4 : 3)
+  return `<span class="d20 one">${T('Calendar')}</span>${shown?.length ? `<div class="v" style="gap:${wide ? 0 : 3}px">${each(shown, e => eventLine(e, wide))}</div>` : `<p class="s14 w4 muted">${events ? T('Nothing in the calendar.') : T('Choose calendars to see their events here')}</p>`}`
+}
+function plannerWidget(size, events = A.store.events, rows = widgetRows(A.store.board)) {
+  const large = size === 'large', tasks = widgetPanel(large ? 'large' : 'small', L('Tasks'), rows, rows.length, L('Nothing left to do'), large ? 5 : 3)
+  return `<div class="widget planner ${size}"><div class="w-half">${eventsPanel(events, large)}</div><div class="w-half">${tasks}</div></div>`
 }
 const noteWidgetRows = list => checksOf(list).filter(i => !i.checked).map(i => ({ kind: 'item', title: i.title, detail: i.detail }))
 const todoWidget = size => { const rows = widgetRows(A.store.board); return widget(size, L('Tasks'), rows, rows.length, L('Nothing left to do')) }
@@ -209,6 +235,8 @@ const dueCount = board => widgetRows(board).filter(r => r.due && r.due < addDays
 const SPECIAL = {
   widgets: () => `<div class="wall">${statusBar()}<div class="h g24">${todoWidget('small')}${noteWidget('small', A.store.board.lists[0])}</div>${todoWidget('medium')}${noteWidget('medium', A.store.board.lists[1])}</div>`,
   widgetsLarge: () => `<div class="wall">${statusBar()}${todoWidget('large')}<div class="h g24">${setupWidget()}<div class="widget small"><p class="s14 w4 muted">${T('No notes with things to tick off yet.')}</p></div></div></div>`,
+  widgetsPlanner: () => `<div class="wall">${statusBar()}${plannerWidget('medium')}${plannerWidget('large')}</div>`,
+  widgetsPlannerEmpty: () => `<div class="wall">${statusBar()}${plannerWidget('medium', null)}${plannerWidget('medium', [], [])}</div>`,
   lock: () => { const { board } = A.store, due = dueCount(board); return `<div class="wall" style="padding-top:104px;gap:4px"><span class="lock h g6">${icon('checklist', 14, '', 2)}${due ? T('%lld to do today', due) : T('Nothing due today')}</span><span style="font:600 104px/1.05 var(--system)">${fmt(now(), 'time')}</span><div class="h" style="gap:14px;margin-top:16px;padding:0 20px">${lockList(L('Tasks'), 'checklist', widgetRows(board), L('Nothing left to do'))}${lockList(board.lists[0].title, LIST_KINDS[board.lists[0].kind].icon, noteWidgetRows(board.lists[0]), L('Nothing left'))}</div><div class="h g16" style="margin-top:26px"><span class="lock lock-round">${icon('checklist', 13, '', 2.2)}${due}</span><span class="lock lock-round">${icon('checkmark', 15, '', 2.8)}</span></div></div>` },
   share: () => { const s = A.state('share', { item: null, unreadable: false }), item = s.item ??= sharedLetter(); return `${statusBar()}<div class="sheet-wrap" style="background:#000"><div class="sheet"><div class="v" style="gap:20px;padding:24px"><div class="h between"><button class="s16 w4 muted" ${tap(() => {})}>${T('Cancel')}</button><button class="little dark" style="font-size:16px!important;padding:0 18px!important;opacity:${s.unreadable ? 0.4 : 1}" ${tap(() => {}, 'share.save')}>${T('Save')}</button></div><h1 class="d30">${T('Share to Huushold')}</h1>${s.unreadable ? `<p class="s16 w4 muted">${T('Huushold can’t read this. It takes text, web pages, photos and PDFs.')}</p>` : `<div class="v g8" style="background:var(--mist);border-radius:16px;padding:16px"><p class="s16">${esc(headline(item))}</p><p class="s14 w4 muted pre">${esc(item.text)}</p></div><p class="s14 w4 muted">${T('Next time you open Huushold, it suggests tasks and dates from this. You choose what’s added.')}</p><div class="v g14"><p class="s14 w4 muted">${T('Or keep every line as it is, without suggestions:')}</p><button class="plain-cap" style="background:var(--mist)!important;min-height:48px">${icon('note.text', 16)}${T('Save as a note')}</button></div>`}</div></div></div><div class="home-bar"></div>` },
 }
