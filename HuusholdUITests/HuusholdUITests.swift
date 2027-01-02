@@ -1511,7 +1511,9 @@ final class HuusholdUITests: XCTestCase {
         let fold = app.buttons["4 done today"]
         XCTAssertTrue(fold.waitForExistence(timeout: 4))
         fold.tap()
-        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Book the daycare meeting'")).firstMatch.tap()
+        let finished = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Book the daycare meeting'")).firstMatch
+        scroll(to: finished, in: app)
+        finished.tap()
         let by = app.buttons["done.by"]
         XCTAssertTrue(by.waitForExistence(timeout: 5))
         XCTAssertTrue(by.label.contains("Anna"), by.label)
